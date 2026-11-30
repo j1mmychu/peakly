@@ -1,64 +1,59 @@
-# Peakly PM Report v226 — 2026-11-29 (LAUNCH DAY +42, Post-Cyber Monday)
+# Peakly PM Report v227 — 2026-11-30 (LAUNCH DAY +43, Christmas Window: T-13 days to reply deadline)
 
-**Status: 🔴 RED — App Review MISSED +16 days. Cyber Monday is PAST. Christmas window requires reply by Dec 13. Auto-close clock ~14 days. VPS Day 110 undeployed. Code freeze Day 29.**
+**Status: 🔴 RED — App Review MISSED +17 days. Christmas window reply deadline: Dec 13 (13 days). Auto-close risk: ~13 days. VPS Day 111 undeployed. Code freeze Day 30.**
 
-> **Stale prompt notice — Day 54 (still unchanged):** Stored cron prompt says "182 venues, 12 categories, Peakly Pro $9/mo, Sentry DSN empty." Reality: **404 venues (134 skiing / 270 beach), 2 categories, Pro cut, Sentry live, BASE_PRICES 100%.** Jack: 2-minute fix in the Claude.ai interface. This notice stays in every report until it's fixed.
+> **Stale prompt notice — Day 55 (still unchanged):** Stored cron prompt says "182 venues, 12 categories, Peakly Pro $9/mo, Sentry DSN empty." Reality: **404 venues (134 skiing / 270 beach), 2 categories, Pro cut, Sentry live, BASE_PRICES 100%.** Jack: 2-minute fix in the Claude.ai interface. This notice stays in every report until it's fixed.
 
 ---
 
-## Shipped Since Last Report (v225 → v226)
+## Shipped Since Last Report (v226 → v227)
 
 | Commit | What | Right call? |
 |--------|------|-------------|
-| `203b5c0` | DevOps report Nov 29 — RED, VPS Day 110, all core checks GREEN | ✅ routine |
-| `8e8d075` | Content report Nov 29 — 97/100, 404 venues, 5 new proposals (Cortina, Livigno, Soldeu, Sestriere, Playa del Carmen), Open #22 BASE_PRICES resolved | ✅ routine |
+| `de3c559` | DevOps report Nov 30 — RED, VPS Day 111, all core checks GREEN, 30d cache freeze (correct) | ✅ routine |
+| `035f337` | Content report Nov 30 — 95/100, 404 venues, 5 new proposals (La Plagne, Livigno, Alpe d'Huez, Fernando de Noronha, El Nido Lagoon), 225 two-tag venues flagged | ✅ routine |
 
-**Zero app code commits for 29 consecutive days.** Code freeze holds. Correct until App Review resolves.
+**Zero app code commits for 30 consecutive days.** Code freeze holds. Correct until App Review resolves.
 
-**Overnight (Nov 28 → Nov 29):**
-- Cyber Monday is behind us. The online travel booking wave has peaked. Christmas week is now the locked launch window.
-- Content added 5 more venue proposals: Cortina d'Ampezzo, Livigno, Soldeu (Andorra), Sestriere (Italy), Playa del Carmen. Total backlog ~55 venues frozen, all peak-season inventory.
-- Open #22 BASE_PRICES: **confirmed CLOSED** — 183 entries, 165 venue airports, 0 gaps, 100% coverage.
-- 20 stale branches unchanged.
-- No new P0s. All core checks green (404 venues, 5684/5684 braces, lateSeason 15 confirmed).
+**Overnight (Nov 29 → Nov 30):**
+- Christmas booking window is now live. Alps at peak depth. Caribbean at peak. This is the highest-value week to be in the App Store.
+- Content flagged 225 venues with only 2 tags (thin search corpus). Not a launch blocker — functional but below quality floor.
+- Content backlog: **~60 venues** (10 staged in-report today, more accumulated from daily 5-per-day additions). The batch is growing unsustainably. See risk section.
+- 20 stale branches unchanged (including the two rollback bombs).
+- No new P0s. All core integrity checks green.
 
 ---
 
 ## Overnight Activity Assessment
 
-**Cyber Monday passed.** No app live. That window is gone.
+**The clock is running.** 13 days to the Dec 13 reply deadline. After that:
+- Dec 13 miss → auto-close → re-queue → 1–3 week fresh review cycle → miss Christmas week → next ski peak is MLK Jan 2027
+- Dec 13 hit → 1–2 week review → live Dec 23–28 → first installs during peak Alps + Caribbean traffic
 
-What this means concretely: the app missed the single highest-volume online travel booking day of the year. Christmas week (Dec 23–Jan 1) is now the primary launch target — Alps at full depth, Caribbean peak, 404 venues worth showing.
+There is nothing technical blocking the reply. The reply text is written (`docs/APP_REVIEW_NOTES_SHORT.txt`). This is a manual action that requires Jack to be at App Store Connect. Every day without it is a day the Christmas window narrows.
 
-**The auto-close clock is ~14 days.** Apple auto-closes submissions with no developer reply after 30 days. We are at day 16. If submission `468d466e-ab22-4db5-bc51-d897a9bcfb8e` closes, the entire review queue resets. Fresh submission + new review cycle = 1–3 more weeks minimum. At that point the Christmas window likely closes too, and the next viable ski-season peak is Martin Luther King weekend in January.
-
-**What's required to catch Christmas week:**
-- Reply to Apple before ~Dec 13 → 1–2 week review turnaround → live Dec 23–28 for Christmas travel peak
-- Same afternoon: VPS redeploy → iOS two-weekend scoring works from first user
-- Venue batch ships post-freeze → catalog depth for the actual week
-
-The window is tight but real. Dec 13 is 14 days from today.
+**Code freeze at day 30 is correct.** No changes until App Review resolves or the submission auto-closes. The temptation to "just add SXM" or "just ship the venue batch" before the review clears is a trap — any change to app.jsx triggers a new build, potentially a new review cycle, and complicates the submission state. Hold.
 
 ---
 
 ## Bug Triage
 
-### 🚨 P0-A — App Review: MISSED +16 days. Christmas window requires reply by Dec 13.
+### 🚨 P0-A — App Review: MISSED +17 days. Christmas window reply deadline Dec 13 (13 days).
 
-One reply. 10 minutes. No Mac. No Xcode.
+The situation is identical to yesterday. It will be identical tomorrow. Nothing changes until Jack replies.
 
 - **Submission:** `468d466e-ab22-4db5-bc51-d897a9bcfb8e`
 - **Reply text:** `docs/APP_REVIEW_NOTES_SHORT.txt` — <4000 chars, paste-ready
-- **Runbook:** `docs/PHONE_ONLY_RELEASE.md`
+- **Action:** App Store Connect → resolution center → reply → done
 
-**Window scenarios:**
-- Reply this week (Nov 29–Dec 5) → review in 1–2 weeks → live for Christmas week peak
-- Reply Dec 6–13 → review completes Dec 13–27 → possible Christmas week but tight
-- Past Dec 13 → submission auto-closes → re-queue → miss ski season peak, next window is MLK Jan 2027
+**Window scenarios (updated):**
+- Reply this week (Dec 1–5) → review completes Dec 8–19 → live for Christmas week peak
+- Reply Dec 6–13 → review completes Dec 13–27 → possible Christmas but tightest scenario
+- Past Dec 13 → auto-close → re-queue → miss ski season peak → MLK Jan 2027 is next
 
-### 🚨 P0-B — VPS Redeploy: Day 110.
+### 🚨 P0-B — VPS Redeploy: Day 111.
 
-Same afternoon as the App Review reply. First iOS users hit broken two-weekend scoring without it.
+Same call, same day as App Review reply. 15 minutes. First iOS users need working two-weekend scoring.
 
 ```bash
 scp server/proxy.js root@198.199.80.21:/opt/peakly-proxy/proxy.js
@@ -66,27 +61,27 @@ ssh root@198.199.80.21 "pm2 restart peakly-proxy && pm2 status"
 curl -s https://peakly-api.duckdns.org/health | jq .
 ```
 
-### 🚨 P0-C — `fix-appjsx-final` + `restore-appjsx` rollback bombs: Day 29.
+### 🚨 P0-C — `fix-appjsx-final` + `restore-appjsx` rollback bombs: Day 30.
 
-Both branches are hundreds of commits ahead of main on GitHub. One errant merge by an automated agent ends the project. Delete while logged into GitHub for the App Review reply. 30 seconds. This has been open 29 days.
+Still live on GitHub. Still a catastrophic regression risk if any automated agent merges them. Delete in the same session as the App Review reply. 30 seconds.
 
 ### P1 — SXM AIRPORT_COORDS gap.
 
-`SXM` missing from `AIRPORT_COORDS`. Blocks Orient Beach SXM + Vieques PR venues from scoring. First post-freeze commit:
-```
-SXM: {lat:18.0410, lon:-63.1089}  // AIRPORT_COORDS
-"SXM": "north_america"             // AP_CONTINENT
-```
+Still open. `SXM` missing from `AIRPORT_COORDS` + `AP_CONTINENT`. 2-line fix. Ships as first post-freeze commit, isolated.
 
 ### ✅ CLOSED — Open #22 BASE_PRICES coverage.
 
-183 entries, 165 unique venue APs, 0 gaps. 100%. Formally closed.
+183 entries, 165 airports, 0 gaps. Done.
+
+### P2 — 225 two-tag venues.
+
+Tag quality gap. Functional but thin for search and filtering. First post-launch pass, not launch-blocking.
 
 ### P2 — 20 stale remote branches.
 
 DEFER. Delete in bulk while logged into GitHub for the App Review reply.
 
-### P2 — Cache stamp `20261031a`: 29 days stale.
+### P2 — Cache stamp `20261031a`: 30 days stale.
 
 DEFER. Auto-bumps on next app.jsx commit. Correct during code freeze.
 
@@ -94,66 +89,64 @@ DEFER. Auto-bumps on next app.jsx commit. Correct during code freeze.
 
 ## This Week's Top 3 Priorities
 
-**#1 — App Review reply. The window is Dec 13 to catch Christmas. That's 14 days.**
-Every day without a reply is one day closer to auto-close and a full reset of the review queue. The reply is written. `docs/APP_REVIEW_NOTES_SHORT.txt`. Paste. Done.
+**#1 — App Review reply. Dec 13 is 13 days away.**
+The reply text is written. This is a manual action. No technical work required. Every day this slips is a day closer to missing Christmas week entirely.
 
 **#2 — VPS Redeploy. Same session as the App Review reply.**
-Day 110. First iOS users need working two-weekend scoring. Bundle Open #23 disk cache — documented, same SSH session. This is a 15-minute task that's been deferred for 110 days.
+Day 111. iOS two-weekend scoring is broken without it. This is a 15-minute task that's been deferred for 111 days. Bundle Open #23 disk cache — documented, same SSH session.
 
-**#3 — Delete the rollback bombs while logged into GitHub.**
-30 seconds. `fix-appjsx-final` and `restore-appjsx` are live timebombs. Any automated agent that touches these branches is a catastrophic regression event. 29 days is not acceptable for a known P0.
+**#3 — Venue batch prep (staging, not shipping).**
+The backlog is now ~60 venues and growing. While code freeze holds, stage the first 15 through `validate-venues.mjs` so they're commit-ready the moment the freeze lifts. SXM fix as commit 1 (2 lines). First venue batch as commit 2 (10–15 venues, validated). Do not paste 60 venues at once. Ever.
 
 ---
 
 ## Explicit Product Decisions
 
-**Decision 1: Cyber Monday is PAST — Christmas week (Dec 23–Jan 1) is the primary launch window, not a fallback.**
-This is not a demotion. Christmas week may outperform a cold Cyber Monday launch on DAU retention — users have 10 days off to actually explore the app, Alps at full depth, Caribbean at peak. But it requires action by Dec 13. That deadline is now the company's north star.
+**Decision 1: Content agent venue proposals are CAPPED at 5/day until freeze lifts.**
+The backlog is at ~60 venues. Daily 5-venue additions serve no purpose while code freeze holds — they can't ship and the batch is already large enough to be risky. After today's report, Content should switch from "propose new venues" to "validate and stage existing backlog through `validate-venues.mjs`." The question isn't what to add; it's what's ready to ship in what order.
 
-**Decision 2: CLOSE Open #22 (BASE_PRICES coverage) formally.**
-Content confirmed 183 entries, 165 airports, 0 gaps. DevOps confirmed. This was listed as P2 in every report since July 2026. It's done. Remove from the open bugs list in CLAUDE.md on the next CLAUDE.md sync.
+**Decision 2: The two-tag venue quality gap is DEFERRED post-launch.**
+225 venues with 2 tags is a data quality issue, not a launch blocker. Users filtering by tag will see thinner results from these venues, but the core scoring (weather + flights) is unaffected. Backfill tag depth in a focused pass after the first real user complaints come in. Don't optimize search quality for zero users.
 
-**Decision 3: 50-venue batch ships staged, not as a single commit.**
-The backlog is now ~55 venues. A single bad paste on launch day — wrong bracket, missing comma, duplicate ID — kills the Explore grid during peak Christmas traffic. Plan: SXM fix as commit 1 (2 lines, isolated risk), then batches of 10–15 venues each with `validate-venues.mjs` + smoke test between. `validate-venues.mjs` must run before every batch. No single 55-venue paste.
+**Decision 3: Post-review, ship order is SXM fix → venue batch (10–15) → venue batch (10–15) → remainder.**
+No single-commit 60-venue paste. The risk of a brace imbalance during peak Christmas traffic is not acceptable. Each batch validates through `validate-venues.mjs` + smoke test before the next. Auto-push guard catches imbalance — but a revert on Christmas day is worse than a staged ship.
 
 ---
 
 ## Features REJECTED This Week
 
-- **Scoring overhaul** (`claude/improve-scoring-system-XYGY6`) — REJECTED. No algorithm changes during App Review. No users means no signal to optimize against.
-- **Front page redesign** (`claude/redesign-front-page-EndKs`) — REJECTED. Ship first. Redesigns run on user data, not agent intuition.
+- **Scoring overhaul** (`claude/improve-scoring-system-XYGY6`) — REJECTED. No app live, no users, no signal.
+- **Front page redesign** (`claude/redesign-front-page-EndKs`) — REJECTED. Ship first. Redesign on user data, not agent intuition.
 - **UI overhaul** (`claude/improve-peakly-ui-UHCHG`) — REJECTED. Post-launch, guided by Plausible funnel data.
-- **Alert page consolidation** (two branches: `claude/condense-alert-page-jzdLo`, `claude/simplify-alerts-page-2ejGB`) — REJECTED. Alerts iOS-gated until APNS live. Optimizing a hidden feature.
-- **Code review cleanup** (`claude/code-review-cleanup-HjoCS`) — REJECTED permanently. 14,256-line single-file monolith by design.
+- **Alert page consolidation** (two branches) — REJECTED. Alerts iOS-gated until APNS live. Optimizing a hidden feature.
+- **Code review cleanup** (`claude/code-review-cleanup-HjoCS`) — REJECTED permanently. Monolith by design.
 - **UX review suggestions** (`claude/review-peakly-ux-UQ0Qu`) — REJECTED. No real users, no data, no changes.
-- **Test coverage analysis** (`claude/analyze-test-coverage-WVIsT`) — REJECTED permanently. Single-file no-build architecture. No test suite exists or should.
-- **Onboarding overhaul** (`claude/streamline-onboarding-account-97XRR`) — REJECTED. Rebuilt Aug 2026. No A/B data to optimize from.
-- **Profile simplification** (`claude/simplify-profile-page-Bi2Tc`) — REJECTED. Code freeze. No users to validate against.
+- **Onboarding overhaul** (`claude/streamline-onboarding-account-97XRR`) — REJECTED. Rebuilt Aug 2026. No A/B data.
 
 ---
 
 ## Success Criteria
 
 **90-day projection (Feb 2027): 5K–8K users. What gets you to 8K:**
-- Reply this week → live before Christmas → first installs during peak ski booking traffic
+- Reply this week → live before Christmas → first installs during peak ski + Caribbean traffic
 - VPS deployed same day → iOS two-weekend scoring works → no 1-star reviews about broken conditions
-- Staged venue batch post-freeze → 55 backlog venues land cleanly without a parse bomb
+- Staged venue batch post-freeze → 60 backlog venues ship cleanly across 4–5 commits with smoke tests
 - Christmas week Reddit/HN post (Dec 23–28) → ski + Caribbean double-peak → 2K+ organic in 72h
-- VPS disk cache live → survives Reddit traffic spike without Open-Meteo rate-limit blowout
+- VPS disk cache live → survives Reddit spike without Open-Meteo throttle
 
 **What keeps you at 5K:**
 - App Review reply slips past Dec 13 → auto-close → re-queue → miss Christmas + ski season peak
 - VPS still undeployed on launch day → first iOS impressions damaged → 1-star reviews
-- 55-venue batch pasted as single commit → one typo → Explore grid dead on Christmas day
+- 60-venue batch pasted as one commit → one typo → Explore grid dead on Christmas day
 
 ---
 
 ## One Product Risk Nobody Is Talking About
 
-**The venue backlog is growing faster than it can safely ship.**
+**The 30-day App Store submission silence looks like abandonment.**
 
-The batch was ~40 venues at day 1 of code freeze. It's now ~55 and growing — Content is adding 5 per day because there's nothing else to do. By the time the freeze lifts (say Dec 5 if reply is sent today), the batch will likely be 60+ venues.
+Apple's reviewer sees: a submission that's been in "Information Needed" state for 17+ days with zero developer response. This is not a neutral signal. App Store reviewers notice response velocity — a developer who takes 3+ weeks to reply to "we need more information" creates a flag on the developer account, not just the submission.
 
-A 60-venue batch pasted into a 14,256-line file on the highest-stakes commit of the year is a human error waiting to happen. `validate-venues.mjs` catches bad data, but a brace imbalance in the paste position (not the data itself) passes validation and breaks rendering. The auto-push guard catches brace imbalance — but only after the commit is already written, potentially forcing a revert on launch day.
+The risk isn't just auto-close. It's that when Jack does reply, the reviewer who picks it up has pre-existing context: "this developer has been unresponsive." That doesn't block approval, but it correlates with stricter guideline scrutiny on the next pass.
 
-The mitigation isn't a process change — it's a size limit. Each content agent run should be capped at: **add no more than 5 venues to the backlog if the total exceeds 50**. The batch is already big enough. Stop growing it and start staging the first 15 so they're ready to ship as commit 2 (after the SXM fix) the moment the freeze lifts.
+The mitigation is the same as it's always been: reply now. But the cost of continuing to wait has a second dimension that isn't captured in the "14-day auto-close" framing alone.
