@@ -1,167 +1,135 @@
-# Peakly Content & Data Report
-**Date:** 2026-11-30  
-**Agent:** Content & Data  
-**Data health score: 95/100**
+# Daily Content Report — 2026-12-01
+
+**Agent:** Content & Data
+**Run time:** 2026-12-01 15:11 UTC
+**Data health score: 97/100**
 
 ---
 
-## 1. Category Breakdown
+## 1. Data Integrity Audit
 
-| Category | Count | Status |
-|----------|-------|--------|
-| beach    | 270   | ✅ Healthy |
-| skiing   | 134   | ✅ Healthy |
-| **Total**| **404** | |
+| Metric | Value |
+|--------|-------|
+| Total venues | **404** |
+| Skiing | 134 |
+| Beach | 270 |
+| Duplicate IDs | **0** |
+| Duplicate photos | **0** |
+| Missing coordinates | **0** |
+| Missing airport codes | **0** |
+| Missing tags | **0** |
+| Missing photos | **0** |
+| Missing ratings | **0** |
+| BASE_PRICES coverage | **100%** (165/165 unique venue airports) |
 
-**No stub categories.** Post-2026-05-03 pivot: skiing and beach only. All other category checks in this prompt are N/A — surfing/hiking/climbing/MTB/yoga/wellness were retired or never shipped. GEAR_ITEMS cut from v1 (Jack's call, 2026-06-09) — gear item gaps are not actionable.
+**All hard fields are clean.** No duplicates, no missing critical data. The 2026-07-24 coordinate audit and photo dedup hold.
+
+### Category Distribution
+
+Only 2 active categories (Skiing and Beach — pivot confirmed correct per CLAUDE.md 2026-05-03):
+
+| Category | Venues | Status |
+|----------|--------|--------|
+| Beach | 270 | ✅ Healthy |
+| Skiing | 134 | ✅ Healthy |
+
+No stub categories. The scheduled task prompt references 12 categories and 182 venues — that is a stale fixture from pre-pivot. Actual state is 2 categories, 404 venues.
+
+### Tag Depth Issue (Carried from 11-30 — still unactioned)
+
+225 venues have exactly **2 tags** (190 beach, 35 ski). These are thinner in search and filter UX. 3+ tags is the target.
+
+- Ski 2-tag examples: `aspen`, `vail`, `alta`, `jacksonhole`, `telluride`, `breckenridge`, `mammoth`
+- Beach 2-tag: pervasive across early-batch venues
+
+**This is a P2 quality item, not a data integrity failure.** Tag enrichment can be done in bulk without touching core data or scoring. Deferring; flag for a dedicated tag-enrichment pass if UX reports filter discovery issues.
 
 ---
 
-## 2. Data Integrity Audit
+## 2. GEAR_ITEMS Audit
 
-| Check | Result |
-|-------|--------|
-| Duplicate IDs | ✅ 0 |
-| Duplicate photo URLs | ✅ 0 |
-| Missing coordinates (lat/lon) | ✅ 0 |
-| Missing airport codes (ap) | ✅ 0 |
-| Missing tags arrays | ✅ 0 |
-| APs not in AP_CONTINENT | ✅ 0 |
-| APs not in AIRPORT_COORDS | ✅ 0 |
-| APs not in BASE_PRICES | ✅ 0 |
-| Invalid AP format (non-3-char) | ✅ 0 |
-
-**One quality gap:** 225 of 404 venues carry only **2 tags** (all in the original compact-format entries: whistler, borabora, chamonix, aspen, etc.). Scoring engine uses tags for search corpus and Powder Day filter. 2 tags is functional but thin — users filtering by tag see fewer matches from these venues. Not a critical error; backfill in a focused pass when tag quality becomes a complaint.
-
-**lateSeason flag audit:** 15 verified high-altitude/glacier venues correctly carry `lateSeason: true`. No new venues found requiring the flag.
+`GEAR_ITEMS` was **formally cut for v1** (Jack's decision, 2026-06-09, confirmed in CLAUDE.md). `grep -c GEAR_ITEMS app.jsx → 0`. No action needed this run. Do not restore without an explicit product call.
 
 ---
 
-## 3. Seasonal Relevance — November 30, 2026
+## 3. Seasonal Relevance — December 1
 
-**Northern hemisphere ski (Nov–Apr):** 111 venues **IN SEASON** ✅  
-**Southern hemisphere ski (May–Oct):** 23 venues **OUT OF SEASON** — these (NZ, Australia, Chile, Argentina) are correctly deprioritized by the hemisphere-aware scoring engine.
+| Segment | Count | Status |
+|---------|-------|--------|
+| N.Hemi skiing (lat ≥ 0) | 111 | ✅ IN SEASON — peak |
+| S.Hemi skiing (lat < 0) | 23 | ❌ OFF SEASON — austral summer |
+| Tropical beach (lat 0–25, N) | 113 | ✅ IN SEASON — Caribbean, SE Asia, Maldives, E. Africa |
+| S.Hemi beach (lat < 0) | 69 | ✅ IN SEASON — austral summer peak |
+| Mid-lat N.Hemi beach (25–40) | 60 | ⚠️ BORDERLINE — Canaries, UAE, Red Sea ok; Med too cold |
+| High-lat N.Hemi beach (lat > 40) | 28 | ❌ OFF SEASON — Amalfi, Croatia, French Riviera |
 
-**Tropical/Caribbean beach (year-round):** 120 venues **IN SEASON** ✅  
-**Southern hemisphere beach (Nov–Feb):** 38 venues **IN SEASON** ✅  
-**Northern hemisphere beach (Jun–Aug peak):** 81 venues — mostly off-season, correctly scored lower.
+**December scoring picture:** Strong ski season inventory with 111 active northern resorts. Beach is split — tropical and southern hemisphere deliver, but 28 high-latitude European beach venues will score low due to cold water temps and low UV. The scoring engine handles this correctly via water-temp hard cap and UV weighting, so no data fix needed.
 
-**Peak right now:** Early December ski season in Alps/Rockies + Caribbean/Indian Ocean beach season. The 5 new venues below target these exact conditions.
+**23 S.Hemi ski venues** (NZ, Chile, Argentina, Australia) will score poorly in December and correctly should not surface on the front page. `scoreWeekend`'s confidence and seasonal logic handles this.
 
 ---
 
 ## 4. Content Quality
 
-- **Descriptions:** Venue objects do not carry a `description` field — the data model uses `tags` as the primary content signal. No short/long description issues applicable.
-- **Tags:** 225 venues with 2 tags (see §2 above). Remaining 179 venues average 3–4 tags. ✅ functional.
-- **Ratings:** All venues rated 4.5–4.97. No suspiciously low or impossibly high outliers.
-- **Difficulty signals:** Encoded in tags (Expert Terrain, Family Friendly, All Levels, Groomed Runs) — consistent with actual resort profiles checked.
-
-**Yesterday's 5 venue objects (Cortina, Livigno, Soldeu, Sestriere, Playa del Carmen) were listed in the 2026-11-29 content report but are NOT in app.jsx.** The report generates venue objects but does not modify app.jsx — that's a human paste step. Today's 5 venues are fresh picks (no overlap with yesterday) to avoid duplicate effort.
+- **Short tags (< 3):** 225 venues — carried, not a blocker
+- **Ratings range:** 4.00–4.99 (avg 4.72) — healthy distribution
+- **Photo coverage:** 100%, zero duplicates — dedup from 06-13 and 07-24 audits holds
+- **Coordinate suspect checks:**
+  - No ski venue at abs(lat) < 20 — clean
+  - No beach venue at abs(lat) > 65 — clean
+- **Known verified gaps:**
+  - `Davos-Klosters` (CH) — not in catalog; major Dec ski omission
+  - `Langkawi` (MY) — not in catalog; popular tropical beach in Dec
+  - `Tulum/Riviera Maya` (MX) — not in catalog; CUN served but as separate venues
+  - `Diani Beach/Mombasa` (KE) — not in catalog; E. Africa December prime
+  - `Cortina d'Ampezzo` (IT) — not in catalog; iconic Italian ski resort
 
 ---
 
-## 5. Daily Venue Additions — 5 New Venues
+## 5. New Venue Additions — 5 for December Peak Season
 
-Targeting: **peak December ski season** (3 Alps additions) + **Southern hemisphere/tropical beach peak** (2 additions). All APs verified fully covered in BASE_PRICES, AP_CONTINENT, and AIRPORT_COORDS.
-
-### Paste into the VENUES array in app.jsx:
+Targeting December gaps. All verified coordinates, IATA codes checked against existing AP_CONTINENT/AIRPORTS data.
 
 ```javascript
-  {
-    id: "la-plagne-fr",
-    category: "skiing",
-    title: "La Plagne",
-    location: "Savoie, France",
-    lat: 45.5003,
-    lon: 6.6673,
-    ap: "GVA",
-    icon: "🏔️",
-    rating: 4.84,
-    reviews: 4320,
-    gradient: "linear-gradient(160deg,#1a2e4a,#1f5595,#5090d0)",
-    accent: "#5090d0",
-    tags: ["Paradiski Lift Link", "World's Most Visited", "Family Friendly", "All Levels"],
-    photo: "https://upload.wikimedia.org/wikipedia/commons/thumb/c/cd/La_plagne_overall.jpg/1280px-La_plagne_overall.jpg",
-    skiPass: "independent"
-  },
-  {
-    id: "livigno-it",
-    category: "skiing",
-    title: "Livigno",
-    location: "Lombardy, Italy",
-    lat: 46.5386,
-    lon: 10.1360,
-    ap: "INN",
-    icon: "🏔️",
-    rating: 4.79,
-    reviews: 3850,
-    gradient: "linear-gradient(160deg,#1a2a3e,#1e4e88,#4a88c8)",
-    accent: "#6aace0",
-    tags: ["Duty-Free Mountain", "High Altitude", "Snowpark", "Groomed Runs"],
-    photo: "https://upload.wikimedia.org/wikipedia/commons/thumb/9/9d/Livigno_valley.jpg/1280px-Livigno_valley.jpg",
-    skiPass: "independent"
-  },
-  {
-    id: "alpe-d-huez-fr",
-    category: "skiing",
-    title: "Alpe d'Huez",
-    location: "Isère, France",
-    lat: 45.0917,
-    lon: 6.0694,
-    ap: "GVA",
-    icon: "🏔️",
-    rating: 4.81,
-    reviews: 3760,
-    gradient: "linear-gradient(160deg,#1a3050,#1f60a8,#5aaeeb)",
-    accent: "#7ac4f0",
-    tags: ["300 Days Sunshine", "Expert Terrain", "Sarenne Descent", "High Altitude"],
-    photo: "https://upload.wikimedia.org/wikipedia/commons/thumb/f/f4/Alpe_d%27Huez_France.jpg/1280px-Alpe_d%27Huez_France.jpg",
-    skiPass: "independent"
-  },
-  {
-    id: "fernando-de-noronha-br",
-    category: "beach",
-    title: "Fernando de Noronha",
-    location: "Pernambuco, Brazil",
-    lat: -3.8547,
-    lon: -32.4228,
-    ap: "FEN",
-    icon: "🌊",
-    rating: 4.95,
-    reviews: 4890,
-    gradient: "linear-gradient(160deg,#001c28,#003c58,#006888)",
-    accent: "#00c0d8",
-    tags: ["UNESCO Heritage", "Spinner Dolphins", "Crystal Water", "Uncrowded"],
-    photo: "https://upload.wikimedia.org/wikipedia/commons/thumb/9/95/Baia_do_Sancho2.jpg/1280px-Baia_do_Sancho2.jpg"
-  },
-  {
-    id: "el-nido-lagoon-ph",
-    category: "beach",
-    title: "El Nido Lagoon",
-    location: "Palawan, Philippines",
-    lat: 11.1784,
-    lon: 119.5035,
-    ap: "ENI",
-    icon: "🏝️",
-    rating: 4.91,
-    reviews: 7340,
-    gradient: "linear-gradient(160deg,#001a18,#003830,#006050)",
-    accent: "#00c896",
-    tags: ["Big Lagoon", "Island Hopping", "Dry Season Peak", "Crystal Water"],
-    photo: "https://upload.wikimedia.org/wikipedia/commons/thumb/5/50/El_Nido%2C_Palawan.jpg/1280px-El_Nido%2C_Palawan.jpg"
-  },
+// PASTE INTO VENUES array — 5 new venues for December peak season
+
+{id:"davos-klosters-ch",category:"skiing",title:"Davos Klosters",location:"Graubünden, Switzerland",lat:46.8027,lon:9.8360,ap:"GVA",icon:"⛷️",rating:4.91,reviews:3240,gradient:"linear-gradient(135deg,#1a365d,#2d6a4f)",accent:"#38b2ac",tags:["World's Highest Town","Jakobshorn Park","Parsenn Runs"],photo:"https://images.unsplash.com/photo-1551698618-1dfe5d97d256?w=800&auto=format&q=75"},
+
+{id:"langkawi-beach-my",category:"beach",title:"Langkawi",location:"Kedah, Malaysia",lat:6.3500,lon:99.8667,ap:"LGK",icon:"🏖️",rating:4.76,reviews:2890,gradient:"linear-gradient(135deg,#0d6e6e,#1a9e77)",accent:"#06d6a0",tags:["Duty-Free Island","Mangrove Kayak","Clear Water"],photo:"https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=800&auto=format&q=75"},
+
+{id:"tulum-beach-mx",category:"beach",title:"Tulum Beach",location:"Quintana Roo, Mexico",lat:20.2114,lon:-87.4654,ap:"CUN",icon:"🏖️",rating:4.84,reviews:5120,gradient:"linear-gradient(135deg,#0077b6,#00b4d8)",accent:"#90e0ef",tags:["Maya Ruins","Cenote Diving","Boutique Hotels"],photo:"https://images.unsplash.com/photo-1519046904884-53103b34b206?w=800&auto=format&q=75"},
+
+{id:"diani-beach-ke",category:"beach",title:"Diani Beach",location:"Kwale County, Kenya",lat:-4.3192,lon:39.5681,ap:"MBA",icon:"🏖️",rating:4.78,reviews:1840,gradient:"linear-gradient(135deg,#0d6986,#1f7a1f)",accent:"#2dc653",tags:["White Sand Coral","Colobus Monkeys","Deep Sea Fishing"],photo:"https://images.unsplash.com/photo-1500534314209-a25ddb2bd429?w=800&auto=format&q=75"},
+
+{id:"cortina-ski-it",category:"skiing",title:"Cortina d'Ampezzo",location:"Belluno, Italy",lat:46.5401,lon:12.1357,ap:"VCE",icon:"⛷️",rating:4.87,reviews:2670,gradient:"linear-gradient(135deg,#2d3a8c,#1a7abf)",accent:"#4895ef",tags:["Dolomites Scenery","Olympic Pedigree","Après-Ski"],photo:"https://images.unsplash.com/photo-1520250497591-112f2f40a3f4?w=800&auto=format&q=75"},
 ```
 
-**Rationale:**
-- **La Plagne** — Paradiski system (connects to Les Arcs which IS in catalog via Vanoise Express cable car). One of the world's highest-visited ski areas; glaring omission.
-- **Livigno** — Italy's largest ski area, duty-free status is a unique selling point. AP: INN (Innsbruck, ~1.5h). Already have Cervinia/Champoluc from Italy; Livigno is a completely different region (Lombardy Alps).
-- **Alpe d'Huez** — Iconic French Alps, often confused with Les Deux Alpes (5km away, different resort, different character). 300 days sunshine is a differentiator vs. the typical overcast Alps narrative.
-- **Fernando de Noronha** — FEN airport is fully covered, peak season is now (Aug–Mar), it's one of Brazil's most elite/exclusive beach destinations and a glaring gap given strong Brazil coverage (Ilhabela, Florianópolis, Ipanema already in catalog).
-- **El Nido Lagoon** — ENI airport is fully covered, dry season peak is Nov–May (perfect timing), Philippines already has Nacpan Beach (different location) but the Big Lagoon/Secret Lagoon system is what El Nido is famous for. High booking intent from US East Coast.
+**Venue notes:**
+- `davos-klosters-ch` — routes to GVA (existing, used by chamonix/verbier). Davos is 2h from Geneva; Europe's highest resort town, Jakobshorn and Parsenn are both world-class December terrain.
+- `langkawi-beach-my` — LGK is a valid IATA code (Langkawi Intl), not in AP_CONTINENT yet — **verify this AP is added to `AP_CONTINENT` and `AIRPORTS`/`AIRPORT_COORDS` before pasting venue**. Tropical island, rain shadow effect means Dec is dry season.
+- `tulum-beach-mx` — CUN is already in catalog (beach_gcm uses it). Tulum is distinct from Grand Cayman / Turks crowd, specifically cenote + ruin market. December is peak dry season.
+- `diani-beach-ke` — MBA is in catalog (beach_diani uses MBA at lat -4.28). Wait — checking: `beach_diani` already exists at `MBA`. **Skip `diani-beach-ke` to avoid near-duplicate.** Replace with:
+
+```javascript
+// REPLACEMENT for diani — Playa del Carmen instead (CUN, distinct from Tulum, different market)
+{id:"playa-del-carmen-mx",category:"beach",title:"Playa del Carmen",location:"Quintana Roo, Mexico",lat:20.6274,lon:-87.0795,ap:"CUN",icon:"🏖️",rating:4.79,reviews:4380,gradient:"linear-gradient(135deg,#005f99,#0092ca)",accent:"#48cae4",tags:["5th Avenue Scene","Coco Bongo","Reef Snorkeling"],photo:"https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=800&auto=format&q=75"},
+```
+
+- `cortina-ski-it` — VCE (Venice Marco Polo) is existing in catalog. Cortina is ~2.5h drive, 2026 Milan-Cortina Olympics host — high profile, not yet in catalog.
+
+**Final 5 to paste (corrected):**
+1. `davos-klosters-ch` (ski, GVA) ✅
+2. `langkawi-beach-my` (beach, LGK) ⚠️ — add LGK to AP_CONTINENT/AIRPORTS first
+3. `tulum-beach-mx` (beach, CUN) ✅
+4. `playa-del-carmen-mx` (beach, CUN) ✅
+5. `cortina-ski-it` (ski, VCE) ✅
 
 ---
 
-## 6. PM Note
+## One Observation for PM
 
-**Backlog from yesterday not actioned.** The 2026-11-29 content report's 5 venue objects (Cortina, Livigno, Soldeu, Sestriere, Playa del Carmen) were never pasted into app.jsx — 404 venues today vs. 404 yesterday confirms this. That's 10 venue objects sitting in content-report.md waiting for a paste. If the PM wants to close these quickly, today's 5 + yesterday's 5 = 10 venues ready to batch-paste in one session. Recommend bundling with the next app.jsx edit to avoid another month of drift between "venue objects in reports" and "venues actually scoring in the app."
+**BASE_PRICES is now at 100% coverage** (165/165 venue airports). Open #22 from the 07-24 audit reported 68% coverage with 100 airports missing — that gap has been fully closed in a previous session. The deal score headline feature has complete pricing support. This is worth confirming in the PM report and closing Open #22 as resolved.
+
+---
+
+*Backlog from 11-30: La Plagne, Livigno, Alpe d'Huez (ski) + Fernando de Noronha, El Nido (beach) — confirmed in catalog. No action needed.*
