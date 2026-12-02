@@ -1,62 +1,61 @@
-# Peakly PM Report v228 — 2026-12-01 (LAUNCH DAY +44, Christmas Window: T-12 days to reply deadline)
+# Peakly PM Report v229 — 2026-12-02 (LAUNCH DAY +45, Christmas Window: T-11 days to reply deadline)
 
-**Status: 🔴 RED — App Review MISSED +18 days. Christmas window reply deadline: Dec 13 (12 days). Auto-close risk: ~12 days. VPS Day 112 undeployed. Code freeze Day 31.**
+**Status: 🔴 RED — App Review MISSED +19 days. Christmas window reply deadline: Dec 13 (11 days). Auto-close risk: ~11 days. VPS Day 113 undeployed. Code freeze Day 32.**
 
-> **Stale prompt notice — Day 56 (still unchanged):** Stored cron prompt says "182 venues, 12 categories, Peakly Pro $9/mo, Sentry DSN empty." Reality: **404 venues (134 skiing / 270 beach), 2 categories, Pro cut, Sentry live, BASE_PRICES 100%.** Jack: 2-minute fix in the Claude.ai interface. This notice stays in every report until it's fixed.
+> **Stale prompt notice — Day 57 (still unchanged):** Stored cron prompt says "182 venues, 12 categories, Peakly Pro $9/mo, Sentry DSN empty." Reality: **404 venues (134 skiing / 270 beach), 2 categories, Pro cut, Sentry live, BASE_PRICES 100%.** Jack: 2-minute fix in the Claude.ai interface. This notice stays in every report until it's fixed.
 
 ---
 
-## Shipped Since Last Report (v227 → v228)
+## Shipped Since Last Report (v228 → v229)
 
 | Commit | What | Right call? |
 |--------|------|-------------|
-| `ffecba1` | DevOps report Dec 1 — RED, VPS Day 112, all core checks GREEN, 31d cache freeze (correct) | ✅ routine |
-| `577f8d7` | Content report Dec 1 — 97/100, 404 venues clean, 100% BASE_PRICES confirmed, 5 new venue proposals (not shipped — code freeze holds) | ✅ routine |
+| `2c1b2d1` | DevOps report Dec 2 — RED, VPS Day 113, bracket-walk discrepancy (404 vs 406) flagged | ✅ routine |
+| `e0c46cd` | Content report Dec 2 — 98/100, 404 venues clean, 5 new venue proposals (not shipped — freeze holds), Seminyak + La Plagne new | ✅ routine |
 
-**Zero app code commits for 31 consecutive days.** Code freeze holds. Correct until App Review resolves.
+**Zero app code commits for 32 consecutive days.** Code freeze holds. Correct until App Review resolves.
 
-**Overnight (Nov 30 → Dec 1):**
-- Content confirms **BASE_PRICES now at 100% coverage** — 165/165 venue airports. Open #22 is CLOSED. This matters: the deal score headline feature is now fully supported on every venue.
-- Content proposed 5 new venues (Davos, Langkawi, Tulum, Playa del Carmen, Cortina). These are good December picks. They cannot ship during the freeze. Added to staging backlog.
-- Venue backlog now ~65 (60 from prior days + 5 today). The batch is at the size where it needs to be validated and sequenced, not just accumulated.
-- 20 stale branches: unchanged. Still live. Still a rollback bomb risk.
-- No new P0s. No code regressions. All integrity checks green.
-- Langkawi (`LGK`) is not yet in `AP_CONTINENT`/`AIRPORTS` — requires a data-only pre-step before that venue can ship.
+**Overnight (Dec 1 → Dec 2):**
+- Data health score improves 97→98. No new data bugs.
+- Content proposes 5 new venues: La Plagne, Sun Valley, Schladming, Playa del Carmen (duplicate of Nov 30 proposal — flag), Seminyak. Good December picks. All blocked by freeze.
+- **Bracket-walk discrepancy flagged:** Node bracket-counter returns 406; grep returns 404. DevOps believes 2 venue objects lack a `category` field or have it in an unexpected format. Operational count stays 404 (grep-verified). First post-freeze session should audit.
+- Venue backlog now ~70 (65 from prior + 5 today). Content also flagged Playa del Carmen again (3rd time). That venue belongs in the validated batch, not proposed fresh daily.
+- LGK (Langkawi) still not in `AP_CONTINENT`/`AIRPORTS`. Blocks Langkawi venue. Same 2-line pre-step as SXM.
+- 20 stale branches: unchanged. Still a rollback bomb risk.
 
 ---
 
 ## Overnight Activity Assessment
 
-**12 days to Dec 13.** The window is narrowing by one day per report. The math hasn't changed:
+**11 days to Dec 13.** Countdown is not slowing down.
 
-- Reply this week → review likely clears Dec 8–19 → live for Christmas peak
-- Reply Dec 13 → review clears Dec 20–28 → tightest scenario
-- Past Dec 13 → auto-close → re-queue → MLK Jan 2027
+The state hasn't changed. The two manual actions — App Review reply and VPS redeploy — remain undone and can only be done by Jack. Everything technical is ready. The paste-ready reply text exists at `docs/APP_REVIEW_NOTES_SHORT.txt`. The VPS redeploy is 15 minutes. There is no technical dependency outstanding.
 
-Nothing technical is blocking the reply. `docs/APP_REVIEW_NOTES_SHORT.txt` has the paste-ready text. The VPS redeploy is a 15-minute SSH task with no open questions. These are both manual actions that only Jack can execute.
+DevOps caught something new today worth noting: the bracket-walk discrepancy (404 vs 406) means 2 venue objects in the VENUES array may lack a `category` field. This doesn't affect users now (filtered out), but it's a data quality issue to close in the first post-freeze commit alongside the airport data patches.
 
-The good news from today: data quality is clean (97/100), scoring works correctly for December's ski + tropical beach peak, and BASE_PRICES at 100% means deal scores are honest on every venue. The app is ready to receive users. The only thing between Peakly and the Christmas peak is a reply on App Store Connect.
+Data health is excellent (98/100). App is ready for users. The bottleneck is entirely manual.
 
 ---
 
 ## Bug Triage
 
-### 🚨 P0-A — App Review: MISSED +18 days. Reply deadline Dec 13 (12 days).
+### 🚨 P0-A — App Review: MISSED +19 days. Reply deadline Dec 13 (11 days).
 
-No change from yesterday. The situation is binary: reply or miss Christmas.
+**Day 11 of the final countdown.** The window between "submit reply" and "live on App Store" is 7-10 days under normal review velocity. At 11 days to deadline, there is exactly zero margin for a second round-trip.
 
 - **Submission:** `468d466e-ab22-4db5-bc51-d897a9bcfb8e`
 - **Reply text:** `docs/APP_REVIEW_NOTES_SHORT.txt` — <4000 chars, paste-ready
 - **Action:** App Store Connect → resolution center → reply → done
 
 **Updated scenarios:**
-- Reply Dec 1–5 (this week) → review clears Dec 8–19 → strong Christmas window
-- Reply Dec 6–13 → review clears Dec 13–28 → possible Christmas but risky
+- Reply Dec 2–5 → review clears Dec 9–19 → strong Christmas window
+- Reply Dec 6–10 → review clears Dec 13–24 → possible Christmas, one re-review = miss
+- Reply Dec 11–13 → review clears Dec 18–28 → tightest scenario, no second chances
 - Past Dec 13 → auto-close → re-queue → miss ski season peak
 
-### 🚨 P0-B — VPS Redeploy: Day 112.
+### 🚨 P0-B — VPS Redeploy: Day 113.
 
-Bundle with App Review reply. Same SSH session. 15 minutes.
+No change. Same SSH session as the App Review reply. 15 minutes.
 
 ```bash
 scp server/proxy.js root@198.199.80.21:/opt/peakly-proxy/proxy.js
@@ -64,31 +63,31 @@ ssh root@198.199.80.21 "pm2 restart peakly-proxy && pm2 status"
 curl -s https://peakly-api.duckdns.org/health | jq .
 ```
 
-### 🚨 P0-C — `fix-appjsx-final` + `restore-appjsx` rollback bombs: Day 31.
+### 🚨 P0-C — `fix-appjsx-final` + `restore-appjsx` rollback bombs: Day 32.
 
-Still live. Delete in the same session as the App Review reply. 30 seconds.
+Still live. Delete while logged into GitHub for the App Review reply. 30 seconds.
 
 ### ✅ CLOSED — Open #22 BASE_PRICES Coverage.
 
-Content confirmed 100% coverage (165/165 venue airports). Full deal score support on every venue. No action needed. Closed.
+Confirmed closed. 165/165 venue airports covered. Full deal score support.
 
-### P1 — SXM AIRPORT_COORDS gap.
+### P1 — SXM + LGK airport data gaps.
 
-Still open. `SXM` missing from `AIRPORT_COORDS` + `AP_CONTINENT`. 2-line fix. Ships as first post-freeze commit, isolated.
+Both missing from `AP_CONTINENT`/`AIRPORTS`. Ships as first post-freeze commit. 4 lines total. These block 2 venue proposals from the backlog.
 
-### P1 — LGK missing from AP_CONTINENT/AIRPORTS.
+### P1 — Bracket-walk discrepancy (404 vs 406).
 
-Langkawi (`LGK`) is not in the airport data. Blocks the `langkawi-beach-my` venue proposal. Ships as part of the first post-freeze airport patch commit — same commit as SXM or immediately after.
+2 venue objects likely missing `category` field. Not user-visible now. First post-freeze audit item.
 
-### P2 — 225 two-tag venues.
+### P2 — 70+ unvalidated venues in backlog.
 
-DEFER. Post-launch pass. Users don't see tag counts; they filter by tag. Thin results are a quality issue, not a correctness issue. No user-visible breakage.
+Backlog has grown from 65 to ~70. DEFER shipping. Use freeze time to validate through `validate-venues.mjs`. See Risk section below.
 
 ### P2 — 20 stale remote branches.
 
-DEFER. Delete in bulk while logged into GitHub for the App Review reply.
+DEFER. Delete while logged into GitHub for the App Review reply.
 
-### P2 — Cache stamp `20261031a`: 31 days stale.
+### P2 — Cache stamp `20261031a`: 32 days stale.
 
 DEFER. Auto-bumps on next app.jsx commit. No action during freeze.
 
@@ -96,38 +95,38 @@ DEFER. Auto-bumps on next app.jsx commit. No action during freeze.
 
 ## This Week's Top 3 Priorities
 
-**#1 — App Review reply. Dec 13 is 12 days away.**
-Everything else on this list depends on this. Text is written. No technical work required.
+**#1 — App Review reply. 11 days left. Reply this week or miss Christmas.**
+Nothing changes until this happens. Text is written. Zero technical work required.
 
-**#2 — VPS Redeploy. Same session.**
-Day 112. iOS two-weekend scoring is broken. 15-minute task. Bundle Open #23 disk cache — documented, same SSH session.
+**#2 — VPS Redeploy. Same SSH session as #1.**
+Day 113. iOS two-weekend scoring is broken. 15-minute task. Bundle with Open #23 disk cache.
 
-**#3 — Venue staging while freeze holds.**
-~65 venues in the backlog. While no code ships, run them through `validate-venues.mjs` and sequence them: (1) SXM + LGK airport patch, (2) first batch of 10–15 validated venues, (3) next batch. Do not accumulate past 65 — the risk of a bad brace in a 100-venue single commit on Christmas day isn't acceptable.
+**#3 — Validate the venue backlog during the freeze.**
+~70 venues sitting unvalidated. Run them through `validate-venues.mjs` now — not after the freeze lifts. The first post-freeze commit should ship a clean, pre-validated batch of 10–15 venues, not a 70-venue batch under Christmas time pressure.
 
 ---
 
 ## Explicit Product Decisions
 
-**Decision 1: Open #22 (BASE_PRICES) is CLOSED.**
-Content confirmed 165/165 venue airports covered. The deal score has full pricing support. This was a P2 for months. It's done. Remove from the open list.
+**Decision 1: Playa del Carmen is IN the backlog — stop proposing it.**
+Content has proposed this venue 3 times in 4 days. It's a good December beach pick. It's already in the staging queue. Content agent should stop re-proposing venues that are already acknowledged in the backlog. Add a "staged, do not re-propose" list to `content-data.md`.
 
-**Decision 2: LGK airport data is a pre-condition for Langkawi venue, not a blocker for the freeze.**
-The venue is good (Langkawi in December is a strong pick — dry season, correct market). But `LGK` must be in `AP_CONTINENT`/`AIRPORTS` before the venue can be pasted. These 2 lines ship in the first post-freeze commit alongside SXM. Do not hold the entire venue batch for this — it's a 60-second data fix.
+**Decision 2: Bracket-walk discrepancy (404 vs 406) is a P1 audit item, not a P0.**
+Two objects missing `category` are filtered out at render time. Users see 404 venues. No crash, no incorrect behavior. But it's a data integrity flag that must be resolved in the first post-freeze session before shipping new venue batches. It could be two objects from a prior batch paste with malformed keys.
 
-**Decision 3: Venue backlog is CAPPED. No new proposals for 7 days.**
-65 venues is enough to stage and sequence. Daily 5-venue proposals during a code freeze are accumulating debt, not value. Content should spend the next week validating the backlog through `validate-venues.mjs` and flagging which ones have airport data gaps (like LGK). Propose new venues again after the first post-freeze batch ships.
+**Decision 3: 20 stale branches get deleted in the same GitHub session as the App Review reply.**
+This keeps getting deferred. It takes 90 seconds. The next time Jack is logged into GitHub to submit the App Review reply, delete them. Add it to the App Review session checklist in `docs/APP_REVIEW_NOTES_SHORT.txt`.
 
 ---
 
 ## Features REJECTED This Week
 
-- **Scoring overhaul** (`claude/improve-scoring-system-XYGY6`) — REJECTED. No live users, no signal. Build on data.
-- **Front page redesign** (`claude/redesign-front-page-EndKs`) — REJECTED. Ship first, redesign on Plausible funnel data.
-- **UI overhaul** (`claude/improve-peakly-ui-UHCHG`) — REJECTED. Post-launch with real user behavior.
-- **Alert page consolidation / simplification** (two branches) — REJECTED. Alerts are iOS-gated until APNS is live. Don't optimize a hidden feature.
-- **Code review / refactor** (`claude/code-review-cleanup-HjoCS`) — REJECTED permanently. Monolith by design. Split is not on the roadmap.
-- **Onboarding overhaul** (`claude/streamline-onboarding-account-97XRR`) — REJECTED. Rebuilt Aug 2026. No A/B data.
+- **Scoring overhaul** (`claude/improve-scoring-system-XYGY6`) — REJECTED. No live users, no behavioral signal to optimize against.
+- **Front page redesign** (`claude/redesign-front-page-EndKs`) — REJECTED. Ship first, then redesign on real funnel data from Plausible.
+- **Alert page consolidation** (two branches) — REJECTED. Alerts are iOS-gated until APNS is live. Don't optimize a hidden feature.
+- **Code review / refactor cleanup** (`claude/code-review-cleanup-HjoCS`) — REJECTED permanently. Monolith by design. Not on the roadmap.
+- **Test coverage analysis** (`claude/analyze-test-coverage-WVIsT`) — REJECTED. Browser-tested, Playwright smoke runs. No test framework to add. Wrong problem.
+- **Profile page simplification** (`claude/simplify-profile-page-Bi2Tc`) — REJECTED. No data showing profile is a retention leak. Build on evidence.
 
 ---
 
@@ -135,26 +134,26 @@ The venue is good (Langkawi in December is a strong pick — dry season, correct
 
 **90-day projection (Feb 2027): 5K–8K users. What gets you to 8K:**
 - Reply this week → live before Christmas → first installs during peak ski + Caribbean traffic
-- VPS deployed same day → iOS two-weekend scoring works → no 1-star reviews about broken conditions
-- LGK + SXM airport patch → venue quality clean → no dead links on new users' home airports
-- Staged venue batch post-freeze → 65 backlog venues ship cleanly across 5–6 commits with smoke tests
+- VPS deployed same day → iOS two-weekend scoring works → no 1-star reviews
+- Bracket-walk audit resolves cleanly → no phantom venues in first post-freeze batch
+- Staged venue batch post-freeze → 70 backlog venues ship in validated batches of 10–15
 - Christmas week Reddit/HN post (Dec 23–28) → ski + Caribbean double-peak → 2K+ organic in 72h
 - VPS disk cache live → survives Reddit spike without Open-Meteo throttle
 
 **What keeps you at 5K:**
 - App Review reply slips past Dec 13 → auto-close → re-queue → miss Christmas + ski peak
 - VPS undeployed on first iOS users → two-weekend scoring broken → 1-star reviews
-- 65-venue batch pasted as one commit → one typo → dead grid on Christmas day
-- Reddit post fires before VPS redeploy → Open-Meteo rate ceiling hit → app appears down
+- 70-venue batch pasted as one commit → one typo → dead grid on Christmas day
+- Playa del Carmen proposed a 4th time (joke, mostly)
 
 ---
 
 ## One Product Risk Nobody Is Talking About
 
-**The venue backlog is a quality trap.**
+**The venue backlog proposal loop is creating technical debt faster than the freeze can contain it.**
 
-65 staged venues sounds like momentum. It isn't. It's 65 unvalidated venue objects sitting in reports that have never been run through `validate-venues.mjs`. Each one has an `ap` code that may or may not be in `AP_CONTINENT`. Each photo URL is from `source.unsplash.com` or the content agent — not verified against the actual venue. Some of these venues (see: Langkawi's LGK gap, Diani's near-duplicate caught mid-report today) have data errors the content agent already flagged.
+70 unvalidated venues. Daily 5-venue proposals during a 32-day code freeze. By the time the freeze lifts — if it lifts Dec 13 after App Review clears — the backlog will be 85+. The content agent proposes venues it has proposed before (Playa del Carmen: 3x, Cortina: 2x). It doesn't track what's already staged. It doesn't run `validate-venues.mjs`. It just proposes.
 
-If these ship in bulk — even in batches — without a validation pass, the invariant guard will catch brace errors but it won't catch coordinate errors, duplicate IDs in the new batch, or airport codes that don't route correctly. The 2026-07-24 session audited 373 venues and found 4 real coordinate errors. A rushed 65-venue batch under Christmas time pressure will find more.
+The real risk: when the freeze lifts, there's time pressure (Christmas peak), a large unvalidated backlog, and no clear sequencing. That's exactly the scenario where someone pastes all 85 venues in one commit to "get it done before the holiday" — and the invariant guard catches a brace error on Dec 24.
 
-The mitigation: before the freeze lifts, run all 65 through `validate-venues.mjs`. Flag the ones with airport gaps (LGK, any others). Sequence the clean ones into batches of 10–15. Ship the airport patch commit first. Then batches. Then fix stragglers. The rule is not "batch size ≤ 15" — it's "every venue in the batch is validated before it ships."
+The fix is in the content agent's prompt, not in this report. Add a "staged venues" list to `tasks/agents/content-data.md`. Stop counting daily proposals as progress. Start counting validated, sequenced, ready-to-ship venues as progress. That's the number that matters.
