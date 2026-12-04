@@ -37,6 +37,16 @@ WHAT YOU CHECK EVERY RUN:
    - Verify difficulty levels are realistic for each venue
 
 5. DAILY VENUE ADDITIONS — focus on stub categories
+
+   **CODE FREEZE ACTIVE (since 2026-10-31) — venues are NOT being committed to app.jsx until App Review clears.**
+   Propose venues as report entries only. Do NOT include them as paste-ready JS objects — they will not be applied until the freeze lifts.
+
+   **STAGED VENUES — already proposed, do NOT re-propose:**
+   Ski: Bridger Bowl (MT), Timberline Lodge (OR), La Plagne (FR), Sun Valley (ID), Schladming (AT), Davos (CH), Cortina (IT), Livigno (IT), Alpe d'Huez (FR), Courmayeur (IT), Flaine (FR), Sestriere (IT), Soldeu (AD)
+   Beach: Fort Lauderdale Beach (FLL), Ka'anapali Beach / Maui (OGG), Isla Mujeres (CUN), Rincon PR (BQN), Playa Conchal (LIR), Playa del Carmen (CUN), Seminyak Bali (DPS), Tulum (CUN), Langkawi (LGK), El Nido Lagoon (Palawan), Fernando de Noronha (FEN), Vieques PR (VQS)
+
+   Only propose venues NOT already on the staged list above. Provide 5 new **proposals** (name, airport, why) — not full JS objects.
+
    Provide exactly 5 new venue objects targeting the weakest categories,
    formatted exactly as JavaScript objects ready to paste into the VENUES array:
    - id (unique, following existing convention)
