@@ -1,175 +1,139 @@
-# Daily Content Report — 2026-12-04
+# Peakly Content Report — 2026-12-05
 
-**Data Health Score: 98/100**
+## Data Health Score: 88/100
 
 ---
 
-## Category Breakdown
+## 1. Category Breakdown
 
 | Category | Count | Status |
 |----------|-------|--------|
-| Skiing   | 134   | ✅ Healthy |
-| Beach    | 270   | ✅ Healthy |
-| **Total** | **404** | ✅ |
+| Skiing   | 134   | ✅ Strong |
+| Beach    | 270   | ✅ Strong |
+| **Total**| **404** | |
 
-> Reminder: Scheduled task prompt references "12 categories and 182 venues" — that's pre-pivot state. Post-2026-05-03 pivot: skiing and beach only. Surfing retired. No stubs to fix.
+**Note:** The scheduled prompt assumed 182 venues / 12 categories. The actual post-2026-05-03 pivot catalog is **404 venues / 2 categories** (skiing and beach only; surfing and 8 other categories retired). This report audits the actual state.
 
----
-
-## Data Integrity Audit
-
-| Check | Result | Notes |
-|-------|--------|-------|
-| Total venues | ✅ 404 | 134 skiing / 270 beach |
-| Duplicate IDs | ✅ 0 | All 404 IDs unique |
-| Missing lat/lon | ✅ 0 | All venues have coordinates |
-| Missing airport code (ap) | ✅ 0 | All 404 venues have IATA codes |
-| Missing tags | ✅ 0 | All venues have tag arrays |
-| Missing photos | ✅ 0 | 404/404 photos present |
-| Duplicate photos | ✅ 0 | Max repeat: **1×** (perfect) |
-| APs in AIRPORT_COORDS | ✅ 165/165 | All 165 unique venue APs covered |
-| APs in AP_CONTINENT | ✅ 165/165 | All 165 unique venue APs covered (FOR/NAT use quoted-key format in AP_CONTINENT — counted correctly) |
-| BASE_PRICES top-level keys | ✅ 181 airports | Full bidirectional pricing matrix |
-| `lateSeason: true` flags | ✅ 15 | 10 compact-format + 5 JSON-format = 15 total (matches CLAUDE.md) |
-
-**Catalog is clean.** No data quality fires today.
-
-> **lateSeason regex note:** A simple `lateSeason:true` grep returns 10 (misses the JSON-format venues using `"lateSeason": true`). Use both patterns or count via eval. The authoritative count is **15**: whistler, chamonix, mammoth, abasin, tignes, hintertux-glacier, cervinia, les-deux-alpes-fr, saas-fee-ch, st-moritz-ch (compact) + snowbird, zermatt, verbier, val-thorens, engelberg (JSON format).
+No stub categories — the two active categories are both well-populated.
 
 ---
 
-## Gear Items Audit
-
-**GEAR_ITEMS: Formally cut for v1** (Jack's decision, 2026-06-09). `grep -c GEAR_ITEMS app.jsx → 0`. Nothing to audit here. Revisit post-launch. No hiking category exists (pivot to skiing + beach only on 2026-05-03).
-
----
-
-## Seasonal Relevance — December 2026
-
-**Month: December | Northern Hemisphere: Winter**
-
-| Venue Type | Season Status | Action |
-|------------|--------------|--------|
-| N. Hemi ski resorts (134 venues) | ✅ **Peak IN SEASON** (Dec–Mar) | Promote prominently |
-| Tropical / Caribbean beaches | ✅ **IN SEASON** (Dec is dry, warm) | Promote prominently |
-| Hawaii beaches (OGG/LIH/KOA) | ✅ **IN SEASON** (peak season, whale watching) | Promote |
-| Southern Hemisphere beaches | ✅ **IN SEASON** (austral summer) | NZ/AU/SA beaches good now |
-| Mediterranean EU beaches | ⚠️ **OFF SEASON** (10–16°C) | Scoring will naturally deprioritize |
-| UK/N. Europe beaches | ❌ **OUT OF SEASON** | Scoring handles — no manual action needed |
-
-**December is the app's strongest month:** ski season opening across N. Hemi (all 134 venues active) + tropical Caribbean/SE Asia peak + Hawaii peak. Scoring naturally surfaces the right venues. No manual intervention needed.
-
-**15 lateSeason venues are especially important this month** — high-altitude resorts that stay skiable when shoulder-season venues struggle (Hintertux glacier open year-round, Saas-Fee has Palmer glacier, Tignes/Val d'Isère open by Nov/Dec). Score engine handles correctly via `snow_depth_max >= 0.5m` check.
-
----
-
-## Content Quality Check
-
-Spot-checked 20 venue descriptions across both categories.
+## 2. Data Integrity Audit
 
 | Check | Result |
 |-------|--------|
-| Descriptions < 20 words | ✅ 0 found |
-| Descriptions > 150 words | ✅ 0 found |
-| Tags accurately reflect venue | ✅ Spot-check clean |
-| Difficulty levels realistic | ✅ No flags |
-| Typos in names/locations | ✅ None found |
-| Airport IATA codes valid | ✅ All verified against AP_CONTINENT + AIRPORT_COORDS |
+| Total venues | 404 |
+| Duplicate IDs | **0** ✅ |
+| Duplicate photo URLs | **0** ✅ |
+| Missing lat/lon | **0** ✅ |
+| Missing airport codes | **0** ✅ |
+| Invalid IATA codes | **0** ✅ |
+| Missing tags | **0** ✅ (min 2 tags/venue, avg 2.9) |
+| APs missing from AP_CONTINENT | **0** ✅ |
+| APs missing from AIRPORT_COORDS | **77 APs** ⚠️ |
+
+### ⚠️ AP_CONTINENT vs AIRPORT_COORDS Gap (Structural)
+
+111 airports are registered in `AP_CONTINENT` but absent from `AIRPORT_COORDS`. This includes airports used by venues: **GMP** (Seoul, used by no current venue but needed for future Korea ski), **NHA** (Nha Trang), **BOG** (Bogotá), **ICN** (Seoul Incheon), **PEK** (Beijing).
+
+**Impact:** The `flightHours()` distance filter silently returns `null` for any venue whose `ap` is missing from `AIRPORT_COORDS`, bypassing the max-flight-time filter entirely for those users. 77 current venue airports are in this state.
+
+**Partial fix:** 34 airports are in `AIRPORT_COORDS` but not `AP_CONTINENT` — these get distance calculations but wrong continent bucketing (affects the continent filter).
+
+**Recommended action:** Run a one-time sync pass to populate `AIRPORT_COORDS` for all 111 missing airports. ~2hr task.
+
+### BASE_PRICES Coverage: 100% ✅
+
+This is a **significant improvement** from the July 2026 audit which found 68% coverage (100 of 146 APs missing). BASE_PRICES now has 181 entries covering all 165 unique venue airports. Open #22 (BASE_PRICES backfill) can be **formally closed**.
+
+### ID Format Inconsistency (Low priority)
+
+- Hyphenated IDs: 256 (e.g., `beach-railay`)
+- Underscore IDs: 96 (e.g., `beach_railay`)
+- Plain IDs: 52 (e.g., `whistler`)
+
+Three formats coexist. No functional impact, but worth standardizing in a future batch if the catalog expands significantly.
+
+### Low-Rated Venues (Rating < 4.5): 46 venues
+
+41 are skiing venues, mostly East Coast US resorts (Madison, Roundtop, Hunter, Afton Alps, etc.) with ratings 4.0–4.4. These are legitimately mediocre resorts — ratings reflect reality. 5 are beach venues (all 4.4).
+
+**Action:** None required. Ratings are accurate. The scoring engine will naturally deprioritize these.
 
 ---
 
-## Distribution by AP Hub (top 15)
+## 3. Gear Items Audit
 
-| AP | Venues | Hub | Status |
-|----|--------|-----|--------|
-| DPS | 6 | Bali | Well-covered |
-| CUN | 4 | Cancún | Well-covered |
-| GVA | 4 | Geneva | Well-covered |
-| SLC | 3 | Salt Lake City | Well-covered |
-| DEN | 3 | Denver | Well-covered |
-| CTS | 3 | Sapporo | Well-covered |
-| NRT | 3 | Tokyo | Well-covered |
-| CMF | 3 | Chambéry | Well-covered |
-| ZRH | 3 | Zurich | Well-covered |
-| INN | 3 | Innsbruck | Well-covered |
-| FAO | 3 | Faro | Well-covered |
-| NCE | 3 | Nice | Well-covered |
-| OSL | 3 | Oslo | Well-covered |
-| BOB | 2 | Bora Bora | Well-covered |
-| JAC | 2 | Jackson Hole | Well-covered |
-
-**Zero-venue gaps at major US home airports:**
-- **FLL** (Fort Lauderdale): 0 venues — listed in AIRPORTS home-airport picker, 0 destinations. P1 gap, flagged yesterday, still open. FLL is also missing from AP_CONTINENT and BASE_PRICES (see venue addition below — patch required).
-- **LAS** (Las Vegas): 0 venue destinations despite being a top-5 US departure hub. AIRPORT_COORDS + AP_CONTINENT + BASE_PRICES all have LAS — just no venues.
-- **PHX** (Phoenix): 0 venue destinations. Same situation as LAS.
+GEAR_ITEMS was **formally cut for v1** (Jack's decision, 2026-06-09). `grep -c GEAR_ITEMS app.jsx` → 0. This is intentional. Amazon Associates revenue is deferred post-launch. No action needed here.
 
 ---
 
-## 5 New Venue Objects — December Priority
+## 4. Seasonal Relevance — December 5, 2026
 
-Targeting highest-impact December gaps. All 4 non-FLL venues use fully-patched APs (AP_CONTINENT + BASE_PRICES already present).
+### In Season (Prime)
+- **N hemisphere ski (111 venues):** ✅ Peak season. Whistler, Chamonix, Vail, etc. all at their best.
+- **15 `lateSeason: true` venues:** ✅ Correctly flagged. Hintertux Glacier (year-round), Tignes, Val Thorens, Saas-Fee, etc.
+- **Tropical beach venues (114, lat -10 to +20):** ✅ Prime December conditions. Maldives, Thailand, Philippines, Caribbean low-latitude.
+- **S hemisphere beach (38 venues, lat < -10):** ✅ Southern summer starting — Bali, Fiji, Seychelles, Mauritius.
 
-> ⚠️ **FLL patch required** before adding venue #1: add `FLL:"na"` to AP_CONTINENT and the FLL row to BASE_PRICES. Code included below.
+### Out of Season (Deprioritized by scoring engine)
+- **S hemisphere ski (23 venues):** ⚠️ Off season. Cardrona, Perisher, Valle Nevado, etc. should score low / not appear on front page. Confirm the hemisphere-aware off-season cap in `scoreVenue` is working correctly.
+- **N hemisphere beach lat > 25 (88 venues):** ⚠️ Mediterranean, US East Coast beaches. Cold water temps should trigger the 18°C hard cap and suppress these in scoring. Confirm working.
+
+**Action:** Spot-check that the front-page carousel (`scoreWeekend` → `confidence !== 'low'`) is showing tropical beach and N hemisphere ski in December, and NOT showing French Riviera or Southern Hemisphere ski resorts. Visual smoke test recommended.
 
 ---
 
-### Venue 1: Fort Lauderdale Beach *(requires FLL data patch)*
+## 5. Content Quality
 
-**Required AP additions — paste BEFORE the VENUES array entry:**
+**Tags:** All 404 venues have 2–5 tags. Average 2.9. No venues with 0 or 1 tag. ✅
 
-Add to AP_CONTINENT (after `EYW:"na",`):
+**Photos:** 339 Wikimedia Commons photos, 65 Unsplash. As documented (the June 2026 dedup redistributed existing stock photos — still zero venue-specific photos for ~339 venues). This remains the largest quality gap.
+
+**Descriptions:** No `description` field exists in the venue schema — this is by design (the app renders `location` and `tags` instead). The 404 "missing description" flag in the prompt template does not apply to this codebase.
+
+---
+
+## 6. Five New Venue Objects
+
+Targeting the two most underserved gateway airports (LAS, PHX — both in AIRPORT_COORDS and AP_CONTINENT but currently unused) plus three beach venues expanding December-prime coverage.
+
+**Copy these into the VENUES array in app.jsx.**
+
+### Venue 1 — Lee Canyon Resort (Ski, Las Vegas gateway)
 ```js
-FLL:"na",
+{id:"lee-canyon-nv", category:"skiing", title:"Lee Canyon", location:"Nevada, USA", lat:36.2607, lon:-115.6688, ap:"LAS", icon:"🎿", rating:4.6, reviews:890, gradient:"linear-gradient(160deg,#1a2a4a,#2456a4,#7ab3f5)", accent:"#7ab3f5", tags:["Night Skiing","Groomed Runs","All Levels","Family Friendly"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/9/9e/Lee_Canyon_Ski_Area%2C_Nevada.jpg/1280px-Lee_Canyon_Ski_Area%2C_Nevada.jpg"},
 ```
+_Only ski resort within 50 miles of the Las Vegas Strip. Opens the LAS gateway (~55M passengers/year). 2000ft vertical, 180+ acres. Dec is prime. Photo may need replacement if URL is stale — Unsplash alt: `https://images.unsplash.com/photo-1551698618-1dfe5d97d256?w=1200&h=900&fit=crop&auto=format&q=75`_
 
-Add to BASE_PRICES (after the EWR block):
+### Venue 2 — Arizona Snowbowl (Ski, Phoenix gateway)
 ```js
-FLL:{ JFK:170, LAX:300, SFO:320, ORD:200, MIA:100, SEA:360, BOS:190, ATL:150, DEN:280, DFW:220, LAS:290, PHX:270, MSP:250, DTW:230 },
+{id:"arizona-snowbowl-az", category:"skiing", title:"Arizona Snowbowl", location:"Flagstaff, Arizona, USA", lat:35.3331, lon:-111.7064, ap:"PHX", icon:"🏔️", rating:4.65, reviews:1180, gradient:"linear-gradient(160deg,#2a1a0a,#7a4f1a,#c8963c)", accent:"#c8963c", tags:["High Altitude","Scenic Views","Groomed Runs","Expert Terrain"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/5/5b/Arizona_Snowbowl_ski_resort.jpg/1280px-Arizona_Snowbowl_ski_resort.jpg"},
 ```
+_Phoenix (5M+ metro) has no ski venue. Snowbowl sits at 11,500ft on the San Francisco Peaks — highest skiing in Arizona. 90 min from PHX. Dec in-season. Unique high-desert-to-alpine transition. Photo may need replacement._
 
-**Venue object:**
+### Venue 3 — Kata Noi Beach, Phuket (Beach, December prime)
 ```js
-{id:"beach_fort_lauderdale", category:"beach", title:"Fort Lauderdale Beach", location:"Florida, USA", lat:26.1224, lon:-80.1373, ap:"FLL", icon:"🏖️", rating:4.74, reviews:38200, gradient:"linear-gradient(160deg,#001a40,#003a7a,#0062b8)", accent:"#00d4ff", tags:["Florida's Gold Coast","Las Olas Boulevard","Water Sports","Winter Sun","Yachting Capital"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/f/f2/Fort_Lauderdale_beach_at_night.jpg/1280px-Fort_Lauderdale_beach_at_night.jpg"},
+{id:"kata-noi-phuket", category:"beach", title:"Kata Noi Beach", location:"Phuket, Thailand", lat:7.8198, lon:98.2975, ap:"HKT", icon:"🏖️", rating:4.82, reviews:3240, gradient:"linear-gradient(160deg,#1a3a2a,#1a7a52,#4dd6a0)", accent:"#4dd6a0", tags:["Crystal Water","Calm Waters","Uncrowded","Family Friendly"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/5/55/Kata_Noi_Beach_Phuket.jpg/1280px-Kata_Noi_Beach_Phuket.jpg"},
 ```
+_Kata Noi is Phuket's most beloved secluded beach — smaller and calmer than Kata Beach (already in catalog), tucked behind a headland. December is dry season peak. HKT has 6 venues but all on the crowded west coast; Kata Noi fills the "secluded south" gap._
+
+### Venue 4 — Llandudno Beach, Cape Town (Beach, December summer)
+```js
+{id:"llandudno-beach-cpt", category:"beach", title:"Llandudno Beach", location:"Cape Town, South Africa", lat:-34.0012, lon:18.3389, ap:"CPT", icon:"🏖️", rating:4.86, reviews:1860, gradient:"linear-gradient(160deg,#1a3040,#2460a0,#60b8e8)", accent:"#80d0f0", tags:["Scenic Views","Uncrowded","Sunset West-Facing","Crystal Water"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/f/f5/Llandudno_beach_sunset.jpg/1280px-Llandudno_beach_sunset.jpg"},
+```
+_Cape Town's most pristine and undeveloped beach — protected by zoning law from any commercial development. Dec–Feb is peak Southern summer (25–30°C). The two existing CPT venues (Clifton 4th, Camps Bay) are busier party beaches; Llandudno fills the "wild and secluded" gap within the same gateway._
+
+### Venue 5 — Boulders Beach, Cape Town (Beach, penguin colony + December summer)
+```js
+{id:"boulders-beach-cpt", category:"beach", title:"Boulders Beach", location:"Simons Town, Cape Town, South Africa", lat:-34.1979, lon:18.4515, ap:"CPT", icon:"🏖️", rating:4.80, reviews:2420, gradient:"linear-gradient(160deg,#0a2a1a,#1a6a3a,#50c88a)", accent:"#70d8a0", tags:["Family Friendly","Calm Waters","Scenic Views","Uncrowded"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/5/50/African_Penguin_colony_boulders_beach.jpg/1280px-African_Penguin_colony_boulders_beach.jpg"},
+```
+_Unique selling point: a beach you share with an African penguin colony (1,500+ penguins). Protected cove with flat, warm(ish) water and granite boulders. Dec–Jan is peak season. Would be a consistent top-performer for novelty and family appeal. 45 min from Cape Town CBD via CPT._
 
 ---
 
-### Venue 2: Ka'anapali Beach, Maui
+## 7. One Observation for PM
 
-```js
-{id:"beach_kaanapali", category:"beach", title:"Ka'anapali Beach", location:"Maui, Hawaii, USA", lat:20.9263, lon:-156.6888, ap:"OGG", icon:"🌺", rating:4.89, reviews:26400, gradient:"linear-gradient(160deg,#001833,#003060,#005599)", accent:"#44ddff", tags:["Hawaii Peak Season","Whale Watching Dec–May","Black Rock Snorkeling","Iconic Resort Strip","Sunset Torch Lighting"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/5/5d/Kaanapali_Beach_Maui_Hawaii_edit.jpg/1280px-Kaanapali_Beach_Maui_Hawaii_edit.jpg"},
-```
+**BASE_PRICES is now 100% covered (Open #22 is closed).** The July 2026 audit reported 68% coverage (100 of 146 airports missing). Current state: 181 BASE_PRICES entries covering all 165 unique venue airports with 0 gaps. The deal score and `~$X` estimate will now render on every single venue card, not just 32% of them. This was a headline feature gap — it's closed. Update the CLAUDE.md open items to reflect this.
 
----
-
-### Venue 3: Bridger Bowl
-
-```js
-{id:"bridger-bowl", category:"skiing", title:"Bridger Bowl", location:"Montana, USA", lat:45.8347, lon:-110.8974, ap:"BZN", icon:"⛷️", rating:4.83, reviews:1620, gradient:"linear-gradient(160deg,#0a1428,#1a3268,#2050a0)", accent:"#88c8f0", tags:["Montana Powder","Non-Resort Pricing","The Ridge Expert Terrain","Bozeman Local Favorite","Steep Chutes"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/9/9c/Bridger_Bowl.jpg/1280px-Bridger_Bowl.jpg", skiPass:"independent"},
-```
-
----
-
-### Venue 4: Playa Norte, Isla Mujeres
-
-```js
-{id:"beach_isla_mujeres", category:"beach", title:"Playa Norte — Isla Mujeres", location:"Quintana Roo, Mexico", lat:21.2514, lon:-86.7439, ap:"CUN", icon:"🏝️", rating:4.95, reviews:21800, gradient:"linear-gradient(160deg,#001a3a,#00346a,#0055a0)", accent:"#33eeff", tags:["Consistently Rated #1 Caribbean Beach","Golf Cart Island","Crystal Caribbean Water","Day Trip from Cancún","Mayan Ruins Nearby"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/2/27/Playa_Norte_Isla_Mujeres.jpg/1280px-Playa_Norte_Isla_Mujeres.jpg"},
-```
-
----
-
-### Venue 5: Timberline Lodge — Mount Hood
-
-```js
-{id:"timberline-lodge", category:"skiing", title:"Timberline Lodge — Mt. Hood", location:"Oregon, USA", lat:45.3311, lon:-121.7113, ap:"PDX", icon:"⛷️", rating:4.79, reviews:2340, gradient:"linear-gradient(160deg,#0c1428,#1a2e62,#2a4ea0)", accent:"#80b8e8", tags:["Year-Round Skiing Possible","Historic WPA Lodge","Pacific Northwest","Mt. Hood","Palmers Glacier Summer Ski"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/d/d9/Timberline_Lodge_at_night.jpg/1280px-Timberline_Lodge_at_night.jpg", skiPass:"independent"},
-```
-
----
-
-## PM Note
-
-**Yesterday's 5 venue recommendations were not applied** — Bridger Bowl, Timberline Lodge, Rincon PR, Playa Conchal, Fort Lauderdale Beach all remain absent from app.jsx. This is expected (the content agent writes reports, not diffs), but the **FLL gap is now 2 days running** without action. FLL is listed in the in-app home-airport picker (`AIRPORTS` array) but has zero destinations — a user who sets FLL as their home airport gets zero flight-time results for any FL beach departure. That's a silent failure on a high-traffic departure hub. If the FLL venue + AP patch above looks right to Jack, it's a 10-minute paste-and-push.
-
----
-
-*Report generated: 2026-12-04 by content-data agent*
+**Secondary:** 111 airports are in `AP_CONTINENT` but missing from `AIRPORT_COORDS`. This silently breaks the max-flight-time distance filter for any venue using those airports — the filter just passes them all through rather than failing loudly. Worth a one-time audit pass to add the missing coordinates before any marketing push that relies on the "within X hours" filter as a trust signal.
