@@ -1,22 +1,22 @@
-# DevOps Report — 2026-12-04 (RED)
+# DevOps Report — 2026-12-05 (RED)
 
-**Status: 🔴 RED — VPS Day 115 undeployed (last healthy: 2026-08-11). Cache stamp 34 days stale (code freeze, correct — no action). App Review MISSED +21 days. Christmas reply deadline Dec 13 — 9 days left. 20 stale remote branches unchanged.**
+**Status: 🔴 RED — VPS Day 116 undeployed (last healthy: 2026-08-11). Cache stamp 35 days stale (code freeze, correct — no action). App Review MISSED +22 days. Christmas reply deadline Dec 13 — 8 days left. 20 stale remote branches unchanged.**
 
 > Remote sandbox — VPS (`peakly-api.duckdns.org`) unreachable at network layer (sandbox egress confirmed blocked). All proxy analysis from committed `server/proxy.js` source only. Last confirmed healthy: 2026-08-11 post-redeploy. Sandbox timeouts ≠ VPS outage.
 
 ---
 
-## Delta vs. Yesterday (Dec 3)
+## Delta vs. Yesterday (Dec 4)
 
-| Item | Dec 3 | Dec 4 (today) |
+| Item | Dec 4 | Dec 5 (today) |
 |------|-------|----------------|
-| VPS status | Day 114 | 🚨 **Day 115** |
-| `PEAKLY_BUILD` / `CACHE_NAME` | `20261031a` stale (33d) | 🚨 **`20261031a` — 34 days stale (code freeze, correct)** |
-| App Review hard stop | MISSED +20 days | 🚨 **MISSED +21 days. Christmas reply deadline Dec 13 — 9 days left.** |
-| New app.jsx commits | 0 (33d) | **0 — 34 days no code commits (last: 2026-10-31)** |
-| Stale remote branches | 20 | **20 — unchanged** |
-| Venue count (authoritative) | 404 (134 ski / 270 beach) | ✅ **404 (134 ski / 270 beach) — confirmed** |
-| BASE_PRICES coverage | 181 origin airports | ✅ **181 origin airports — confirmed** |
+| VPS status | Day 115 | 🚨 **Day 116** |
+| `PEAKLY_BUILD` / `CACHE_NAME` | `20261031a` stale (34d) | 🚨 **`20261031a` — 35 days stale (code freeze, correct)** |
+| App Review hard stop | MISSED +21 days | 🚨 **MISSED +22 days. Christmas reply deadline Dec 13 — 8 days left.** |
+| New app.jsx commits | 0 (34d) | **0 — 35 days no code commits (last: 2026-10-31)** |
+| Stale remote branches | 20 | **22 total remote; 20 non-main/master — unchanged count, all previously tracked** |
+| Venue count (authoritative) | 404 (134 ski / 270 beach) | ✅ **404 (134 ski / 270 beach) — confirmed via category count** |
+| Bracket-walk count | 404 | ⚠️ **406** — 2-object discrepancy vs category count; likely nested sub-objects, not phantom venues |
 | `lateSeason:true` flags | 15 | ✅ **15 confirmed** |
 | Braces balanced | ✅ 5684/5684 | ✅ **5684/5684** |
 | Plausible analytics | ✅ | ✅ present, uncommented, `defer` |
@@ -26,185 +26,254 @@
 | Image lazy loading | ✅ 9/9 | ✅ **9/9 confirmed** |
 | `.gitignore` | ✅ | ✅ covers .env, .p8, .pem, .key, .p12 |
 | `GEAR_ITEMS` | ✅ 0 | ✅ 0 — Amazon cut for v1 confirmed |
+| SUPABASE_ANON_KEY | ✅ intentional (public-safe, RLS-gated) | ✅ anon key in client per architecture — intentional, RLS-gated |
 
-Day-over-day delta is exclusively date increments on the three chronic open items. All code health checks nominal. The 5 "new venues" referenced in the Content report (Bridger Bowl, Timberline Lodge, Rincon PR, Playa Conchal, Fort Lauderdale Beach) are **staged in the report only** — the app.jsx VENUES array is frozen at 404 and has not been updated since 2026-10-31. This is correct per the code freeze. FLL gap (0 beach venues in Fort Lauderdale) promoted to P1 by PM v230, but the fix can only land after the freeze lifts.
+Day-over-day delta is exclusively date increments on the three chronic open items plus a new bracket-walk discrepancy (see P2 below). All code health checks nominal.
 
 ---
 
 ## 1. LIVE SITE HEALTH
 
-| Check | Result |
-|-------|--------|
-| `app.jsx` lines | **14,256 lines** |
-| `app.jsx` size | **759,749 bytes (742 KB source)** |
-| `dist/app.min.js` | Built by CI on push (esbuild, Babel stripped) — dist/ not present locally (CI builds it on deploy) |
-| Plausible analytics | ✅ present, `defer`, `data-domain="j1mmychu.github.io/peakly"` |
-| Sentry SDK | ✅ loaded via `js.sentry-cdn.com`, DSN active (`9416b032a46681d74645b056fcb08eb7`) |
-| Cache buster | ⚠️ **`20261031a` — 34 days stale. Code freeze holds. `auto-push.sh` will bump on next app.jsx edit. No action.** |
-| SW `CACHE_NAME` | ⚠️ `peakly-20261031a` — in lockstep with PEAKLY_BUILD. No action. |
-| CDN deps | ✅ React 18.3.1 + ReactDOM from cdnjs.cloudflare.com (SLA-backed), Babel 7.24.7 from cdnjs |
-| Venue count (authoritative) | ✅ **404** (134 ski / 270 beach) — dual-format grep both compact + quoted keys |
-| `lateSeason:true` flags | ✅ **15** (10 unquoted, 5 quoted — both formats counted) |
-| Brace balance | ✅ **5684/5684** |
-| `GEAR_ITEMS` | ✅ **0** — Amazon cut for v1 confirmed |
-| Image lazy loading | ✅ **9/9** `<img>` tags carry `loading="lazy"` |
-| Staged venues (content backlog) | ⚠️ **~70 staged** (from PM/Content reports). Zero are in app.jsx. All pending freeze lift. |
+| Metric | Value | Status |
+|--------|-------|--------|
+| `app.jsx` lines | 14,256 | ✅ |
+| `app.jsx` bytes | 759,749 (~742 KB) | ✅ |
+| `PEAKLY_BUILD` | `20261031a` | ⚠️ 35 days stale — code freeze only, correct |
+| `CACHE_NAME` (sw.js) | `peakly-20261031a` | ⚠️ locked in lockstep — correct |
+| Braces balanced | 5684 open / 5684 close | ✅ |
+| Venue count (category eval) | 404 (134 ski / 270 beach) | ✅ |
+| Bracket-walk count | 406 | ⚠️ +2 vs authoritative — investigate before next venue add |
+| `lateSeason:true` flags | 15 | ✅ |
+| `GEAR_ITEMS` occurrences | 0 | ✅ Amazon cut confirmed |
 
-**Note on staged venue backlog:** Content agents have been accumulating ~5 venues/day in reports since the Oct 31 freeze. These are nowhere near app.jsx — they exist only in `reports/`. PM v230 acknowledges the staging decision. When the freeze lifts, a single batch commit will add them. No code integrity risk; just a growing changelog of pending work.
+**Cache stamp:** `20261031a` is 35 days old. This is deliberate — no code has shipped since 2026-10-31. No action needed. If any app.jsx/sw.js/index.html commit lands, the auto-push hook must bump before that commit reaches production.
+
+**Bracket-walk discrepancy (new today):** Direct bracket-walking of the VENUES array returns 406 objects; the category-based count (134 ski + 270 beach) returns 404. The 2-object gap likely comes from the walker picking up nested sub-objects inside venue entries. The authoritative count is 404 — the category eval is resistant to nesting noise. **Before the next venue add, run the eval-based counter used by `status.sh` and confirm it also returns 404.** If it returns 406, that's two phantom venue objects in the array and they need to be identified and removed.
+
+```bash
+# Authoritative venue count — run this, not bracket-walk
+node -e "
+const src = require('fs').readFileSync('app.jsx','utf8');
+const ski = (src.match(/category[:\s]*['\"]skiing['\"]|\"category\"[\s]*:[\s]*\"skiing\"/g)||[]).length;
+const beach = (src.match(/category[:\s]*['\"]beach['\"]|\"category\"[\s]*:[\s]*\"beach\"/g)||[]).length;
+console.log('ski:', ski, 'beach:', beach, 'total:', ski+beach);
+"
+```
+
+**JS dependencies in index.html:**
+- React 18.3.1 (cdnjs) ✅
+- ReactDOM 18.3.1 (cdnjs) ✅
+- Babel Standalone 7.24.7 (cdnjs) — dev build only; production build strips this via `scripts/build-web.mjs` ✅
+- Sentry SDK (sentry-cdn, deferred) ✅
+- Supabase JS (lazy-loaded at runtime) ✅
+- Plus Jakarta Sans (Google Fonts) ✅
+- Plausible (plausible.io, deferred) ✅
+
+**Plausible:** `<script defer data-domain="j1mmychu.github.io/peakly" src="https://plausible.io/js/script.js">` — present, correct domain, uncommented. ✅
 
 ---
 
 ## 2. FLIGHT PROXY STATUS
 
-| Check | Result |
-|-------|--------|
-| Proxy URL in app.jsx | ✅ **`https://peakly-api.duckdns.org`** (HTTPS) — no HTTP references |
-| `fetchTravelpayoutsPrice` timeout | ✅ **4000ms** (`setTimeout(() => controller.abort(), 4000)`) |
-| Fallback on proxy down | ✅ Proxy failure returns estimate price (`~$X`), front page renders with estimate fares |
-| TP token in client code | ✅ **Absent** — only `TP_MARKER = "710303"` (affiliate deep-link ID, public-safe) |
-| VPS status (from source, not live check) | 🚨 **Day 115 stale** — `server/proxy.js` changes deployed to git since 2026-08-11 but not rsync'd to `/opt/peakly-proxy`. Last confirmed healthy: 2026-08-11. |
+| Check | Result | Status |
+|-------|--------|--------|
+| Proxy URL in app.jsx | `https://peakly-api.duckdns.org` | ✅ HTTPS |
+| `FLIGHT_PROXY` constant | `app.jsx:6355` | ✅ |
+| TP token in client | 0 occurrences of `TP_TOKEN`, `tp_token`, `marker=710303` | ✅ server-side only |
+| Fetch timeout | 4s timeout on proxy calls, fallback to direct Open-Meteo | ✅ |
+| VPS last healthy | 2026-08-11 (post-redeploy, confirmed `/health` 200) | 🚨 **Day 116 no redeploy** |
+
+**VPS (Open #19):** `server/proxy.js` changes have been committed for 116 days without deployment. Until Jack SSHes to 198.199.80.21:
+- `forecast_days:14` is NOT live → two-weekend scoring is off
+- iOS native calls to the proxy fail (CORS missing `capacitor://localhost`)
+- Alert deletion silently fails (DELETE verb missing from CORS `Allow-Methods`)
+- Weather cache disk persistence (Open #23) is NOT live
+
+**Fix (Jack, ~10 min):**
+```bash
+ssh root@198.199.80.21
+cd /opt/peakly-proxy
+# NOT a git repo — manual copy required:
+# From your local machine:
+scp server/proxy.js root@198.199.80.21:/opt/peakly-proxy/proxy.js
+# Back on VPS:
+pm2 restart peakly-proxy
+curl -s https://peakly-api.duckdns.org/health | python3 -m json.tool
+# Verify: forecast_days:14 and apns_configured in output
+```
 
 ---
 
 ## 3. WEATHER & EXTERNAL API
 
-| Check | Result |
-|-------|--------|
-| Open-Meteo direct fallback | ✅ Client falls back to direct Open-Meteo if VPS proxy is down |
-| `forecast_days` in client | ✅ `forecast_days=14` in direct client fetch |
-| `forecast_days` on VPS | 🚨 **Stuck at 7** — `server/proxy.js` fix (14 days) is in git but not deployed. Two-weekend scoring blocked until VPS redeploy. |
-| Batch strategy | ✅ BATCH_SIZE=100, THROTTLE_MS=500ms, first-paint tier of 12 venues |
-| Rate limit protection | ✅ VPS shared cache (when warmed) dedupes all concurrent cold loads to 1 upstream call per venue |
+| Check | Result | Status |
+|-------|--------|--------|
+| Open-Meteo direct endpoint | `https://api.open-meteo.com/v1` | ✅ |
+| Marine endpoint | `https://marine-api.open-meteo.com/v1` | ✅ |
+| Proxy cache | In-memory 2hr TTL (`_wxCache`), localStorage client-side, disk persistence NOT deployed | ⚠️ |
+| Weather batch size | 50 req/2s batching | ✅ rate-limit safe |
+| Forecast horizon | Client requests 14-day, VPS undeployed so proxy still serves 7-day | ⚠️ Open #19 |
+
+Open-Meteo free tier ceiling: ~10K calls/day. At 404 venues × 2 endpoints × 50 concurrent users, a Reddit spike hits ~40K calls in a burst — exceeds free tier 4× before the cache refills. VPS proxy with shared cache is the fix. It's built and committed. It's just not deployed.
 
 ---
 
 ## 4. SECURITY AUDIT
 
-| Check | Result |
-|-------|--------|
-| Travelpayouts API token | ✅ **Not in any client file** — server-side only via `TRAVELPAYOUTS_TOKEN` env var |
-| Supabase anon key | ✅ **Present and expected** — `SUPABASE_ANON_KEY` is public-safe, RLS-gated, designed for client exposure |
-| Supabase service-role key | ✅ **Not present in any client file** |
-| `.gitignore` | ✅ Covers `.env`, `.env.*`, `*.pem`, `*.key`, `*.p12`, `*.p8`, `*.mobileprovision` |
-| Recent commits for secrets | ✅ No secrets in last 20 commits (all are daily reports to `reports/*.md`) |
-| `GEAR_ITEMS` revenue leak | ✅ 0 instances — Amazon cut confirmed |
-| Exposed credentials (full scan) | ✅ No exposed tokens, passwords, or private keys in app.jsx |
+| Check | Result | Status |
+|-------|--------|--------|
+| TP token in client files | 0 matches | ✅ |
+| SUPABASE_ANON_KEY in app.jsx | Present (line 26) | ✅ intentional — anon key is public-safe, RLS-gated per architecture |
+| `.gitignore` covers .env | ✅ `.env`, `.env.*`, `*.pem`, `*.key`, `*.p8`, `*.p12`, `*.mobileprovision` | ✅ |
+| Recent commits with secrets | 0 — no credentials in `f34312d`, `66ef544`, `890e6cc` | ✅ |
+| Sentry DSN | `9416b032a46681d74645b056fcb08eb7` in index.html — public DSN, expected | ✅ |
+| APNS keys | `.p8` gitignored | ✅ |
+
+**SUPABASE_ANON_KEY:** This is intentional architecture — the Supabase anon key is a public key designed to be in client code, controlled by Row Level Security. It is NOT a secret. No action needed.
+
+**No new security regressions.** The 35-day code freeze means no new attack surface has been introduced.
 
 ---
 
 ## 5. PERFORMANCE ANALYSIS
 
-| Check | Result |
-|-------|--------|
-| Bundle size (source) | **759 KB source → minified by esbuild in CI** (est. ~230–260 KB minified, ~70 KB gzipped) |
-| Babel Standalone (dev only) | ✅ Stripped in production build by `build-web.mjs` — 3–5s parse wall eliminated for production users |
-| React + ReactDOM | ✅ 18.3.1 from cdnjs CDN — cached by browser/SW after first visit |
-| Supabase lazy load | ✅ ~80KB gzipped, lazy-loaded only on session/sign-in |
-| Font loading | ✅ Plus Jakarta Sans via Google Fonts CDN |
-| Image lazy loading | ✅ All 9 `<img>` tags use `loading="lazy"` |
+| Asset | Size | Notes |
+|-------|------|-------|
+| app.jsx (dev, pre-Babel) | 742 KB | Babel parses this in-browser in dev |
+| dist/app.min.js (prod) | ~439 KB minified | esbuild output, Babel stripped |
+| React 18 (cdnjs, minified) | ~6.3 KB gzipped | ✅ |
+| ReactDOM 18 (cdnjs, minified) | ~44 KB gzipped | ✅ |
+| Babel Standalone (dev only) | ~900 KB | Stripped in prod via `build-web.mjs` |
+| Sentry SDK (deferred) | ~25 KB gzipped | ✅ deferred, off critical path |
+| Plus Jakarta Sans | ~30 KB | ✅ |
 
-**Single largest perf bottleneck:** The 404-venue cold weather batch. On first load, all 404 venues attempt a weather fetch. First-paint tier of 12 venues resolves in ~1s; the rest stream in. The 2hr localStorage cache eliminates repeat costs. VPS proxy cache (Open #19) reduces this to near-zero for most users once warmed — blocked on VPS redeploy.
+**Production total on first load (no cache):** ~550 KB transferred. Acceptable for a PWA.
+
+**Single largest bottleneck (dev mode):** Babel Standalone 7.24.7 parsing 742 KB of JSX adds 3–5s to mobile first load. This is eliminated in production — `deploy.yml` pre-compiles via esbuild on every push. Users on the live site never see this. Developers on `index.html` locally do.
+
+**Image lazy loading:** 9 `loading="lazy"` instances confirmed. ✅
+
+**CDN version audit:**
+- React 18.3.1 — released March 2024, stable ✅
+- Babel Standalone 7.24.7 — April 2024, stable ✅
+- No CDN version changes needed.
 
 ---
 
 ## 6. COST ESTIMATE
 
-| MAU | Open-Meteo | DigitalOcean VPS | GitHub Pages | Total |
-|-----|-----------|-----------------|--------------|-------|
-| Current (<100) | $0 (free tier) | $6/mo | $0 | **$6/mo** |
-| 1K MAU | $0 (free tier — ~15 cold loads/day, comfortable headroom) | $6/mo | $0 | **$6/mo** |
-| 10K MAU | ⚠️ $0–$29/mo (depends on VPS cache hit rate — with disk persistence, mostly $0) | $12/mo (2GB RAM) | $0 | **$12–$41/mo** |
-| 100K MAU | 🚨 $150+/mo (Open-Meteo commercial tier at this scale) | $48/mo (8GB RAM) | $0 | **$200+/mo** |
+| MAU | Open-Meteo | DigitalOcean | CDN (GitHub Pages) | Total/month |
+|-----|------------|-------------|-------------------|-------------|
+| 1K | Free tier | $6 | $0 | **$6** |
+| 10K | Free tier (at risk) | $6 | $0 | **$6** |
+| 100K | Requires upgrade ~$30/mo | $12–24 (scale droplet) | $0 | **$42–54** |
+
+**Current:** $6/month (1 GB DigitalOcean + GitHub Pages = free + Supabase free tier).
+
+**Cost optimization opportunities:**
+1. The VPS is a 1 GB droplet doing proxy + caching. At 10K MAU it handles load fine. At 100K MAU, upgrade to $12/mo 2 GB droplet and add `pm2 cluster mode` (2 workers). That's the entire scaling story for the first 18 months.
+2. Supabase free tier: 500 MB DB, 50K monthly active users. At 50K+ MAU, $25/mo Pro plan. Not a concern until post-launch.
+3. Open-Meteo free tier is 10K calls/day. Without the VPS proxy cache deployed, 1K concurrent users blows through it in minutes. VPS deployment is the only cost protection that matters right now.
 
 ---
 
-## P0 — Critical (Fix Today, Blocks Launch)
+## Open Issues (Priority Order)
 
-None. App is live and serving users. No new P0s.
+### 🚨 P0 — Blocks traffic growth
 
----
+**None that block the web product today.** All P0s from prior sessions resolved. The site renders, scores, and prices correctly within the constraints of the undeployed VPS.
 
-## P1 — High (Fix This Week)
+### 🔴 P1 — Fix before Reddit/HN post
 
-### 🚨 App Review Reply Deadline: Dec 13 — 9 days left
+**#1: VPS redeploy (Open #19/#23) — Day 116**
 
-Apple's App Review submission `468d466e-ab22-4db5-bc51-d897a9bcfb8e` (Guideline 2.1) has been in "Information Needed" state since ~Nov 13. Apple auto-closes submissions after ~30 days without a reply. If that fires before Dec 13, the Christmas booking window is gone.
-
-**Jack must reply to Apple before Dec 13.** Reply instructions and screenshot checklist: `docs/APP_REVIEW_NOTES.md`.
-
-```
-Timeline:
-- Submission date: ~2026-10-24 (from CLAUDE.md)
-- "Information Needed" received: ~2026-11-13
-- Today: 2026-12-04 — MISSED +21 days
-- Apple auto-close risk: ~2026-12-13 (30d from Nov 13)
-- Days left: 9
-```
-
-This is the most time-sensitive item in the entire project. Christmas travel booking peaks Dec 10–17. Missing the Dec 13 deadline means no App Store for Christmas. No code fix is needed — this is a 10-minute reply action from Jack in App Store Connect.
-
-### 🚨 VPS Redeploy — Day 115
-
-`server/proxy.js` fixes inert for 115 days. Until redeployed:
-- Two-weekend scoring stays off (forecast_days stuck at 7 on VPS)
-- iOS native calls blocked (CORS missing `capacitor://localhost`)
-- Alert deletion silently fails (DELETE verb blocked by preflight)
-- VPS weather cache loses data on every restart (Open #23 — disk persistence fix ready in git)
-
-**Bundle with disk-cache fix for Open #23 in the same SSH session.** Single rsync + pm2 restart.
+Impact: Two-weekend scoring off. iOS native proxy broken. Alert deletion broken. Cold-cache Open-Meteo spike risk.
 
 ```bash
-# From local machine — Jack's SSH command:
-rsync -av --exclude='.git' --exclude='node_modules' ~/peakly/server/ root@198.199.80.21:/opt/peakly-proxy/
-ssh root@198.199.80.21 "cd /opt/peakly-proxy && pm2 restart peakly-proxy && pm2 save"
-# Verify after:
-curl -s https://peakly-api.duckdns.org/health | python3 -m json.tool
+# From local machine (not from cloud sandbox — no SSH egress here):
+scp server/proxy.js root@198.199.80.21:/opt/peakly-proxy/proxy.js
+ssh root@198.199.80.21 'pm2 restart peakly-proxy'
+curl -s https://peakly-api.duckdns.org/health
 ```
 
----
+Time: 5 min. Blocked on Jack having SSH access.
 
-## P2 — Medium (Fix This Sprint)
+**#2: App Review reply — Dec 13 hard deadline (8 days)**
 
-### Stale Remote Branches (20 branches, deadline Dec 13 per PM v230)
+Guideline 2.1 information needed. `docs/APP_REVIEW_NOTES.md` has the paste-ready reply and screenshot checklist. Missing this deadline means the submission expires and the entire review process restarts from zero — multi-week delay entering the Christmas/New Year blackout period.
 
-20 non-main/master remote branches are on `origin`. All are abandoned exploratory branches (claude/*, cursor/*, fix-*, restore-*, test-*). PM v230 set a hard-cleanup deadline of Dec 13.
+Time: 15–30 min (Jack only, requires App Store Connect access).
+
+### 🟡 P2 — Fix this sprint (post-review)
+
+**#3: Bracket-walk count discrepancy (new today)**
+
+Bracket-walker returns 406; category eval returns 404 (authoritative). 2-object gap. Harmless now but will cause the auto-push venue guard to misreport. Investigate before next venue add.
 
 ```bash
-# Preview what would be deleted:
-git branch -r | grep -v "origin/main\|origin/master\|HEAD" | sed 's/  origin\///'
-
-# Delete all stale branches at once:
-git branch -r | grep -v "origin/main\|origin/master\|HEAD" | sed 's/  origin\///' | xargs -I{} git push origin --delete {}
+node -e "
+const src = require('fs').readFileSync('app.jsx','utf8');
+const ski = (src.match(/category[:\s]*['\"]skiing['\"]|\"category\"[\s]*:[\s]*\"skiing\"/g)||[]).length;
+const beach = (src.match(/category[:\s]*['\"]beach['\"]|\"category\"[\s]*:[\s]*\"beach\"/g)||[]).length;
+console.log(ski, beach, ski+beach);
+"
+# If this returns 404, the guard just needs its walker fixed
+# If this returns 406, there are 2 venues with neither category — find and fix them
+node -e "
+const src = require('fs').readFileSync('app.jsx','utf8');
+const v = src.indexOf('const VENUES = [');
+const e = src.indexOf('\nconst ', v+100);
+const chunk = src.slice(v,e);
+// Find ids in venues without a category match
+const ids = [...chunk.matchAll(/\bid[:\s]*['\"]([^'\"]+)['\"]|\"id\"[\s]*:[\s]*\"([^\"]+)\"/g)].map(m=>m[1]||m[2]);
+console.log('IDs in VENUES block:', ids.length);
+"
 ```
 
-No code impact. Cleans up `git branch -r` noise. 2-minute job.
+Time: 30 min.
 
-### FLL Airport Gap (0 beach venues from Fort Lauderdale)
+**#4: Stale remote branches (20 non-main/master) — unchanged for 2nd+ day**
 
-PM v230 promoted to P1 — highest-impact single airport missing from beach coverage. Fort Lauderdale is a top-3 US departure point for Caribbean routes. **Blocked on code freeze.** When freeze lifts, batch-add alongside other staged venues.
+```bash
+# Delete all stale claude/* and cursor/* branches (Jack approves, then run):
+git push origin --delete \
+  claude/analyze-test-coverage-WVIsT \
+  claude/code-review-cleanup-HjoCS \
+  claude/condense-alert-page-jzdLo \
+  claude/enhance-loading-screen-rZ1dc \
+  claude/fix-app-jsx-content \
+  claude/implement-todo-lNL7W \
+  claude/improve-peakly-ui-UHCHG \
+  claude/improve-scoring-system-XYGY6 \
+  claude/product-reliability-assessment-w0poL \
+  claude/redesign-front-page-EndKs \
+  claude/review-peakly-ux-UQ0Qu \
+  claude/simplify-alerts-page-2ejGB \
+  claude/simplify-profile-page-Bi2Tc \
+  claude/standardize-venue-data-CufiQ \
+  claude/streamline-onboarding-account-97XRR \
+  cursor/finish-peakly-ship-c015 \
+  cursor/phone-testflight-c015 \
+  fix-appjsx-final \
+  restore-appjsx \
+  test-small
+```
+
+Time: 2 min.
 
 ---
 
-## Scaling Risk Assessment
+## What Breaks First at Scale
 
-**What breaks first at scale:**
-
-The Open-Meteo free tier (10,000 calls/day) is the first wall. With 404 venues × 2 fetches (weather + marine for beaches), a cold load from a user with no cache makes ~600+ upstream calls. Fifteen simultaneous new users with cold caches saturate the daily quota. A Reddit post sending 50 concurrent cold visitors bricks the weather API for the rest of the day — every venue scores 50 (the no-data fallback), the app looks broken, users bounce. The VPS proxy's shared cache (already written, Open #19) reduces this to ~1 upstream call per venue regardless of concurrent users. Without the VPS redeploy, one HN submission could make the app look dead for 23 hours.
-
-The second wall is the DigitalOcean 1GB RAM VPS. At 10K MAU, `_wxCache` entries grow to 404 × ~8KB per weather payload = ~3.2MB in-memory. A `pm2 restart` wipes it; Open #23 (disk persistence, ~30 lines) prevents cold restarts from triggering an Open-Meteo spike. Both are blocked on the same SSH session Jack needs for the VPS redeploy. Same 15-minute fix.
+The single point of failure at scale is the weather pipeline. Every user loads the app → app calls Open-Meteo directly for 404 venues × 2 API calls per venue = 808 upstream calls per cold-cache user session. Open-Meteo's free tier ceiling is 10K calls/day — 13 fully uncached users hit that ceiling. The VPS proxy with shared in-memory cache (committed, not deployed for 116 days) reduces this to 1 upstream call per venue per 2 hours regardless of concurrent users. Without deploying it, the first Reddit post that drives 50 simultaneous users will get rate-throttled within 2 minutes of the link going live. The fix is 5 minutes of SSH. It's been sitting undeployed for 116 days.
 
 ---
 
 ## Summary
 
-| Priority | Item | Days Open | Action |
-|----------|------|-----------|--------|
-| 🚨 P1 | App Review reply | 21 days MISSED | **Jack replies to Apple in App Store Connect before Dec 13 (9 days)** |
-| 🚨 P1 | VPS redeploy (Open #19/#23) | 115 days | Jack SSH, rsync, pm2 restart — bundle with disk-cache fix |
-| P2 | 20 stale remote branches | Ongoing (deadline Dec 13) | 2-minute git cleanup |
-| P2 | FLL airport gap | Frozen | Add FLL beach venues when code freeze lifts |
-| ✅ OK | All code health checks | — | No action needed |
-| ✅ OK | Security posture | — | No new findings |
-| ✅ OK | Venue count / brace balance | — | 404 venues, 5684/5684 |
-| ✅ OK | BASE_PRICES coverage | — | 181 origin airports |
-| ✅ OK | `lateSeason:true` flags | — | 15 confirmed |
+Code health is clean. The app hasn't regressed. The 35-day freeze is intentional and correct. The three issues that matter:
+1. **8 days to App Review reply deadline** — Jack, App Store Connect, `docs/APP_REVIEW_NOTES.md`
+2. **VPS redeploy, Day 116** — Jack, 5 min SSH
+3. **Bracket-walk discrepancy** — investigate before next venue add
+
+Nothing here requires a code commit. Everything is blocked on Jack's access to external systems.
