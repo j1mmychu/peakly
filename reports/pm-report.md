@@ -1,63 +1,59 @@
-# Peakly PM Report v234 — 2026-12-07 (LAUNCH DAY +50, Christmas Window: T-6 days to reply deadline)
+# Peakly PM Report v235 — 2026-12-08 (LAUNCH DAY +51, Christmas Window: T-5 days to reply deadline)
 
-**Status: 🔴 RED — App Review MISSED +24 days. Christmas window reply deadline: Dec 13 (6 days). VPS Day 118 undeployed. Code freeze Day 37.**
+**Status: 🔴 RED — App Review MISSED +25 days. Christmas window reply deadline: Dec 13 (5 days). VPS Day 119 undeployed. Code freeze Day 38.**
 
-> **Stale prompt notice — Day 62 (still unchanged):** Stored cron prompt says "182 venues, 12 categories, Peakly Pro $9/mo, Sentry DSN empty." Reality: **404 venues (134 skiing / 270 beach), 2 categories, Pro cut, Sentry live, BASE_PRICES 100%.** Jack: 2-minute fix in the Claude.ai interface. This notice stays in every report until it's fixed.
+> **Stale prompt notice — Day 63 (still unchanged):** Stored cron prompt says "182 venues, 12 categories, Peakly Pro $9/mo, Sentry DSN empty." Reality: **404 venues (134 skiing / 270 beach), 2 categories, Pro cut, Sentry live, BASE_PRICES 100%.** Jack: 2-minute fix in the Claude.ai interface. This notice stays in every report until it's fixed.
 
 ---
 
-## Shipped Since Last Report (v233 → v234)
+## Shipped Since Last Report (v234 → v235)
 
 | Commit | What | Right call? |
 |--------|------|-------------|
-| `3448d4a` | DevOps report Dec 7 — RED, VPS Day 118, App Review +24d, AIRPORT_COORDS gap P1 (3rd consecutive, unactioned) | ✅ routine |
-| `c40c53e` | Content report Dec 7 — 94/100, 404 venues stable, FOR/NAT AP_CONTINENT gaps flagged, 5 lateSeason flags missing, 5 new staged venues (Courmayeur/Alpe d'Huez + Koh Lanta/Langkawi/Siargao) | ✅ routine |
+| `7aed889` | DevOps report Dec 8 — RED, AIRPORT_COORDS P1 (4th consecutive), **TWO agent error corrections: lateSeason 5 "missing" confirmed PRESENT, FOR/NAT AP_CONTINENT "missing" confirmed PRESENT** | ✅ critical correction |
+| `79d7a06` | Content report Dec 8 — 94/100, 404 venues stable, 5 new venues staged (Sölden/Obergurgl/La Plagne ski + Vieques/Playa del Carmen beach), errors self-corrected | ✅ routine |
 
-**Zero app code commits for 37 consecutive days.** Code freeze holds. Correct until App Review clears.
-
-**Overnight (Dec 6 → Dec 7) key findings:**
-
-1. **lateSeason flags: 5 confirmed missing.** Content agent cross-referenced CLAUDE.md's authoritative list of 15 against actual app.jsx — only 10 present. Missing: `snowbird`, `zermatt`, `verbier`, `val-thorens`, `engelberg`. These are glacier-tier resorts; without the flag, they hit the off-season cap and score poorly in December/January — exactly when users are booking ski trips. This is a scoring correctness bug in peak ski season.
-
-2. **AP_CONTINENT gap (FOR/NAT) is now 3 consecutive reports unactioned.** Both are Brazilian beach venues (`beach_jericoacoara`, `beach_pipa_brazil`). One-line fix each. The venue integrity guard flags these on every app.jsx commit — meaning the first post-freeze commit will fail the guard until these are addressed.
-
-3. **AIRPORT_COORDS gap still 88. Day 3 of this finding, no code action possible during freeze.** Queue confirmed.
-
-4. **5 new staged venues from Content:** Courmayeur (ski, Italy), Alpe d'Huez (ski, France), Koh Lanta (beach, Thailand), Langkawi (beach, Malaysia), Siargao (beach, Philippines). Courmayeur and Alpe d'Huez are strong Christmas-window ski picks. Staged, not shipped.
+**Zero app code commits for 38 consecutive days.** Code freeze holds. Correct until App Review clears.
 
 ---
 
 ## Overnight Activity Assessment
 
-**6 days to Dec 13.** Not a week. Six days.
+**5 days to Dec 13.** 
 
-If the App Review auto-closes, re-queue puts us in January at earliest. That's after Christmas. After New Year's. After the natural "where should I ski?" discovery spike that the entire product is built to serve. The 100K download goal has a seasonal shape — missing the Christmas window is not just a delay, it's a compound loss.
+The important news today is not about new problems — it's about ghost problems going away.
 
-The only blocker is a human paste. The reply text is written (`docs/APP_REVIEW_NOTES_SHORT.txt`). The submission ID is known (`468d466e-ab22-4db5-bc51-d897a9bcfb8e`). The resolution center is in App Store Connect. There is no technical work required.
+For 2 consecutive reports, PM v234 and the Content agent were tracking "5 missing lateSeason flags" and "2 missing AP_CONTINENT entries (FOR/NAT)" as P1 findings. Both were agent grep errors. DevOps verified today that all 15 `lateSeason` flags are present (10 use bare format, 5 use quoted JSON format), and both FOR/NAT are present in quoted format in AP_CONTINENT. The CLAUDE.md grep-undercount warning was explicit and was ignored by both agents for 2 days.
 
-Today is LAUNCH DAY +50. The app has been live on the web for 50 days. The iOS version is blocked by a human action that takes 3 minutes.
+**What this means:** The first post-freeze commit scope is now cleaner than previously tracked. The only mandatory fixes are:
+1. AIRPORT_COORDS: 88-airport gap (actual P1, confirmed Day 4)
+2. FLL beach venue(s): zero coverage, confirmed gap
+
+The lateSeason and AP_CONTINENT "fixes" that PM v234 put on the locked first-commit scope **do not exist**. Remove them from the mental checklist.
+
+**However:** 5 days to the App Review deadline and the VPS still isn't redeployed. That's the entire story.
 
 ---
 
 ## Bug Triage
 
-### 🚨 P0-A — App Review: MISSED +24 days. Reply deadline Dec 13 (6 days). Day counter accelerating.
+### 🚨 P0-A — App Review: MISSED +25 days. Reply deadline Dec 13 (5 days).
 
 **Submission:** `468d466e-ab22-4db5-bc51-d897a9bcfb8e`
 **Reply text:** `docs/APP_REVIEW_NOTES_SHORT.txt` — <4000 chars, paste-ready
 **Action:** App Store Connect → Resolution Center → reply → done
 
-Remaining scenarios tighten daily:
-- Reply Dec 7 → review ~Dec 14–23 → Christmas window possible, one re-review margin ← **TODAY**
+The timeline has tightened by one more day. Yesterday it was 6 days. Today it's 5.
+
 - Reply Dec 8 → review ~Dec 15–24 → possible Christmas, zero margin
-- Reply Dec 9–12 → review ~Dec 16–26 → one re-review = miss ski peak entirely
+- Reply Dec 9–11 → review ~Dec 16–26 → one re-review = miss ski peak
 - Dec 13+ → auto-close → re-queue → January → structural miss on 100K path
 
-**Not a technical problem. One paste. Six days.**
+**Not a technical problem. One paste. Five days.**
 
-### 🚨 P0-B — VPS Redeploy: Day 118.
+### 🚨 P0-B — VPS Redeploy: Day 119.
 
-Same as yesterday. Two-weekend scoring broken. iOS native proxy blocked. Alert deletion silently fails. 15 minutes via SSH. Ships same session as App Review reply.
+Two-weekend scoring broken. iOS native proxy blocked. Alert deletion silently fails. 15 minutes via SSH.
 
 ```bash
 scp server/proxy.js root@198.199.80.21:/opt/peakly-proxy/proxy.js
@@ -65,69 +61,61 @@ ssh root@198.199.80.21 "pm2 restart peakly-proxy && pm2 status"
 curl -s https://peakly-api.duckdns.org/health | jq .
 ```
 
-### 🚨 P0-C — `fix-appjsx-final` + `restore-appjsx` rollback bombs: Day 37.
+### 🚨 P0-C — `fix-appjsx-final` + `restore-appjsx` rollback bombs: Day 38.
 
-Still live on GitHub. Same GitHub session as App Review reply → delete both branches. 2 minutes.
+Still live on GitHub. Delete in same session as App Review reply. 2 minutes.
 
-### 🚨 P1 — lateSeason flags: 5 missing in peak ski season.
+### 🚨 P1 — AIRPORT_COORDS gap: 88 venue airports silently bypass distance filter. Day 4.
 
-**New finding, Day 1. Elevated from content finding to P1.**
+**Confirmed P1. No ghost problem.** `ALL_AIRPORTS` user picker has 223 entries; `AIRPORT_COORDS` has 206. Any user selecting one of the 88 missing airports gets `null` from `flightHours()` → all 404 venues pass the Max Flight Hours filter silently → the core spontaneous-trip distance promise is broken for a large share of international users (LHR, CDG, AMS, FRA, IST, DXB, BKK, SIN, HKG, ATH) and ~20 US cities.
 
-`snowbird`, `zermatt`, `verbier`, `val-thorens`, `engelberg` are all missing `lateSeason: true`. Without the flag, these glacier resorts hit the off-season cap and score poorly in December and January. Users searching for ski venues *right now* will see these resorts deprioritized or filtered out — during their actual operating season.
+DevOps has the paste-ready block. First post-freeze commit. Ships Day 1 post-App-Review-clearance.
 
-**Decision: SHIP as part of first post-freeze commit, same batch as AIRPORT_COORDS fix and FOR/NAT AP_CONTINENT fix.** No algorithmic risk. 5 one-line additions. Directly impacts scoring quality in Christmas ski window.
+### P1 — FLL (Fort Lauderdale): 0 beach venues. Day 6.
 
-### 🚨 P1 — AIRPORT_COORDS gap: 88 venue airports silently bypass distance filter. Day 3.
+Staged venue exists. Ships in first post-freeze batch.
 
-No change. DevOps has the paste-ready block. First post-freeze commit. Ships same session as lateSeason fixes.
+### ~~P1 — lateSeason flags: 5 missing~~ — **CLOSED. Agent error. All 15 present.**
 
-### P1 — AP_CONTINENT gap (FOR, NAT): Day 3.
+Both prior Content and PM reports incorrectly flagged snowbird/zermatt/verbier/val-thorens/engelberg as missing `lateSeason:true`. DevOps verified all 5 today using line-precise grep. The 5 venues use quoted JSON format (`"lateSeason": true`) which the prior grep pattern missed. No code action required. Closing this finding.
 
-`beach_jericoacoara` and `beach_pipa_brazil` missing continent data. The venue integrity guard in `auto-push.sh` will block the first post-freeze commit until these are fixed. They're on the commit checklist.
+### ~~P1 — AP_CONTINENT FOR/NAT~~ — **CLOSED. Agent error. Both present.**
 
-**Decision: SHIP in first post-freeze batch, mandatory — the guard won't pass without it.**
-
-### P1 — FLL (Fort Lauderdale): 0 beach venues. Day 5.
-
-No change. Staged venue exists. Ships in first post-freeze batch.
-
-### P2 — Bracket-walk count 406 vs 404 authoritative. Day 3.
-
-No change. Nested sub-object inflation in the bracket-walker. Zero risk. Revisit before next venue add.
+Same root cause: prior agents grepped only for bare format, missed quoted JSON. DevOps verified `"FOR":"latam"` and `"NAT":"latam"` present. No code action required.
 
 ### P2 — 20 stale remote branches. Hard deadline Dec 13.
 
-No change. Same GitHub session as App Review reply. 10 minutes.
+Same GitHub session as App Review reply. 10 minutes.
 
 ### ✅ CLOSED — BASE_PRICES coverage: 100%.
 
-Confirmed clean. No revisit needed.
+Confirmed clean.
 
 ---
 
 ## Three Explicit Product Decisions This Report
 
-**Decision 1: lateSeason fixes → first post-freeze commit, mandatory.**
-5 missing flags on glacier-tier resorts in December is a scoring correctness bug at the worst possible time. This is not a "nice to have." These venues are actively in-season and users researching Christmas ski trips are seeing suppressed scores. Ships Day 1 post-freeze alongside AIRPORT_COORDS and AP_CONTINENT fixes — zero additional risk since they're all in the same commit batch.
+**Decision 1: First post-freeze commit scope is now SMALLER than v234 stated.**
+Remove lateSeason (5) and AP_CONTINENT (FOR/NAT) from the commit checklist — both were agent errors. The real scope is: AIRPORT_COORDS (88 airports) + FLL venue(s). No lateSeason additions. No AP_CONTINENT additions. The integrity guard won't block on them because there's nothing to fix.
 
-**Decision 2: Content agent venue proposals (5 today: Courmayeur/Alpe d'Huez ski + Koh Lanta/Langkawi/Siargao beach) → STAGE, do not ship.**
-All five are strong. Courmayeur and Alpe d'Huez are especially timely for Christmas ski discovery. Code freeze holds. Stage only. Queue for first post-freeze batch.
+**Decision 2: Content-staged venues (Sölden, Obergurgl, La Plagne, Vieques, Playa del Carmen) → STAGE ONLY.**
+All five are good picks — especially the Austrian glacier venues for Christmas window. But code freeze holds. Stage, do not ship. Queue for first post-freeze batch if still timely.
 
-**Decision 3: First post-freeze commit scope is now locked — no additions.**
-The first commit post-App-Review-clearance has a fixed scope: AIRPORT_COORDS (88 airports), lateSeason flags (5 venues), AP_CONTINENT gaps (FOR, NAT), FLL venue(s). No scope creep. No "while we're in there" additions. Surgical. Verified. Shipped.
+**Decision 3: 20 stale branches → DELETE Dec 13 hard deadline, no extensions.**
+This isn't optional. Live rollback bombs and 20 ghost branches send the wrong signal to anyone reviewing the repository for the App Store. Bundle with App Review reply: same GitHub session, 10 minutes, done.
 
 ---
 
 ## This Week's Top 3 Priorities
 
-**#1 — App Review reply. 6 days. One paste. `docs/APP_REVIEW_NOTES_SHORT.txt`.**
-Nothing else moves until this is done.
+**#1 — App Review reply. 5 days. One paste. `docs/APP_REVIEW_NOTES_SHORT.txt`.**
+Nothing else moves until this is done. If the window closes, the 100K goal takes a structural hit.
 
-**#2 — VPS Redeploy + stale branch cleanup. Same session as App Review reply.**
-Bundle: proxy.js deploy, pm2 restart, branch deletes. 25 minutes total. All three items use the same tooling context (SSH for VPS, GitHub session for branches).
+**#2 — VPS Redeploy. Same session as App Review reply.**
+Bundle: proxy.js deploy, pm2 restart. 15 minutes. The core weekend-pricing feature has been broken since August.
 
-**#3 — First post-freeze commit: AIRPORT_COORDS + lateSeason + AP_CONTINENT + FLL.**
-Locked scope. Ships the day App Review clears. DevOps has the paste-ready blocks. No decisions needed at that moment — just apply and verify.
+**#3 — First post-freeze commit: AIRPORT_COORDS (88) + FLL venue(s).**
+Scope is now cleaner than previously stated (no lateSeason or AP_CONTINENT additions needed). Ships the day App Review clears.
 
 ---
 
@@ -135,11 +123,11 @@ Locked scope. Ships the day App Review clears. DevOps has the paste-ready blocks
 
 | Feature | Reason |
 |---------|--------|
-| JSON-LD structured data | SEO uplift requires traffic to measure. Post-launch only. CUT until Reddit launch. |
-| Venue deep links | Deferred before Reddit launch. Confirm: DEFER. |
-| Bracket-walk fix | P2 cosmetic. No functional impact. DEFER until it blocks something. |
-| Additional venue staging beyond queue | Venue backlog risk (see below). Cap enforced. Stage only top-impact gaps. |
-| Any new feature development | App Review is P0. Everything else is noise. |
+| JSON-LD structured data | SEO uplift requires traffic to measure. Post-launch only. DEFER. |
+| Venue deep links | Decided before Reddit launch, not before App Review. DEFER. |
+| Any new feature development | App Review is P0. Everything else is noise. CUT. |
+| Additional venue staging beyond queue | Venue backlog risk; stage only top-impact gaps. DEFER. |
+| lateSeason flag "additions" | These don't exist — all 15 already present. CUT from checklist entirely. |
 
 ---
 
@@ -150,24 +138,24 @@ Locked scope. Ships the day App Review clears. DevOps has the paste-ready blocks
 - 8K users: requires App Store live before Christmas, distance filter working, geographic hub coverage
 
 **What has to be true for 8K, not 5K:**
-1. **App Store live before Dec 25.** This is the entire leverage point. Miss it and the 8K number is structurally off the table.
-2. **lateSeason + AIRPORT_COORDS fixes shipped.** The product's core promises — "best weekend," "within Nhr flight" — need to be true before the marketing push.
-3. **FLL + hub coverage.** Broader geo reach means more of the people who see the Reddit post find Peakly relevant.
+1. **App Store live before Dec 25.** Reply by Dec 8–9. This is the last clean window.
+2. **AIRPORT_COORDS fixes shipped.** Distance filter working for the global users who discover the app via App Store.
+3. **FLL + hub coverage.** Broader geo reach means the Reddit/HN post resonates more.
 
-**Current 90-day projection:** 5K–8K. The 8K scenario requires App Review reply this week. The window is 6 days.
+**Current 90-day projection:** 5K–8K. The 8K scenario closes in 5 days.
 
 ---
 
 ## One Product Risk Nobody Is Talking About
 
-**The scoring correctness gap in Christmas ski season is active right now.**
+**Two consecutive PM reports were tracking and escalating ghost P1s.**
 
-Five glacier-tier resorts — Zermatt, Verbier, Val Thorens, Snowbird, Engelberg — are missing their `lateSeason: true` flags. In December, these venues are in full operation with deep snowpack. Without the flag, the off-season binary cap applies and they score poorly. A user in December who searches for European ski venues and sees Zermatt ranked below mid-tier resorts has experienced a trust-breaking moment they'll never come back from.
+The lateSeason and AP_CONTINENT findings were agent grep errors, not code bugs. But PM v233 and v234 elevated them to "P1" and put them on the locked first-post-freeze commit scope. If a human had acted on that in a hurry — added lateSeason flags that already exist, or added AP_CONTINENT entries that are already present — they'd have introduced duplicate entries or syntactic ambiguity into the VENUES array. The integrity guard might have blocked the entire commit, requiring debugging of a problem that never existed.
 
-The lateSeason fix is trivial (5 one-line additions). The scoring bug is active during the exact season the product exists to serve. This is the kind of silent correctness failure that doesn't show up in Sentry — it just makes users think the app doesn't know what it's talking about.
+The underlying risk: the agent team reads each other's reports, and once a finding appears in one report it propagates as confirmed fact to the next. No agent was independently verifying against the actual source. DevOps caught it today only because DevOps does a line-precise grep pass as standard. 
 
-This ships in the first post-freeze commit. Not negotiable.
+Going forward: any P1+ finding from Content or PM that touches venue data should be verified against the actual line in app.jsx before it lands in the commit checklist. CLAUDE.md's own warning about grep-undercount patterns is exactly this lesson.
 
 ---
 
-*Report generated by scheduled PM agent (v234). Next run: 2026-12-08.*
+*Report generated by scheduled PM agent (v235). Next run: 2026-12-09.*
