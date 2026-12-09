@@ -1,8 +1,13 @@
 // Build the self-contained iOS web bundle in dist/.
 // Pre-transpiles app.jsx, vendors all third-party JS/CSS locally, and rewrites
-// index.html to reference only local files — no CDNs reachable from device,
-// no Babel runtime, no Sentry/Plausible/Google Fonts. App Store guideline 2.5.2
-// requires the app to function offline.
+// index.html to reference only local files — no script CDNs, no Babel runtime,
+// no Sentry/Plausible/Google Fonts.
+//
+// Venue photos stay hotlinked (images.unsplash.com / upload.wikimedia.org).
+// Unsplash's API guidelines require that: image views must hit their CDN, and
+// the Access Key must not be shipped in the client. The key is only for the
+// offline curation script (scripts/photos-fetch.mjs). The TestFlight build
+// does not call api.unsplash.com.
 //
 // Vendor downloads are cached at .vendor-cache/ so rebuilds are fast and
 // reproducible offline once the cache exists.

@@ -30,6 +30,7 @@ const ALLOWED_ORIGINS = [
   'http://127.0.0.1:8000',
   'capacitor://localhost',   // iOS native (Capacitor WKWebView origin)
   'ionic://localhost',       // legacy Capacitor scheme, harmless to allow
+  'https://localhost',       // Capacitor when iosScheme is https
   'http://localhost',        // Android Capacitor origin (future)
 ];
 
@@ -236,11 +237,20 @@ app.get('/api/flights', async (req, res) => {
         const d = tripDays(e);
         return d != null && d >= 2 && d <= 4;
       };
+      // 0- and 1-night "round trips" are one-ways with a same-week return
+      // date (about half the real fare). Trips longer than 16 nights are a
+      // different product. Everything in between is showable — the client
+      // prints the fare's own dates.
+      const isUsableTrip = e => {
+        const d = tripDays(e);
+        return d != null && d >= 2 && d <= 16;
+      };
 
       // 1. Try exact-date hit (calendar first, then month-matrix). Prefer
-      // weekend-length entries; fall back to any RT if no weekend match.
+      // weekend-length entries; fall back to any usable RT if no weekend match.
       const findHit = (entries, weekendOnly) => entries.find(e =>
         e.depart_date === depart_date && isRoundTrip(e) && matchReturn(e)
+        && isUsableTrip(e)
         && (weekendOnly ? isWeekendLength(e) : true)
       );
       const exactCalWk = findHit(calEntries, true);
@@ -280,17 +290,15 @@ app.get('/api/flights', async (req, res) => {
           const t = Date.parse((e.depart_date || '') + 'T00:00:00Z');
           return Number.isNaN(t) ? null : Math.abs(Math.round((t - reqT) / 86400000));
         };
-        // Tiered: any round trip of 2–7 nights departing within ±3 days.
-        // Rank weekend-length (2–4) first, then nearest day, then price.
-        // Widened from ±1/weekend-only on 2026-09-10: that still left ~60%
-        // of routes on estimates and the app read as "prices never load".
-        // The card renders the fare's real dates, so nothing is passed off
-        // as a Friday weekend that isn't.
-        const isSaneLength = e => { const d = tripDays(e); return d != null && d >= 2 && d <= 7; };
+        // Tiered: any usable round trip (2–16 nights) departing within 21
+        // days. Rank weekend-length (2–4) first, then nearest day, then price.
+        // ±3 days left ski airports empty in December 2026 (the cached round
+        // trip was 1–2 weeks later) and the TestFlight build showed no fare.
+        // The card renders the fare's real dates.
         const near = all
-          .filter(e => isRoundTrip(e) && isSaneLength(e) && typeof e.price === 'number' && e.price > 0)
+          .filter(e => isRoundTrip(e) && isUsableTrip(e) && typeof e.price === 'number' && e.price > 0)
           .map(e => ({ e, d: dayDiff(e), wk: isWeekendLength(e) ? 0 : 1 }))
-          .filter(x => x.d != null && x.d >= 1 && x.d <= 3)
+          .filter(x => x.d != null && x.d >= 1 && x.d <= 21)
           .sort((a, b) => a.wk - b.wk || a.d - b.d || a.e.price - b.e.price)[0];
         if (near) {
           const dateKey = depart_date.slice(0, 7);
@@ -311,7 +319,7 @@ app.get('/api/flights', async (req, res) => {
         }
       }
 
-      // Nothing within ±1 day either: return empty. Client treats this as
+      // Nothing usable in the next 21 days: return empty. Client treats this as
       // "no live fare" and shows the ~$X typical-price estimate.
       return res.json({
         success: true,

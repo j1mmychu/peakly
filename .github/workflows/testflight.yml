@@ -11,7 +11,7 @@ on:
   workflow_dispatch:
     inputs:
       build_number:
-        description: "Leave empty to use 3, or the next free number if 3 is already uploaded"
+        description: "Leave empty to use 4, or the next free number if 4 is already uploaded"
         required: false
         default: ""
 

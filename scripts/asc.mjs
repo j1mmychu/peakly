@@ -201,7 +201,8 @@ export function chooseBuildNumber(existing, requested) {
     if (used.has(n)) throw new Error(`Build ${n} is already on App Store Connect. Leave the input empty to pick the next free number.`);
     return n;
   }
-  if (!used.has(3)) return 3;
+  // 1.0 (3) is already on TestFlight. The next upload is 4 unless 4 is taken.
+  if (!used.has(4)) return 4;
   const max = existing.reduce((m, n) => Math.max(m, n), 0);
   return max + 1;
 }
@@ -331,10 +332,10 @@ function selfTest() {
   if (!ok) throw new Error("jwt signature did not verify as raw R||S");
   const round = decodeP8(Buffer.from(pem).toString("base64"));
   assertPrivateKey(round);
-  if (chooseBuildNumber([], "") !== 3) throw new Error("empty history should use 3");
-  if (chooseBuildNumber([1, 2], "") !== 3) throw new Error("3 is free");
-  if (chooseBuildNumber([1, 2, 3], "") !== 4) throw new Error("3 taken should increment");
-  if (chooseBuildNumber([1, 2, 3, 9], "") !== 10) throw new Error("should use max+1");
+  if (chooseBuildNumber([], "") !== 4) throw new Error("empty history should use 4");
+  if (chooseBuildNumber([1, 2, 3], "") !== 4) throw new Error("3 taken, 4 is free");
+  if (chooseBuildNumber([1, 2, 3, 4], "") !== 5) throw new Error("4 taken should increment");
+  if (chooseBuildNumber([1, 2, 3, 4, 9], "") !== 10) throw new Error("should use max+1");
   let threw = false;
   try { chooseBuildNumber([3], "3"); } catch { threw = true; }
   if (!threw) throw new Error("requesting a used build should fail");
