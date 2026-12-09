@@ -11,7 +11,7 @@ on:
   workflow_dispatch:
     inputs:
       build_number:
-        description: "Leave empty to use 5, or the next free number if 5 is already uploaded"
+        description: "Leave empty to use 6, or the next free number if 6 is already uploaded"
         required: false
         default: ""
 
@@ -64,6 +64,9 @@ jobs:
         env:
           PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1"
         run: npm ci --no-audit --no-fund
+
+      - name: Image tool for bundled venue photos
+        run: command -v ffmpeg >/dev/null || brew install ffmpeg
 
       - name: Build the offline iOS web bundle
         run: node scripts/build-ios.mjs

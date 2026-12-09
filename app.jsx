@@ -7784,6 +7784,38 @@ function SkeletonCard() {
   );
 }
 
+// Price slot. While that airport's fare request is still out, show a labeled
+// loading state — never a blank, and never a number that could be read as a
+// confirmed fare. After it settles: a live price, or a clearly marked estimate.
+function FarePrice({ flight, pending, size = 14, tone = "dark" }) {
+  if (pending && !flight?.live) {
+    const c = tone === "light" ? "rgba(255,255,255,0.9)" : "#888";
+    return (
+      <span aria-label="Loading fares" style={{ display:"inline-flex", alignItems:"center", gap:5, fontFamily:F, fontSize:Math.max(10, size - 2), fontWeight:700, color:c }}>
+        <span className="shimmer" style={{ width:12, height:12, borderRadius:6, display:"inline-block", flexShrink:0 }} />
+        Loading fares…
+      </span>
+    );
+  }
+  if (flight?.live) {
+    return <span style={{ fontSize:size, fontWeight:800, color: tone === "light" ? "#fff" : "#222", fontFamily:F }}>${flight.price}</span>;
+  }
+  const est = tone === "light" ? "rgba(255,255,255,0.9)" : "#717171";
+  return (
+    <span style={{ fontSize:size, fontWeight:700, color:est, fontFamily:F }}>
+      ~${flight?.price} <span style={{ fontSize:Math.max(9, size - 4), fontWeight:800, letterSpacing:0.2 }}>estimate</span>
+    </span>
+  );
+}
+function onPhotoError(e, title, category) {
+  const img = e.target;
+  img.onerror = null;
+  // Bundled photos are same-origin (capacitor:// or ./photos). A failure stays
+  // on the gradient. Only the website falls back to a remote category photo.
+  if (!/^https?:/i.test(img.currentSrc || img.src)) return;
+  img.src = cardPhoto(getVenuePhoto(title, category));
+}
+
 // ─── listing card ─────────────────────────────────────────────────────────────
 function ListingCardImpl({ listing, wishlists, onToggle, onOpen, alertedIds, onAlertToggle, priority }) {
   const saved = wishlists.includes(listing.id);
@@ -7795,7 +7827,7 @@ function ListingCardImpl({ listing, wishlists, onToggle, onOpen, alertedIds, onA
       <div style={{ position:"relative", height:120, overflow:"hidden", borderRadius:16, background:listing.gradient }}>
         {listing.photo ? (
           <img src={cardPhoto(listing.photo)} alt={listing.title} decoding="async" fetchPriority={priority ? "high" : "auto"}
-            onError={e => { e.target.onerror = null; e.target.src = cardPhoto(getVenuePhoto(listing.title, listing.category)); }}
+            onError={e => onPhotoError(e, listing.title, listing.category)}
             style={{ position:"absolute", inset:0, width:"100%", height:"100%", objectFit:"cover" }} />
         ) : (
           <div className="card-img" style={{
@@ -7931,16 +7963,7 @@ function ListingCardImpl({ listing, wishlists, onToggle, onOpen, alertedIds, onA
         <div style={{ marginTop:8, display:"flex", alignItems:"center", justifyContent:"space-between" }}>
           <div style={{ display:"flex", flexDirection:"column", gap:1, minWidth:0 }}>
             <div style={{ display:"flex", alignItems:"baseline", gap:5 }}>
-              {listing.flight.live ? (
-                <>
-                  <span style={{ fontSize:14, fontWeight:800, color:"#222", fontFamily:F }}>from ${listing.flight.price}</span>
-                  {listing.flight.pct >= 10 && (
-                    <span style={{ fontSize:12, color:"#b0b0b0", textDecoration:"line-through", fontFamily:F }}>${listing.flight.normal}</span>
-                  )}
-                </>
-              ) : (
-                <span style={{ fontSize:14, fontWeight:700, color:"#717171", fontFamily:F }}>~${listing.flight.price} typical</span>
-              )}
+              <FarePrice flight={listing.flight} pending={listing.farePending} size={14} />
             </div>
             {listing.flight.live && listing.flight.depDate && listing.flight.retDate && (
               <div style={{ fontSize:10, fontWeight:600, color:"#888", fontFamily:F, lineHeight:1.35 }}>
@@ -7981,7 +8004,7 @@ function FeaturedCardImpl({ listing, wishlists, onToggle, onOpen, priority }) {
       }}>
         {listing.photo ? (
           <img src={cardPhoto(listing.photo)} alt={listing.title} decoding="async" fetchPriority={priority ? "high" : "auto"}
-            onError={e => { e.target.onerror = null; e.target.src = cardPhoto(getVenuePhoto(listing.title, listing.category)); }}
+            onError={e => onPhotoError(e, listing.title, listing.category)}
             style={{ position:"absolute", inset:0, width:"100%", height:"100%", objectFit:"cover" }} />
         ) : (
           <span style={{ fontSize:60, opacity:0.28 }}>{listing.icon}</span>
@@ -7996,12 +8019,14 @@ function FeaturedCardImpl({ listing, wishlists, onToggle, onOpen, priority }) {
           background:"#0284c7", borderRadius:20, padding:"3px 10px",
           display:"flex", alignItems:"center", gap:5,
         }}>
-          {listing.flight.live && listing.flight.pct >= 10 ? (
+          {listing.farePending && !listing.flight.live ? (
+            <FarePrice flight={listing.flight} pending size={11} tone="light" />
+          ) : listing.flight.live && listing.flight.pct >= 10 ? (
             <span style={{ color:"white", fontSize:11, fontWeight:800, fontFamily:F }}>✈️ {listing.flight.pct}% off</span>
           ) : listing.flight.live ? (
             <span style={{ color:"white", fontSize:11, fontWeight:800, fontFamily:F }}>✈️ ${listing.flight.price}</span>
           ) : (
-            <span style={{ color:"rgba(255,255,255,0.85)", fontSize:11, fontWeight:700, fontFamily:F }}>✈️ ~${listing.flight.price}</span>
+            <span style={{ color:"rgba(255,255,255,0.85)", fontSize:11, fontWeight:700, fontFamily:F }}>✈️ ~${listing.flight.price} estimate</span>
           )}
           {listing.flight.live && (
             <span style={{
@@ -8029,7 +8054,7 @@ function FeaturedCardImpl({ listing, wishlists, onToggle, onOpen, priority }) {
         <div style={{ marginTop:8, display:"flex", justifyContent:"space-between", alignItems:"center" }}>
           <div style={{ display:"flex", flexDirection:"column", gap:1, minWidth:0 }}>
             <div>
-              <span style={{ fontWeight:800, fontSize:15, color:"#222", fontFamily:F }}>from {listing.flight.live ? '$' : '~$'}{listing.flight.price}</span>
+              <FarePrice flight={listing.flight} pending={listing.farePending} size={15} />
               <span style={{ color:"#717171", fontSize:12, fontFamily:F }}> · {listing.flight.from}</span>
             </div>
             {listing.flight.live && listing.flight.depDate && listing.flight.retDate && (
@@ -8062,7 +8087,7 @@ function CompactCardImpl({ listing, wishlists, onToggle, onOpen, priority }) {
       <div style={{ position:"relative", height:128, overflow:"hidden", background:listing.gradient }}>
         {listing.photo ? (
           <img src={cardPhoto(listing.photo)} alt={listing.title} decoding="async" fetchPriority={priority ? "high" : "auto"}
-            onError={e => { e.target.onerror = null; e.target.src = cardPhoto(getVenuePhoto(listing.title, listing.category)); }}
+            onError={e => onPhotoError(e, listing.title, listing.category)}
             style={{ position:"absolute", inset:0, width:"100%", height:"100%", objectFit:"cover" }} />
         ) : (
           <div style={{
@@ -8118,10 +8143,8 @@ function CompactCardImpl({ listing, wishlists, onToggle, onOpen, priority }) {
           </div>
         )}
         <div style={{ marginTop:5, display:"flex", alignItems:"center", gap:3 }}>
-          <span style={{ fontSize:12, fontWeight:800, color:"#222", fontFamily:F }}>
-            from {listing.flight.live ? '$' : '~$'}{listing.flight.price}
-          </span>
-          {listing.flight.live ? (
+          <FarePrice flight={listing.flight} pending={listing.farePending} size={12} />
+          {listing.flight.live && !listing.farePending ? (
             <span style={{
               fontSize:10, fontWeight:800, color:"#16a34a", background:"#dcfce7",
               borderRadius:5, padding:"1px 4px", fontFamily:F,
@@ -10159,7 +10182,7 @@ function ExploreTab({ listings, loading, wishlists, onToggle, alertedIds, onAler
               {hero.photo && (
                 <div style={{ position:"relative", height:170, overflow:"hidden" }}>
                   <img src={cardPhoto(hero.photo, 960)} alt={hero.title} decoding="async" fetchPriority="high"
-                    onError={e => { e.target.onerror = null; e.target.src = cardPhoto(getVenuePhoto(hero.title, hero.category), 960); }}
+                    onError={e => onPhotoError(e, hero.title, hero.category)}
                     style={{ width:"100%", height:"100%", objectFit:"cover", display:"block" }} />
                   <div style={{ position:"absolute", inset:0, background:"linear-gradient(to top, rgba(0,0,0,0.55) 0%, transparent 55%)" }} />
                   <div style={{ position:"absolute", bottom:10, left:14 }}>
@@ -10215,9 +10238,8 @@ function ExploreTab({ listings, loading, wishlists, onToggle, alertedIds, onAler
                   <div style={{ flex:1, minWidth:0, textAlign:"right" }}>
                     <div style={{ display:"flex", alignItems:"baseline", gap:4, justifyContent:"flex-end" }}>
                       <span style={{ fontSize:22, fontWeight:900, color:"#0284c7", fontFamily:F, lineHeight:1 }}>
-                        {hero.flight.live ? `$${hero.flight.price}` : `~$${hero.flight.price}`}
+                        <FarePrice flight={hero.flight} pending={hero.farePending} size={22} />
                       </span>
-                      {!hero.flight.live && <span style={{ fontSize:10, color:"#888", fontWeight:700, fontFamily:F }}>typical</span>}
                       {getFlightApiStatus() === "down" && (
                         <span
                           title="Live pricing offline — showing estimates"
@@ -10317,7 +10339,7 @@ function ExploreTab({ listings, loading, wishlists, onToggle, alertedIds, onAler
                       boxShadow:"0 1px 8px rgba(0,0,0,0.05)",
                     }}>
                     <div style={{ height:90, background:l.gradient, position:"relative", display:"flex", alignItems:"flex-end", padding:8, overflow:"hidden" }}>
-                      {l.photo && <img src={cardPhoto(l.photo)} alt={l.title} decoding="async" onError={e => { e.target.onerror = null; e.target.src = cardPhoto(getVenuePhoto(l.title, l.category)); }} style={{ position:"absolute", inset:0, width:"100%", height:"100%", objectFit:"cover" }} />}
+                      {l.photo && <img src={cardPhoto(l.photo)} alt={l.title} decoding="async" onError={e => onPhotoError(e, l.title, l.category)} style={{ position:"absolute", inset:0, width:"100%", height:"100%", objectFit:"cover" }} />}
                       <div style={{ position:"absolute", inset:0, background:"linear-gradient(to top,rgba(0,0,0,0.3) 0%,transparent 60%)" }} />
                       <GoVerdictBadge score={l.conditionScore} />
                       <button className="heart" onClick={e => { e.stopPropagation(); onToggle(l.id); haptic("medium"); }} style={{
@@ -10331,8 +10353,8 @@ function ExploreTab({ listings, loading, wishlists, onToggle, alertedIds, onAler
                       <div style={{ fontSize:10, color:"#717171", fontFamily:F, marginTop:2 }}>{l.location}</div>
                       <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginTop:5 }}>
                         <span style={{ display:"flex", alignItems:"baseline", gap:2 }}>
-                          <span style={{ fontSize:12, fontWeight:900, color:"#222", fontFamily:F }}>{l.flight.live ? '$' : '~$'}{l.flight.price}</span>
-                          <span style={{ fontSize:9, color:"#aaa", fontFamily:F }}>{l.flight.live ? 'rt' : 'est'}</span>
+                          <FarePrice flight={l.flight} pending={l.farePending} size={12} />
+                          {!(l.farePending && !l.flight.live) && <span style={{ fontSize:9, color:"#aaa", fontFamily:F }}>{l.flight.live ? 'rt' : 'est'}</span>}
                         </span>
                         <span style={{ fontSize:10, color:"#666", fontFamily:F, fontWeight:700 }}>{l.weekendDays || ""}</span>
                       </div>
@@ -10388,7 +10410,7 @@ function ExploreTab({ listings, loading, wishlists, onToggle, alertedIds, onAler
                       boxShadow:"0 1px 8px rgba(0,0,0,0.05)",
                     }}>
                     <div style={{ height:90, background:l.gradient, position:"relative", display:"flex", alignItems:"flex-end", padding:8, overflow:"hidden" }}>
-                      {l.photo && <img src={cardPhoto(l.photo)} alt={l.title} decoding="async" onError={e => { e.target.onerror = null; e.target.src = cardPhoto(getVenuePhoto(l.title, l.category)); }} style={{ position:"absolute", inset:0, width:"100%", height:"100%", objectFit:"cover" }} />}
+                      {l.photo && <img src={cardPhoto(l.photo)} alt={l.title} decoding="async" onError={e => onPhotoError(e, l.title, l.category)} style={{ position:"absolute", inset:0, width:"100%", height:"100%", objectFit:"cover" }} />}
                       <div style={{ position:"absolute", inset:0, background:"linear-gradient(to top,rgba(0,0,0,0.3) 0%,transparent 60%)" }} />
                       <div style={{ position:"absolute", top:6, left:6, background:"#16a34a", color:"#fff", borderRadius:8, padding:"3px 7px", fontSize:10, fontWeight:800, fontFamily:F, letterSpacing:0.2 }}>
                         {l.dealLabel || `Deal ${l.dealScore}`}
@@ -10404,7 +10426,7 @@ function ExploreTab({ listings, loading, wishlists, onToggle, alertedIds, onAler
                       <div style={{ fontSize:10, color:"#717171", fontFamily:F, marginTop:2 }}>{l.location}</div>
                       <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginTop:5 }}>
                         <span style={{ display:"flex", alignItems:"baseline", gap:3 }}>
-                          <span style={{ fontSize:12, fontWeight:900, color:"#222", fontFamily:F }}>${l.flight.price}</span>
+                          <FarePrice flight={l.flight} pending={l.farePending} size={12} />
                           <span style={{ fontSize:9, color:"#16a34a", fontFamily:F, fontWeight:800 }}>{pctOff > 0 ? `−${pctOff}%` : "rt"}</span>
                         </span>
                         <span style={{ fontSize:10, color:"#666", fontFamily:F, fontWeight:700 }}>{l.weekendDays || ""}</span>
@@ -11272,7 +11294,7 @@ function AlertsTab({ listings, userAlerts, setUserAlerts, profile, onShowOnboard
                   <span style={{ color:"white", fontSize:13, fontWeight:700, fontFamily:F }}>{l.title}</span>
                   <span style={{ color:"rgba(255,255,255,0.75)", fontSize:12, fontFamily:F }}> · Score {l.conditionScore}</span>
                 </div>
-                <span style={{ color:"white", fontSize:13, fontWeight:800, fontFamily:F }}>{l.flight.live ? '$' : '~$'}{l.flight.price}</span>
+                <FarePrice flight={l.flight} pending={l.farePending} size={13} tone="light" />
               </div>
             ))}
           </div>
@@ -11402,6 +11424,45 @@ function WidgetHowToRow() {
   );
 }
 
+function PhotoCredits() {
+  const [rows, setRows] = useState(null);
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    fetch("./photo-credits.json")
+      .then(r => r.ok ? r.json() : null)
+      .then(data => {
+        const list = data?.photos ? Object.values(data.photos).filter(p => p && p.file) : [];
+        setRows(list);
+      })
+      .catch(() => setRows([]));
+  }, []);
+  if (!rows || rows.length === 0) return null;
+  return (
+    <div style={{ maxWidth:320, textAlign:"left" }}>
+      <button onClick={() => setOpen(v => !v)} style={{
+        background:"none", border:"none", padding:0, cursor:"pointer",
+        fontSize:11, fontWeight:700, color:"#888", fontFamily:F, textDecoration:"underline", textUnderlineOffset:"3px",
+      }}>
+        {open ? "Hide photo credits" : `Photo credits (${rows.length})`}
+      </button>
+      {open && (
+        <div style={{ maxHeight:240, overflowY:"auto", marginTop:8 }}>
+          {rows.map(p => (
+            <div key={p.file} style={{ fontSize:10, color:"#777", fontFamily:F, lineHeight:1.45, marginBottom:7 }}>
+              <span style={{ color:"#444", fontWeight:800 }}>{p.venue}</span>
+              {" — "}
+              {p.artist || (p.source === "Unsplash" ? "Unsplash photographer" : "Wikimedia Commons")}
+              {p.license ? ` · ${p.license}` : ""}
+              {p.photographerUrl ? <> · <a href={p.photographerUrl} target="_blank" rel="noopener" style={{ color:"#0284c7" }}>photographer</a></> : null}
+              {p.licenseUrl ? <> · <a href={p.licenseUrl} target="_blank" rel="noopener" style={{ color:"#0284c7" }}>license</a></> : null}
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function ProfileTab({ profile, setProfile, onShowOnboarding, cloudSync, openAccountModal, listings, wishlists, onToggle, onOpenDetail }) {
   const [signOutConfirm, setSignOutConfirm] = useState(false);
   const signedIn = !!cloudSync?.user;
@@ -11487,7 +11548,7 @@ function ProfileTab({ profile, setProfile, onShowOnboarding, cloudSync, openAcco
                 </div>
                 <div style={{ padding:"6px 8px" }}>
                   <div style={{ fontSize:10, fontWeight:700, color:"#222", fontFamily:F, overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>{l.title}</div>
-                  <div style={{ fontSize:10, color:"#666", fontFamily:F }}>{l.flight.live ? '$' : '~$'}{l.flight.price}</div>
+                  <div style={{ fontSize:10, color:"#666", fontFamily:F }}><FarePrice flight={l.flight} pending={l.farePending} size={10} /></div>
                 </div>
               </div>
             ))}
@@ -11534,8 +11595,9 @@ function ProfileTab({ profile, setProfile, onShowOnboarding, cloudSync, openAcco
             textDecoration:"underline", textUnderlineOffset:"3px",
           }}>Support</a>
         </div>
+        <PhotoCredits />
         <div style={{ fontSize:10, color:"#ccc", fontFamily:F, lineHeight:1.45, maxWidth:280 }}>
-          Weather by Open-Meteo (CC BY 4.0). Maps © OpenStreetMap. Photos via the Unsplash License.
+          Weather by Open-Meteo (CC BY 4.0). Maps © OpenStreetMap.
         </div>
       </div>
     </div>
@@ -11775,7 +11837,7 @@ function VibeSearchSheet({ listings, wishlists, onToggle, onClose, onOpenDetail 
                             fontFamily:F,
                           }}>{l.conditionScore}</span>
                           <span style={{ background:"#f0fff4", borderRadius:9, padding:"3px 9px", fontSize:11, fontWeight:800, color:"#16a34a", fontFamily:F }}>
-                            {l.flight.live ? '$' : '~$'}{l.flight.price}
+                            <FarePrice flight={l.flight} pending={l.farePending} size={11} />
                           </span>
                           <span style={{ background:"#f7f7f7", borderRadius:9, padding:"3px 9px", fontSize:11, fontWeight:700, color:"#555", fontFamily:F }}>
                             {cat?.label}
@@ -12385,7 +12447,7 @@ function VenueDetailSheet({ listing, rawWx, rawMar, wishlists, onToggle, onClose
         <div style={{ position:"relative", height:240, overflow:"hidden", borderRadius:"28px 28px 0 0", background:listing.gradient }}>
           {listing.photo ? (
             <img src={cardPhoto(listing.photo, 960)} alt={listing.title} decoding="async" fetchPriority="high"
-              onError={e => { e.target.onerror = null; e.target.src = cardPhoto(getVenuePhoto(listing.title, listing.category), 960); }}
+              onError={e => onPhotoError(e, listing.title, listing.category)}
               style={{ position:"absolute", inset:0, width:"100%", height:"100%", objectFit:"cover" }} />
           ) : (
             <div style={{ position:"absolute", inset:0, background:listing.gradient, display:"flex", alignItems:"center", justifyContent:"center" }}>
@@ -12458,7 +12520,7 @@ function VenueDetailSheet({ listing, rawWx, rawMar, wishlists, onToggle, onClose
             <div style={{ flex:1, background:"#f0fff4", borderRadius:14, padding:"12px 14px" }}>
               <div style={{ fontSize:10, fontWeight:700, color:"#aaa", fontFamily:F, textTransform:"uppercase", letterSpacing:"0.06em", marginBottom:3 }}>Flight from {listing.flight.from}</div>
               <div style={{ fontSize:22, fontWeight:900, color:"#16a34a", fontFamily:F }}>
-                {listing.flight.live ? `from $${listing.flight.price}` : `~$${listing.flight.price}`}
+                <FarePrice flight={listing.flight} pending={listing.farePending} size={22} />
               </div>
               {listing.flight.live && listing.flight.depDate && listing.flight.retDate && (
                 <div style={{ fontSize:11, fontWeight:700, color:"#16a34a", fontFamily:F, marginTop:2, whiteSpace:"nowrap" }}>
@@ -12534,7 +12596,7 @@ function VenueDetailSheet({ listing, rawWx, rawMar, wishlists, onToggle, onClose
                   <button key={sv.id} className="pressable" onClick={() => { scrollRef.current?.scrollTo({top:0,behavior:"auto"}); if (onOpenDetail) onOpenDetail(sv); else onClose(); }} style={{ flexShrink:0, width:130, background:"#f7f7f7", borderRadius:14, border:"none", cursor:"pointer", overflow:"hidden", textAlign:"left" }}>
                     <div style={{ height:62, background:sv.gradient, display:"flex", alignItems:"center", justifyContent:"center", borderRadius:"14px 14px 0 0", position:"relative", overflow:"hidden" }}>
                       {sv.photo ? (
-                        <img src={cardPhoto(sv.photo)} alt={sv.title} decoding="async" onError={e => { e.target.onerror = null; e.target.src = cardPhoto(getVenuePhoto(sv.title, sv.category)); }} style={{ position:"absolute", inset:0, width:"100%", height:"100%", objectFit:"cover" }} />
+                        <img src={cardPhoto(sv.photo)} alt={sv.title} decoding="async" onError={e => onPhotoError(e, sv.title, sv.category)} style={{ position:"absolute", inset:0, width:"100%", height:"100%", objectFit:"cover" }} />
                       ) : (
                         <span style={{ fontSize:28, opacity:0.55 }}>{sv.icon}</span>
                       )}
@@ -12546,7 +12608,7 @@ function VenueDetailSheet({ listing, rawWx, rawMar, wishlists, onToggle, onClose
                       <div style={{ fontSize:11, fontWeight:800, color:"#222", fontFamily:F, lineHeight:1.3, overflow:"hidden", whiteSpace:"nowrap", textOverflow:"ellipsis" }}>{sv.title}</div>
                       <div style={{ fontSize:10, color:"#aaa", fontFamily:F, marginTop:2, overflow:"hidden", whiteSpace:"nowrap", textOverflow:"ellipsis" }}>{sv.location}</div>
                       <div style={{ fontSize:10, color:"#16a34a", fontWeight:700, fontFamily:F, marginTop:3 }}>
-                        {sv.flight.live ? `from $${sv.flight.price}` : `~$${sv.flight.price}`}
+                        <FarePrice flight={sv.flight} pending={sv.farePending} size={10} />
                       </div>
                     </div>
                   </button>
@@ -12586,7 +12648,9 @@ function VenueDetailSheet({ listing, rawWx, rawMar, wishlists, onToggle, onClose
             display:"flex", alignItems:"center", justifyContent:"center", gap:7, cursor:"pointer",
           }}>
             <span style={{ fontSize:16 }}>✈️</span>
-            <span style={{ fontSize:14, fontWeight:900, color:"white", fontFamily:F }}>Flights · from ${listing.flight.price}</span>
+            <span style={{ fontSize:14, fontWeight:900, color:"white", fontFamily:F }}>
+              {listing.farePending && !listing.flight.live ? "Loading fares…" : listing.flight.live ? `Flights · from $${listing.flight.price}` : `Flights · ~$${listing.flight.price} estimate`}
+            </span>
             {listing.flight.foundAt && <span style={{ fontSize:10, color:"rgba(255,255,255,0.65)", fontFamily:F }}> · {relTime(listing.flight.foundAt)}</span>}
           </button>
           <button onClick={() => {
@@ -13110,7 +13174,7 @@ function GuidesTab({ listings, onOpenDetail, wishlists, onToggle }) {
                 height: 130, background: venue.gradient || "linear-gradient(135deg, #0284c7 0%, #0ea5e9 100%)",
                 display: "flex", alignItems: "flex-end", padding: 14, position: "relative", overflow: "hidden",
               }}>
-                {venue.photo && <img src={cardPhoto(venue.photo)} alt={venue.title} decoding="async" onError={e => { e.target.onerror = null; e.target.src = cardPhoto(getVenuePhoto(venue.title, venue.category)); }} style={{ position:"absolute", inset:0, width:"100%", height:"100%", objectFit:"cover" }} />}
+                {venue.photo && <img src={cardPhoto(venue.photo)} alt={venue.title} decoding="async" onError={e => onPhotoError(e, venue.title, venue.category)} style={{ position:"absolute", inset:0, width:"100%", height:"100%", objectFit:"cover" }} />}
                 <div style={{ position:"absolute", inset:0, background:"linear-gradient(to top,rgba(0,0,0,0.4) 0%,transparent 60%)" }} />
                 <div style={{
                   position: "absolute", top: 10, right: 10,
@@ -13333,6 +13397,9 @@ function App() {
   const [marData,      setMarData]      = useState({});
   const [loading,      setLoading]      = useState(true);
   const [duffelPrices, setDuffelPrices] = useState({});
+  // Airport codes whose fare request has finished (or a fresh cache hit).
+  // Until then the card shows "Loading fares…", not a bare number.
+  const [faresReady, setFaresReady] = useState({});
   const [flightsLoading, setFlightsLoading] = useState(true);
   // Default ≤6hr flight: aligns "spontaneous weekend" with realistic flight
   // times. Globe-spanning results from a "this weekend" app defeat the brand
@@ -13672,42 +13739,57 @@ function App() {
           return next;
         });
       };
+      const markReady = (ap) => {
+        if (!alive) return;
+        setFaresReady(prev => prev[ap] ? prev : { ...prev, [ap]: true });
+      };
 
-      const runAirports = (airports, dateOpts) => airports.flatMap(ap =>
-        origins.map(origin =>
-          fetchTravelpayoutsPrice(origin, ap, departDate, undefined, dateOpts)
-            .then(result => {
-              if (!alive || result === null) return;
-              if (apPrices[ap] == null || result.price < apPrices[ap].price) {
-                apPrices[ap] = result;
-                publish(ap, result);
-              }
-            })
-            .catch(() => {})
-        )
-      );
+      const quote = (ap, origin, dateOpts) =>
+        fetchTravelpayoutsPrice(origin, ap, departDate, undefined, dateOpts)
+          .then(result => {
+            if (!alive || result === null) return;
+            if (apPrices[ap] == null || result.price < apPrices[ap].price) {
+              apPrices[ap] = result;
+              publish(ap, result);
+            }
+          })
+          .catch(() => {});
 
-      // Paint yesterday's fares before any network. Stale-while-revalidate:
-      // a relaunch shows prices immediately, then this effect replaces them.
+      // A fare cached in the last 15 minutes is a real price, so it can show
+      // immediately. Older cache is not shown as if it were live — that airport
+      // stays on "Loading fares…" until this refresh settles.
+      const fresh = [];
       for (const ap of uniqueAirports) {
         for (const origin of origins) {
           const hit = _flightCacheRead(origin, ap, departDate);
-          if (!hit || !fareIsShowable(hit.data.departDate, hit.data.returnDate)) continue;
+          if (!hit?.fresh || !fareIsShowable(hit.data.departDate, hit.data.returnDate)) continue;
           if (apPrices[ap] == null || hit.data.price < apPrices[ap].price) {
             apPrices[ap] = hit.data;
             publish(ap, hit.data);
           }
+          fresh.push(ap);
         }
+      }
+      if (fresh.length) {
+        setFaresReady(prev => {
+          const next = { ...prev };
+          fresh.forEach(ap => { next[ap] = true; });
+          return next;
+        });
       }
 
       const friOnly = { dates: [departDate] };
       const laterDates = { dates: [addDaysISO(departDate, 7), addDaysISO(departDate, 14)].filter(Boolean) };
-      const fridayThenLater = (airports) => Promise.allSettled(runAirports(airports, friOnly)).then(() => {
+      const settleAirport = async (ap) => {
+        if (apPrices[ap] != null && fresh.includes(ap)) { markReady(ap); return; }
+        await Promise.all(origins.map(origin => quote(ap, origin, friOnly)));
         if (!alive) return;
-        const missed = airports.filter(ap => apPrices[ap] == null);
-        if (missed.length === 0) return;
-        return Promise.allSettled(runAirports(missed, laterDates));
-      });
+        if (apPrices[ap] == null) {
+          await Promise.all(origins.map(origin => quote(ap, origin, laterDates)));
+        }
+        markReady(ap);
+      };
+      const fridayThenLater = (airports) => Promise.allSettled(airports.map(settleAirport));
 
       // Priority airports first, one Friday request each. The +7/+14 retries
       // and the rest of the catalog start after, so they don't sit in front
@@ -13798,7 +13880,9 @@ function App() {
     const uv = wxData[v.id]?.daily?.uv_index_max?.[scoreDayIndex] ?? null;
     return {
       ...v,
-      conditionScore: score, conditionLabel: label, period, flight, bestWindow, flightsLoading, uv,
+      conditionScore: score, conditionLabel: label, period, flight, bestWindow, flightsLoading,
+      farePending: !faresReady[v.ap],
+      uv,
       weekendScore: wknd.score,
       // Confidence-discounted ranking value. The DISPLAYED score stays honest
       // (raw), but sorting on the raw number let a noisy day-12 outlook of 82
@@ -13820,7 +13904,7 @@ function App() {
       dealPriceRatio: deal.priceRatio,
       dealIsEstimate: deal.isEstimate,
     };
-  }), [wxData, marData, duffelPrices, profile.homeAirport, profile.homeAirport2, scoreDayIndex, flightsLoading]);
+  }), [wxData, marData, duffelPrices, faresReady, profile.homeAirport, profile.homeAirport2, scoreDayIndex, flightsLoading]);
 
   const firingCount = React.useMemo(() => listings.filter(l => l.conditionScore >= 90).length, [listings]);
 
