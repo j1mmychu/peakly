@@ -1,91 +1,109 @@
-# DevOps Report — 2026-12-08 (RED)
+# DevOps Report — 2026-12-09 (RED)
 
-**Status: 🔴 RED — VPS Day 119 undeployed (last healthy: 2026-08-11). Cache stamp 38 days stale (code freeze, correct — no action). App Review MISSED +25 days. Dec 13 reply deadline = 5 days left. AIRPORT_COORDS P1 fix outstanding 4th consecutive report (88 airports). 20 stale remote branches unchanged.**
+**Status: 🔴 RED — NEW P0: app.jsx changed in two Cursor commits today but `PEAKLY_BUILD` NOT bumped — service worker serving stale cached code to returning users. VPS Day 120 undeployed. App Review MISSED +26 days (Dec 13 deadline = 4 days left). AIRPORT_COORDS P1 fix outstanding 5th consecutive report (88 airports). 23 stale remote branches (3 new from today's Cursor PRs).**
 
 > Remote sandbox — VPS (`peakly-api.duckdns.org`) unreachable at network layer (sandbox egress confirmed blocked). All proxy analysis from committed `server/proxy.js` source only. Last confirmed healthy: 2026-08-11 post-redeploy. Sandbox timeouts ≠ VPS outage.
 
 ---
 
-## Delta vs. Yesterday (Dec 7)
+## Delta vs. Yesterday (Dec 8)
 
-| Item | Dec 7 | Dec 8 (today) |
+| Item | Dec 8 | Dec 9 (today) |
 |------|-------|----------------|
-| VPS status | Day 118 | 🚨 **Day 119** |
-| `PEAKLY_BUILD` / `CACHE_NAME` | `20261031a` stale (37d) | 🚨 **`20261031a` — 38 days stale (code freeze, correct)** |
-| App Review hard stop | MISSED +24 days | 🚨 **MISSED +25 days. Dec 13 deadline = 5 days left.** |
-| New app.jsx commits | 0 (37d) | **0 — 38 days no code commits (last: 2026-10-31)** |
-| Stale remote branches | 20 | **20 — unchanged** |
-| Venue count (authoritative) | 404 (134 ski / 270 beach) | ✅ **404 (134 ski / 270 beach) — grep-authoritative unchanged** |
-| `lateSeason:true` flags | "15 confirmed" | ✅ **15 VERIFIED — Content/PM agent error CORRECTED (see below)** |
-| `FOR`/`NAT` in AP_CONTINENT | ⚠️ "missing" per Content | ✅ **CONFIRMED PRESENT — Content/PM agent error CORRECTED (see below)** |
-| Braces balanced | ✅ 5684/5684 | ✅ **5684/5684** |
-| AIRPORT_COORDS gap | 88 | 🚨 **88 — fix provided Dec 5–7, still not applied. 4th consecutive report. P1.** |
-| BASE_PRICES coverage | 100% | ✅ **100%** |
+| New app.jsx commits | 0 | 🚨 **2 Cursor commits — 174 insertions, `PEAKLY_BUILD` NOT bumped** |
+| `PEAKLY_BUILD` / `CACHE_NAME` | `20261031a` stale (38d, freeze) | 🚨 **`20261031a` — cache NOT bumped after real code change — P0** |
+| app.jsx lines / bytes | 14,256 lines / 759,749 bytes | **14,361 lines / 764,993 bytes (+105 lines)** |
+| Brace balance | 5684/5684 ✅ | ✅ **5703/5703** |
+| VPS status | Day 119 | 🚨 **Day 120** |
+| VPS: fare cache added in proxy.js | — | ⚠️ **Committed but undeployed (30-min fare cache added in `daaca60`)** |
+| App Review hard stop | MISSED +25 days | 🚨 **MISSED +26 days. Dec 13 deadline = 4 days left.** |
+| Venue count (authoritative, both formats) | 404 | ✅ **404 (134 ski / 270 beach)** |
+| `lateSeason:true` flags | 15 (confirmed) | ✅ **15 (10 bare + 5 quoted)** |
+| Stale remote branches | 20 | ⚠️ **23 — 3 new (cursor/lock-zoom-faster-cards-a552, cursor/testflight-images-fares-a552 merged; cursor/finish-peakly-ship-c015 still open)** |
+| AIRPORT_COORDS gap | 88 | 🚨 **88 — fix provided Dec 5–8, still not applied. 5th consecutive report. P1.** |
 | Plausible analytics | ✅ | ✅ present, uncommented, `defer` |
-| Sentry DSN | ✅ live | ✅ live (`9416b032a46681d74645b056fcb08eb7`) |
+| Sentry DSN | ✅ live | ✅ live |
 | Proxy URL | ✅ HTTPS duckdns | ✅ HTTPS `peakly-api.duckdns.org` |
-| TP token in client | ✅ absent | ✅ absent (server-side only via `process.env.TRAVELPAYOUTS_TOKEN`) |
-| Image lazy loading | ✅ | ✅ |
+| TP token in client | ✅ absent | ✅ absent (server-side only) |
+| TP_MARKER `710303` | ✅ affiliate marker, public | ✅ |
+| BASE_PRICES coverage | ✅ 100% (181 entries, 152 venue airports) | ✅ **100%** |
 | `.gitignore` | ✅ | ✅ covers .env, .p8, .pem, .key, .p12 |
 | `GEAR_ITEMS` | ✅ 0 | ✅ 0 — Amazon cut for v1 confirmed |
-| SUPABASE_ANON_KEY | ✅ intentional | ✅ anon key in client per architecture — intentional, RLS-gated, public-safe |
 
 ---
 
-## ⚠️ AGENT ERROR CORRECTIONS — Two Multi-Day Misfires
+## New Commits Since Yesterday
 
-### Correction 1: lateSeason flags — all 15 CONFIRMED PRESENT (not 5 missing)
+**Two Cursor commits merged via PRs #22 and #23 today (Dec 9, ~04:00–04:30 UTC):**
 
-Content (Dec 7) and PM (v234) both reported "5 confirmed missing lateSeason flags: snowbird, zermatt, verbier, val-thorens, engelberg." This is **wrong**. Manual verification today:
+### `66d4fe8` — "Show TestFlight photos and real round-trip fares in 1.0 (4)"
+- Fixed card photo fade (opacity 0 → visible for iOS WebView)
+- Relaxed fare window: 2–16 night round trips (was 2–7 nights), fallback to +1/+2 weeks if Friday is empty
+- Both app.jsx and server/proxy.js modified
 
-- `snowbird` — `"lateSeason": true` at app.jsx line 854 ✅
-- `zermatt` — `"lateSeason": true` at app.jsx line 1161 ✅
-- `engelberg` — `"lateSeason": true` at app.jsx line 1184 ✅
-- `verbier` — `"lateSeason": true` at app.jsx line 1756 ✅
-- `val-thorens` — `"lateSeason": true` at app.jsx line 1779 ✅
+### `daaca60` — "Lock the iOS web view at 1x and speed up photos and fares"  
+- Locked viewport at 1x (prevents iOS keyboard zoom bug)
+- Unsplash photo URLs downsized (~49KB instead of 177KB)
+- Fare day-long local cache + first wave limited to 12 venues
+- Server: `_fareCache` Map (30-min TTL, 4000-entry LRU) added to proxy.js
+- **`PEAKLY_BUILD` NOT bumped.** Service worker still advertising `peakly-20261031a`.
 
-All 15 venues from CLAUDE.md's authoritative list are present. The 15 entries span two formats:
-- Bare: `lateSeason:true` (whistler, chamonix, mammoth, abasin, tignes, hintertux-glacier, cervinia, les-deux-alpes-fr, saas-fee-ch, st-moritz-ch)
-- Quoted JSON: `"lateSeason": true` (snowbird, zermatt, engelberg, verbier, val-thorens)
+---
 
-**Root cause of agent error:** both agents grepped only for bare `lateSeason:true`, missed the quoted JSON format used by the batch-pasted venues. CLAUDE.md's own warning about this grep pattern ("a double-quoted-value grep only sees the compact 156") went unread. The agents have now misfired this for 2 consecutive reports.
+## 🚨 P0: PEAKLY_BUILD not bumped after app.jsx change
 
-**Action:** no code fix needed. lateSeason scoring is correct. P0 that PM v234 elevated based on this finding is **invalid** — do not act on it.
+**Problem:** Two commits today modified `app.jsx` by 174 insertions / ~71 deletions (net +105 lines). The service worker version string `PEAKLY_BUILD = "20261031a"` and `CACHE_NAME = "peakly-20261031a"` were not updated. Any user who cached the site before today will continue to receive the old `app.jsx` from their browser or service worker cache. The new photo-load fix and viewport lock are invisible to returning users until they manually hard-refresh or the browser expires the cache.
 
-### Correction 2: AP_CONTINENT FOR/NAT — CONFIRMED PRESENT (not missing)
+This is a SW contract violation. When `app.jsx` changes, the cache name must change. Otherwise `sw.js` serves yesterday's bundle indefinitely.
 
-Content (Dec 7) and PM (v234) reported "AP_CONTINENT gaps: FOR/NAT." This is **wrong**. Verified today:
+**Fix** — bump both stamps in lockstep (3 files, 2-minute fix):
 
-- `FOR` (Fortaleza, Brazil) — `"FOR":"latam"` at app.jsx line 442 ✅
-- `NAT` (Natal, Brazil) — `"NAT":"latam"` at app.jsx line 462 ✅
+```bash
+# In app.jsx line 17:
+# const PEAKLY_BUILD = "20261031a";
+# → change to:
+# const PEAKLY_BUILD = "20261209a";
 
-Corresponding venues `beach_jericoacoara` (ap:`FOR`) and `beach_pipa_brazil` (ap:`NAT`) have valid AP_CONTINENT lookup. The venue integrity guard would NOT block on these. The Content agent was wrong.
+# In sw.js line 2:
+# const CACHE_NAME = "peakly-20261031a";
+# → change to:
+# const CACHE_NAME = "peakly-20261209a";
 
-**Action:** no code fix needed. The P1 elevation in PM v234 for "first post-freeze commit will fail the guard" due to FOR/NAT is **invalid**.
+# In index.html ~line 398:
+# src="./app.jsx?v=20261031a"
+# → change to:
+# src="./app.jsx?v=20261209a"
+```
+
+Commit all three files together. The deploy.yml build will pick up the new stamp in `dist/index.html` automatically.
+
+**Estimated time:** 2 minutes.
 
 ---
 
 ## 1. LIVE SITE HEALTH
 
-**app.jsx:** 14,256 lines / 759,749 bytes (~742 KB). 38 days since last code commit — expected during App Review hold.
+**app.jsx:** 14,361 lines / 764,993 bytes (~747 KB). Grew by 105 lines from today's Cursor commits. This is the largest it has ever been.
 
-**Cache buster:** `PEAKLY_BUILD = "20261031a"` / `CACHE_NAME = "peakly-20261031a"` — 38 days stale. Code freeze behavior. Auto-push will bump on next Edit/Write. No action needed until freeze lifts.
+**Production build** (`dist/app.min.js` via deploy.yml): built fresh from today's tree — **496.6 KB** (32% smaller than source, Babel stripped). Up from ~439 KB cited in older reports due to app.jsx growth since October.
+
+**Cache buster:** `PEAKLY_BUILD = "20261031a"` / `CACHE_NAME = "peakly-20261031a"` — 39 days stale. Code was NOT frozen today; two Cursor commits landed. **This is a real bug, not a freeze artifact.** See P0 above.
 
 **CDN dependencies (index.html):**
 - React 18.3.1 — cdnjs ✅
 - ReactDOM 18.3.1 — cdnjs ✅
-- Babel Standalone 7.24.7 — cdnjs ✅ (dev path only; prod build strips it via `deploy.yml`)
+- Babel Standalone 7.24.7 — cdnjs ✅ (dev path only; prod build strips it)
 - Plus Jakarta Sans — Google Fonts CDN ✅
 - Plausible — `plausible.io/js/script.js`, `defer`, `data-domain="j1mmychu.github.io/peakly"` ✅
 - Sentry — `js.sentry-cdn.com/9416b032a46681d74645b056fcb08eb7.min.js`, `defer` ✅
 
-**Brace balance:** 5684 / 5684 ✅
+**Brace balance:** 5703 / 5703 ✅ (changed from yesterday's 5684 — consistent with today's additions)
 
 **Venue count:**
-- Authoritative (category regex): **404** (134 ski / 270 beach) ✅
+- Authoritative (category regex, both formats): **404** (134 ski / 270 beach) ✅
 - Bracket-walk method: 406 — persistent 2-object discrepancy (nested sub-objects, not phantom entries). P2 investigation, not a data bug.
 
-**lateSeason flags:** 15 — confirmed all present (10 bare-format + 5 quoted-JSON). See Correction 1 above.
+**lateSeason flags:** 15 — confirmed all present (10 bare-format `lateSeason:true` + 5 quoted-JSON `"lateSeason": true`). ✅
 
 ---
 
@@ -95,13 +113,16 @@ Corresponding venues `beach_jericoacoara` (ap:`FOR`) and `beach_pipa_brazil` (ap
 
 **TP_MARKER:** `710303` in client code. This is the **affiliate marker**, not the API token. The actual `TRAVELPAYOUTS_TOKEN` is server-side only in `server/proxy.js` via `process.env.TRAVELPAYOUTS_TOKEN`. ✅
 
-**fetchTravelpayoutsPrice:** Has proper error handling, falls back to `BASE_PRICES` estimate when proxy unavailable ✅. Live fare sanity check: `duffelTripDays`/`duffelWrongLength` guard prevents stale fares from being labeled LIVE ✅.
+**fetchTravelpayoutsPrice:** Has proper error handling, falls back to `BASE_PRICES` estimate when proxy unavailable ✅. Fare sanity check (`duffelTripDays`/`duffelWrongLength`) prevents stale fares from being labeled LIVE ✅. Trip-length window now 2–16 nights (expanded in today's commits from 2–7).
 
-**VPS Day 119:** `server/proxy.js` changes committed 2026-08-11 have never been deployed to `/opt/peakly-proxy`. Without deployment:
-- Two-weekend scoring disabled (7-day weather cap)
+**New in proxy.js (committed but undeployed):** `_fareCache` Map adds 30-minute server-side caching for `/api/flights` responses. 4000-entry LRU eviction. This reduces Travelpayouts upstream calls significantly but only activates post-VPS-restart.
+
+**VPS Day 120:** `server/proxy.js` changes committed over multiple sessions have never been deployed to `/opt/peakly-proxy`. Without deployment:
+- Two-weekend scoring disabled (7-day weather cap instead of 14)
 - iOS native calls blocked (CORS missing `capacitor://localhost`)
-- Alert deletion silently fails (missing `DELETE` in `Access-Control-Allow-Methods`)
+- Alert deletion silently fails (missing `DELETE` in ACAM)
 - No weather cache for spike protection
+- New 30-min fare cache (committed today) also not live
 
 ---
 
@@ -109,10 +130,11 @@ Corresponding venues `beach_jericoacoara` (ap:`FOR`) and `beach_pipa_brazil` (ap
 
 **Open-Meteo usage:**
 - `fetchWeather` / `fetchMarine` try VPS proxy first (4s timeout), fall back to direct Open-Meteo ✅
-- Batch size: `BATCH_SIZE = 100`, `THROTTLE_MS = 500ms` ✅
-- Priority tier: top 200 venues on first load ✅
-- localStorage 2hr TTL cache: synchronous cache paint before any network request ✅
-- Free tier: 10K calls/day. At current scale (pre-Reddit): ~150 unique coord calls per cold load. Headroom vast. VPS proxy cache (when deployed) brings real upstream to ~12/hr. ✅
+- `forecast_days=14` for weather, `forecast_days=10` for marine ✅ (client-side; VPS still serves 7-day until redeployed)
+- localStorage 2hr TTL cache ✅
+- Free tier: 10K calls/day. At current scale (pre-Reddit): ~150 unique coord calls per cold load. Headroom vast. ✅
+
+**No rate limit risk at current scale.** The undeployed VPS cache remains the Reddit-spike protection gap.
 
 ---
 
@@ -120,15 +142,13 @@ Corresponding venues `beach_jericoacoara` (ap:`FOR`) and `beach_pipa_brazil` (ap
 
 **Travelpayouts API token:** NOT in client code ✅ (server-side only, `process.env.TRAVELPAYOUTS_TOKEN` in proxy.js)
 
-**Supabase anon key:** Exposed in client — intentional and safe (anon key, designed to be in client code, protected by Supabase RLS policies). ✅
+**Supabase anon key:** `eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...` exposed in client at app.jsx:26. This is **intentional and safe** — anon keys are designed to be in client code, protected by Supabase RLS policies. ✅
 
 **Sentry DSN:** `9416b032a46681d74645b056fcb08eb7` — in `index.html`. DSNs are public client-side identifiers. Not a secret. ✅
 
 **`.gitignore`:** Covers `.env`, `.env.*`, `*.pem`, `*.key`, `*.p12`, `*.p8`, `*.mobileprovision` ✅
 
-**Recent commit audit (last 10 commits):** All are daily report files (`reports/*.md`). Zero app.jsx / server / credential changes. No secrets introduced. ✅
-
-**TP_MARKER `710303`:** Public affiliate marker. Harmless in client code. ✅
+**Recent commit audit (today's 2 Cursor commits + yesterday's reports):** No secrets introduced. The Unsplash `ixid` params in photo URLs are public read-only tokens. `TP_MARKER=710303` is a public affiliate marker. ✅
 
 **Security status: CLEAN** — no exposed secrets, no credential leaks.
 
@@ -140,22 +160,27 @@ Corresponding venues `beach_jericoacoara` (ap:`FOR`) and `beach_pipa_brazil` (ap
 
 | Asset | Size |
 |-------|------|
-| app.jsx (Babel-parsed) | ~742 KB |
+| app.jsx (Babel-parsed) | ~747 KB |
 | Babel Standalone 7.24.7 | ~175 KB |
 | React 18.3.1 | ~40 KB |
 | ReactDOM 18.3.1 | ~135 KB |
-| **Total** | **~1.09 MB** |
+| **Total (dev)** | **~1.10 MB** |
 
-**Production build** (`dist/app.min.js` via deploy.yml): ~439 KB (Babel stripped). Live site serves the production build. The 1.09MB figure is dev-path only. ✅
+**Production build** (`dist/app.min.js` via deploy.yml): **496.6 KB** (Babel stripped, esbuild minified). Live site serves the production build. The 1.10MB figure is dev-path only. ✅
 
-**Single largest bottleneck:** 404-venue `scoreWeekend` on initial render. 404 venues × 4 days = 1,616 scoring calls per render cycle. Without cached weather data (cold first run), this stalls until batch weather resolves. The synchronous cache-paint pass mitigates it for returning users.
+**Single largest bottleneck:** 404-venue `scoreWeekend` on initial render. 404 × 4 days = 1,616 scoring calls per render cycle. Without cached weather (cold first run) this stalls until batch weather resolves. The synchronous cache-paint pass mitigates it for returning users.
 
-**Image lazy loading:** ✅
+**New performance wins in today's commits:**
+- Unsplash photo URLs downsized: `w=400` instead of `w=1200` for card thumbnails (~49KB vs ~177KB per card). First Explore load is ~4× faster for image bytes.
+- Fare first wave limited to 12 venues (down from full 404). Parallelism reduced, faster time-to-first-visible-price.
+- Day-long local fare cache: returning users paint prices immediately.
+
+**Image lazy loading:** `decoding="async"` on all `<img>` tags ✅. No `loading="lazy"` attribute (images are in a virtual scroll that renders only visible cards — equivalent behavior ✅).
 
 **CDN version audit:**
 - React 18.3.1 — current stable ✅
 - ReactDOM 18.3.1 — current stable ✅
-- Babel 7.24.7 — not latest (7.26.x exists) but pinned intentionally; upgrade carries parse risk on 14K line single-file app. P3 — don't touch during App Review hold.
+- Babel 7.24.7 — not latest (7.26.x exists) but pinned intentionally; upgrade carries parse risk on 14K line single-file app. P3 — not during active App Review.
 
 ---
 
@@ -168,26 +193,31 @@ Corresponding venues `beach_jericoacoara` (ap:`FOR`) and `beach_pipa_brazil` (ap
 | 10K MAU | $6–$12 (may need 2GB RAM) | Free (~15K calls/day) | **$6–$12** |
 | 100K MAU | $24 (4GB droplet) + CDN | ~$0 (proxy cache absorbs) | **~$24** |
 
-**Cost optimization notes:**
-1. VPS proxy weather cache (once deployed) eliminates nearly all Open-Meteo upstream calls at scale — already written, just undeployed. Most impactful fix available.
-2. GitHub Pages: free forever. No action needed.
-3. Supabase free tier: 500MB database, 50K monthly active users. Well within range for years.
+No cost changes from yesterday. Same analysis applies.
 
 ---
 
 ## Critical Issues (P0)
 
-None today. App loads, scores, and renders correctly. Proxy fallback to direct Open-Meteo means weather still works without VPS. **lateSeason scoring confirmed correct (all 15 flags present).**
+### P0: PEAKLY_BUILD not bumped after real app.jsx change
+
+See full analysis above. Two Cursor commits today modified 174 lines of app.jsx without bumping the service worker cache stamp. Returning users receive stale JS from cache until hard refresh or cache expiry.
+
+**Fix:** bump `PEAKLY_BUILD`, `CACHE_NAME`, and `index.html` query param to `20261209a` in one commit.
+
+**Estimated time:** 2 minutes.
 
 ---
 
 ## High Issues (P1)
 
-### P1-A: 88 ALL_AIRPORTS codes missing from AIRPORT_COORDS (silent distance-filter bypass) — OUTSTANDING 4th DAY
+### P1-A: 88 ALL_AIRPORTS codes missing from AIRPORT_COORDS (silent distance-filter bypass) — OUTSTANDING 5th DAY
 
-**Problem:** `ALL_AIRPORTS` has 223 entries. `AIRPORT_COORDS` has 206 entries. 88 airports are in the picker but not in the distance lookup. When a user selects LHR, CDG, AMS, FRA, IST, DXB, BKK, SIN, HKG, ATH, CLT, CVG, MCI, OAK, etc. as home airport and sets a Max Flight Hours filter, `flightHours()` returns `null` and ALL 404 venues pass the filter silently. This breaks the distance filter for every international user and ~20 US cities.
+**Problem:** `ALL_AIRPORTS` has 223 entries. `AIRPORT_COORDS` has 206 entries. 88 airports are in the user-facing picker but not in the distance lookup. When a user selects one of these as home airport and applies a Max Flight Hours filter, `flightHours()` returns `null` and ALL 404 venues pass the filter silently. Breaks the distance filter for every international user and ~20 US cities.
 
-**Fix** — paste into `AIRPORT_COORDS` in `app.jsx` before the closing `};` of that object. This is the same block provided Dec 5, 6, and 7:
+**Status:** No change. Today's Cursor commits did not add the missing airports. Code freeze for App Review explains the inaction on prior reports; today's commits prove the freeze has lifted.
+
+**Fix** — paste into `AIRPORT_COORDS` before the closing `};`:
 
 ```js
   // ALL_AIRPORTS entries missing from AIRPORT_COORDS (88 airports — distance filter fix)
@@ -223,13 +253,11 @@ None today. App loads, scores, and renders correctly. Proxy fallback to direct O
   PBH:{lat:27.4028,lon:89.4245},  ZTH:{lat:37.7509,lon:20.8843},
 ```
 
-**Estimated time:** 15 minutes (paste + verify no dup keys + push). Pure data addition.
+**Estimated time:** 15 minutes (paste + verify no dup keys + push).
 
-**Note:** This is the 4th consecutive report with this finding unactioned. The code freeze for App Review is the reason. Queue confirmed for first post-freeze commit.
+### P1-B: VPS Day 120 — redeploy before any traffic push
 
-### P1-B: VPS Day 119 — redeploy before any traffic push
-
-**Problem:** `server/proxy.js` changes committed 2026-08-11 have never been deployed. 119 days behind. VPS itself was confirmed healthy 2026-08-11 — issue is undeployed code only.
+**Problem:** `server/proxy.js` changes have never been deployed to `/opt/peakly-proxy`. Today's commits added even more (30-min fare cache). Without deployment: two-weekend scoring disabled, iOS native CORS blocked, alert deletion broken, no spike protection.
 
 **Commands:**
 ```bash
@@ -240,7 +268,7 @@ cd /opt/peakly-proxy && pm2 restart peakly-proxy
 curl -s https://peakly-api.duckdns.org/health | python3 -m json.tool
 ```
 
-Verify: `forecast_days:14`, `apns:configured` or `apns:unconfigured`, uptime resets to seconds.
+Verify: `forecast_days:14`, uptime resets to seconds, `CORS` headers include `capacitor://localhost`.
 
 **Estimated time:** 15 minutes.
 
@@ -250,16 +278,21 @@ Verify: `forecast_days:14`, `apns:configured` or `apns:unconfigured`, uptime res
 
 ### P2-A: Bracket-walk count discrepancy (406 vs 404)
 
-Same as prior reports. `node -e` bracket-walk returns 406 entries in VENUES, authoritative category regex is 404. 2-object difference consistent with nested sub-objects. Not a data integrity issue — no duplicate IDs found, no missing render-critical fields. P2 investigation when code freeze lifts.
+Same as prior reports. `node -e` bracket-walk returns 406 entries in VENUES, authoritative category regex is 404. 2-object difference consistent with nested sub-objects. Not a data integrity issue — no duplicate IDs, no missing render-critical fields. P2 investigation when time allows.
 
-### P2-B: 20 stale remote branches unchanged
+### P2-B: 23 stale remote branches (3 new from today)
 
-Same 20 branches for weeks. All `claude/*`, `cursor/*`, `fix-appjsx-final`, `restore-appjsx`, `test-small`. App Review hold makes touching these low priority.
+**Current stale branches:**
+- 15 `claude/*` branches (unchanged from last week)
+- 5 `cursor/*` branches (`lock-zoom-faster-cards-a552`, `testflight-images-fares-a552` just merged but not deleted; `bundle-venue-photos-a552`, `phone-testflight-c015`, `finish-peakly-ship-c015` open/unmerged)
+- `fix-appjsx-final`, `restore-appjsx`, `test-small`
 
-**Cleanup command (run after App Review resolves):**
+The two cursor branches that merged today (`lock-zoom-faster-cards-a552`, `testflight-images-fares-a552`) should be deleted. The active work branches (`finish-peakly-ship-c015`) should not be touched.
+
+**Cleanup command (safe branches only):**
 ```bash
-for branch in claude/analyze-test-coverage-WVIsT claude/code-review-cleanup-HjoCS claude/condense-alert-page-jzdLo claude/enhance-loading-screen-rZ1dc claude/fix-app-jsx-content claude/implement-todo-lNL7W claude/improve-peakly-ui-UHCHG claude/improve-scoring-system-XYGY6 claude/product-reliability-assessment-w0poL claude/redesign-front-page-EndKs claude/review-peakly-ux-UQ0Qu claude/simplify-alerts-page-2ejGB claude/simplify-profile-page-Bi2Tc claude/standardize-venue-data-CufiQ claude/streamline-onboarding-account-97XRR cursor/finish-peakly-ship-c015 cursor/phone-testflight-c015 fix-appjsx-final restore-appjsx test-small; do
-  git push origin --delete $branch
+for branch in claude/analyze-test-coverage-WVIsT claude/code-review-cleanup-HjoCS claude/condense-alert-page-jzdLo claude/enhance-loading-screen-rZ1dc claude/fix-app-jsx-content claude/implement-todo-lNL7W claude/improve-peakly-ui-UHCHG claude/improve-scoring-system-XYGY6 claude/product-reliability-assessment-w0poL claude/redesign-front-page-EndKs claude/review-peakly-ux-UQ0Qu claude/simplify-alerts-page-2ejGB claude/simplify-profile-page-Bi2Tc claude/standardize-venue-data-CufiQ claude/streamline-onboarding-account-97XRR cursor/testflight-images-fares-a552 cursor/lock-zoom-faster-cards-a552 fix-appjsx-final restore-appjsx test-small; do
+  git push origin --delete $branch 2>/dev/null && echo "deleted $branch" || echo "skip $branch"
 done
 ```
 
@@ -267,26 +300,26 @@ done
 
 ---
 
-## Post-Freeze First Commit — Confirmed Queue (corrected vs. PM v234)
+## Post-Freeze First Commit — Updated Queue
 
-PM v234 listed the following for first post-freeze commit, based partly on the erroneous agent findings above. **Corrected queue:**
+Today's Cursor commits confirm the code freeze is lifted. Priority queue for next manual commit:
 
 | Item | Status | Priority |
 |------|--------|----------|
+| **Bump PEAKLY_BUILD to `20261209a`** | 🚨 P0 — do now | **P0** |
 | AIRPORT_COORDS: add 88 missing airports | ✅ still needed | P1 |
-| lateSeason: add 5 flags (snowbird/zermatt/verbier/val-thorens/engelberg) | ❌ NOT NEEDED — all 5 confirmed present | ~~P1~~ cancelled |
-| AP_CONTINENT: add FOR/NAT | ❌ NOT NEEDED — both confirmed present | ~~P1~~ cancelled |
-| FLL in AIRPORT_COORDS | ✅ already present | already done |
-| Venue guard integrity check | Will auto-pass once AIRPORT_COORDS gap closed | unblocked |
+| VPS redeploy | Manual SSH action | P1 |
 
-The first post-freeze commit is a single data-only change: paste the 88 AIRPORT_COORDS entries. Everything else the agents flagged is either already correct or already present.
+**The P0 (cache bump) should go in immediately.** A 2-minute commit that prevents every returning user from getting stale JS. This should have gone with the Cursor commits today but didn't. Do it standalone — it unblocks the AIRPORT_COORDS paste which should follow immediately.
 
 ---
 
 ## What Breaks First at Scale
 
-**The VPS proxy is the single point of failure at scale.** The undeployed `server/proxy.js` is the difference between surviving a Reddit spike and burning through Open-Meteo's 10K daily free-tier calls in under 10 minutes. At 1,000 concurrent users hitting the same venue set, without the shared 2hr cache, that's 1,000 × ~150 coords = 150,000 upstream calls — 15× the daily limit in one burst. Direct Open-Meteo has no hard rate limiting, but the free tier throttles requests, returning degraded/empty responses. The app falls back gracefully (shows estimate scores), but "conditions unavailable" for all users simultaneously is a reputation-killing first impression the day a Reddit post lands. **Deploy the VPS proxy before any traffic push. Period.**
+**The VPS proxy is the single point of failure at scale.** The undeployed `server/proxy.js` is the difference between surviving a Reddit spike and burning through Open-Meteo's 10K daily free-tier calls in under 10 minutes. At 1,000 concurrent users hitting the same venue set, without the shared 2hr cache, that's 1,000 × ~150 coords = 150,000 upstream calls — 15× the daily limit in one burst. The app falls back gracefully ("conditions unavailable"), but that's a reputation-killing first impression the day a Reddit post lands. **Deploy the VPS proxy before any traffic push. Period.**
+
+The secondary failure mode, now newly relevant with the unfrozen codebase: **every app.jsx edit must bump the cache stamp, or the service worker turns each deployment into a partial rollout.** New code runs for first-time visitors, old code runs for anyone who visited before. Today's commits created exactly this split. The P0 above is the fix.
 
 ---
 
-*Report generated: 2026-12-08 by DevOps agent.*
+*Report generated: 2026-12-09 by DevOps agent.*
