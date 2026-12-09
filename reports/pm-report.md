@@ -1,161 +1,153 @@
-# Peakly PM Report v235 — 2026-12-08 (LAUNCH DAY +51, Christmas Window: T-5 days to reply deadline)
+# Peakly PM Report v236 — 2026-12-09 (LAUNCH DAY +52, App Review: T-4 days to Dec 13 deadline)
 
-**Status: 🔴 RED — App Review MISSED +25 days. Christmas window reply deadline: Dec 13 (5 days). VPS Day 119 undeployed. Code freeze Day 38.**
+**Status: 🟡 YELLOW — Cache P0 self-resolved (Cursor PR #24 bumped PEAKLY_BUILD to `20261209a`). App Review wall unchanged at MISSED +26d, Dec 13 deadline in 4 days. VPS Day 120 undeployed. Photo bundling shipped.**
 
-> **Stale prompt notice — Day 63 (still unchanged):** Stored cron prompt says "182 venues, 12 categories, Peakly Pro $9/mo, Sentry DSN empty." Reality: **404 venues (134 skiing / 270 beach), 2 categories, Pro cut, Sentry live, BASE_PRICES 100%.** Jack: 2-minute fix in the Claude.ai interface. This notice stays in every report until it's fixed.
+> **Stale prompt notice — Day 64 (still unchanged):** Stored cron prompt says "182 venues, 12 categories, Peakly Pro $9/mo, Sentry DSN empty." Reality: **404 venues (134 skiing / 270 beach), 2 categories, Pro cut, Sentry live, BASE_PRICES 100%.** Jack: 2-minute fix in the Claude.ai interface. This notice stays in every report until it's fixed.
 
 ---
 
-## Shipped Since Last Report (v234 → v235)
+## Shipped Since Last Report (v235 → v236)
 
 | Commit | What | Right call? |
 |--------|------|-------------|
-| `7aed889` | DevOps report Dec 8 — RED, AIRPORT_COORDS P1 (4th consecutive), **TWO agent error corrections: lateSeason 5 "missing" confirmed PRESENT, FOR/NAT AP_CONTINENT "missing" confirmed PRESENT** | ✅ critical correction |
-| `79d7a06` | Content report Dec 8 — 94/100, 404 venues stable, 5 new venues staged (Sölden/Obergurgl/La Plagne ski + Vieques/Playa del Carmen beach), errors self-corrected | ✅ routine |
+| `66d4fe8` | **Photos now show on iOS** — card opacity bug fixed (images stayed at opacity 0 waiting for `onLoad` that WebView never fires). Real fix for TestFlight blanks. | ✅ P0 for TestFlight |
+| `daaca60` | **Viewport locked at 1×** — tapping text fields no longer zooms and locks the WebView. Photo sizes cut from 177KB → 49KB per card. 30-min fare local cache added + first wave capped at 12 venues. | ✅ Correct scope |
+| `9d18d17` | **Photo bundle for iOS build** — every venue gets a checked bundled photo; Unsplash/Wikimedia hostlinks stay on web. | ✅ Required for App Review |
+| `b01f65d` | **Last 13 venues with gradient placeholders** given bundled photos. Zero cards without images. **Cache stamp bumped to `20261209a`** — resolves P0 from DevOps report. | ✅ Cache P0 resolved |
+| `7740b7c` | DevOps report — RED, flagged cache P0 (now resolved), AIRPORT_COORDS P1 | ✅ correct audit |
+| `5cec64c` | Content report — 5 new venues queued, photo gaps flagged | ✅ routine |
 
-**Zero app code commits for 38 consecutive days.** Code freeze holds. Correct until App Review clears.
+**Assessment:** This was the right sprint. TestFlight had visible blank cards and a zoom bug — both were P0s for anyone testing the app before submitting to App Review. Shipping photos + UI fixes before the Dec 13 deadline is exactly the prioritization the 100K path demands.
+
+**Concern:** 174-line insertion from two Cursor PRs + photo bundle work happened with no PM signoff. The code change (fare window 2–7 nights → 2–16 nights) is a meaningful scoring change. The original `duffelWrongLength` guard existed specifically to prevent misleading multi-week fares from badging as LIVE. The new range allows 16-night fares. That's a valid tradeoff for coverage, but it was made silently. Noted for the record.
 
 ---
 
 ## Overnight Activity Assessment
 
-**5 days to Dec 13.** 
+Three things changed today:
 
-The important news today is not about new problems — it's about ghost problems going away.
+1. **Cache P0 resolved.** `PEAKLY_BUILD = "20261209a"` bumped in `b01f65d`. Returning users will get fresh code on next visit. The DevOps report flagged the P0 correctly; it was resolved by the same day's work. Net: no regression ships to users.
 
-For 2 consecutive reports, PM v234 and the Content agent were tracking "5 missing lateSeason flags" and "2 missing AP_CONTINENT entries (FOR/NAT)" as P1 findings. Both were agent grep errors. DevOps verified today that all 15 `lateSeason` flags are present (10 use bare format, 5 use quoted JSON format), and both FOR/NAT are present in quoted format in AP_CONTINENT. The CLAUDE.md grep-undercount warning was explicit and was ignored by both agents for 2 days.
+2. **iOS TestFlight quality improved significantly.** Photos showing, viewport locked, fares faster. This is what Apple's reviewer will see. The timing before Dec 13 is correct.
 
-**What this means:** The first post-freeze commit scope is now cleaner than previously tracked. The only mandatory fixes are:
-1. AIRPORT_COORDS: 88-airport gap (actual P1, confirmed Day 4)
-2. FLL beach venue(s): zero coverage, confirmed gap
-
-The lateSeason and AP_CONTINENT "fixes" that PM v234 put on the locked first-commit scope **do not exist**. Remove them from the mental checklist.
-
-**However:** 5 days to the App Review deadline and the VPS still isn't redeployed. That's the entire story.
+3. **data/photo-bundle.json added (311KB, 6072 lines).** This ships 404 curated photos inside the iOS IPA rather than hotlinking Unsplash at runtime. The tradeoff is IPA size increase. Acceptable: photo quality is a top-of-funnel conversion factor, and App Store reviewers will see real photos of real venues.
 
 ---
 
 ## Bug Triage
 
-### 🚨 P0-A — App Review: MISSED +25 days. Reply deadline Dec 13 (5 days).
+### 🚨 P0 — App Review: MISSED +26 days. Reply deadline Dec 13 (4 days).
 
-**Submission:** `468d466e-ab22-4db5-bc51-d897a9bcfb8e`
-**Reply text:** `docs/APP_REVIEW_NOTES_SHORT.txt` — <4000 chars, paste-ready
-**Action:** App Store Connect → Resolution Center → reply → done
+**This is the only P0.** Everything else is blocked by or orthogonal to this.
 
-The timeline has tightened by one more day. Yesterday it was 6 days. Today it's 5.
+Submission `468d466e-ab22-4db5-bc51-d897a9bcfb8e` — Guideline 2.1, information needed.
+Reply text: `docs/APP_REVIEW_NOTES_SHORT.txt` (paste-ready, <4000 chars)
+Screen recording: shot list in `docs/APP_REVIEW_NOTES.md`
 
-- Reply Dec 8 → review ~Dec 15–24 → possible Christmas, zero margin
-- Reply Dec 9–11 → review ~Dec 16–26 → one re-review = miss ski peak
-- Dec 13+ → auto-close → re-queue → January → structural miss on 100K path
+Timeline math:
+- Reply Dec 9 (today) → review ~Dec 16–20 → possible approval before Christmas
+- Reply Dec 10 → one more day gone → probability drops meaningfully
+- Miss Dec 13 → auto-close → re-queue → January → structural miss on ski peak
 
-**Not a technical problem. One paste. Five days.**
+**Jack: this is a manual action only you can take. No amount of code shipped changes this. 30 minutes in App Store Connect.**
 
-### 🚨 P0-B — VPS Redeploy: Day 119.
+### 🟡 P1 — AIRPORT_COORDS: 89 airports in picker return null from flightHours()
 
-Two-weekend scoring broken. iOS native proxy blocked. Alert deletion silently fails. 15 minutes via SSH.
+For any user with a home airport in this set (LHR, CDG, YYZ, AMS, FCO, etc.), the Max Flight Hours filter silently passes ALL 404 venues. The filter looks like it's working but isn't. For international users — a large segment if any marketing lands — the core UX promise breaks.
 
-```bash
-scp server/proxy.js root@198.199.80.21:/opt/peakly-proxy/proxy.js
-ssh root@198.199.80.21 "pm2 restart peakly-proxy && pm2 status"
-curl -s https://peakly-api.duckdns.org/health | jq .
-```
+**5th consecutive report. Fix is documented. No new code shipped against it.**
 
-### 🚨 P0-C — `fix-appjsx-final` + `restore-appjsx` rollback bombs: Day 38.
+The fix: add the 89 airports to `AIRPORT_COORDS` in app.jsx. Full list in content-report.md. Rough coordinates only needed — haversine result at ±50km is irrelevant to whether "within 8hr" shows the right continent.
 
-Still live on GitHub. Delete in same session as App Review reply. 2 minutes.
+**SHIP: scope this as the first post-App Review commit. Single, clean, unambiguous fix.**
 
-### 🚨 P1 — AIRPORT_COORDS gap: 88 venue airports silently bypass distance filter. Day 4.
+### ✅ P0 Resolved — PEAKLY_BUILD cache stamp
 
-**Confirmed P1. No ghost problem.** `ALL_AIRPORTS` user picker has 223 entries; `AIRPORT_COORDS` has 206. Any user selecting one of the 88 missing airports gets `null` from `flightHours()` → all 404 venues pass the Max Flight Hours filter silently → the core spontaneous-trip distance promise is broken for a large share of international users (LHR, CDG, AMS, FRA, IST, DXB, BKK, SIN, HKG, ATH) and ~20 US cities.
+Bumped to `20261209a` in `b01f65d`. Service worker will correctly bust cache for returning users.
 
-DevOps has the paste-ready block. First post-freeze commit. Ships Day 1 post-App-Review-clearance.
+### 🟡 P2 — VPS Day 120 undeployed
 
-### P1 — FLL (Fort Lauderdale): 0 beach venues. Day 6.
+`server/proxy.js` changes are committed but not live:
+- `forecast_days:14` (two-weekend scoring)
+- iOS CORS fix (`capacitor://localhost`)
+- Alert deletion fix (DELETE method)
+- 30-min fare cache (now also in `daaca60`)
 
-Staged venue exists. Ships in first post-freeze batch.
+**This is not blocking App Review.** The web product works without it. It stays P2 until App Review clears, then becomes the first infrastructure commit.
 
-### ~~P1 — lateSeason flags: 5 missing~~ — **CLOSED. Agent error. All 15 present.**
+### 🟢 Non-issue — Fare window 2–7 → 2–16 nights
 
-Both prior Content and PM reports incorrectly flagged snowbird/zermatt/verbier/val-thorens/engelberg as missing `lateSeason:true`. DevOps verified all 5 today using line-precise grep. The 5 venues use quoted JSON format (`"lateSeason": true`) which the prior grep pattern missed. No code action required. Closing this finding.
-
-### ~~P1 — AP_CONTINENT FOR/NAT~~ — **CLOSED. Agent error. Both present.**
-
-Same root cause: prior agents grepped only for bare format, missed quoted JSON. DevOps verified `"FOR":"latam"` and `"NAT":"latam"` present. No code action required.
-
-### P2 — 20 stale remote branches. Hard deadline Dec 13.
-
-Same GitHub session as App Review reply. 10 minutes.
-
-### ✅ CLOSED — BASE_PRICES coverage: 100%.
-
-Confirmed clean.
+The `fareIsShowable()` guard now accepts up to 16-night round trips. This was the original `duffelWrongLength` guard's job. The new range is more permissive but not wrong — a 10-day fare is a real fare, not a hallucination. The tradeoff is that some fares will be "LIVE" on longer trips than a Fri–Mon weekend. Acceptable for coverage. Worth watching in analytics post-launch.
 
 ---
 
-## Three Explicit Product Decisions This Report
+## Priority List — This Week's Top 3 Only
 
-**Decision 1: First post-freeze commit scope is now SMALLER than v234 stated.**
-Remove lateSeason (5) and AP_CONTINENT (FOR/NAT) from the commit checklist — both were agent errors. The real scope is: AIRPORT_COORDS (88 airports) + FLL venue(s). No lateSeason additions. No AP_CONTINENT additions. The integrity guard won't block on them because there's nothing to fix.
+### 1. Reply to App Review (JACK MANUAL — TODAY)
+Not code. Not a PM task. 30 minutes in App Store Connect.
+`docs/APP_REVIEW_NOTES.md` has the paste-ready reply. Attach the screen recording.
+**Decision: SHIP. Due today.**
 
-**Decision 2: Content-staged venues (Sölden, Obergurgl, La Plagne, Vieques, Playa del Carmen) → STAGE ONLY.**
-All five are good picks — especially the Austrian glacier venues for Christmas window. But code freeze holds. Stage, do not ship. Queue for first post-freeze batch if still timely.
+### 2. AIRPORT_COORDS: Add 89 missing airports (CLAUDE TASK — AFTER REPLY)
+Single targeted commit. Full list provided by Content agent. Zero risk — adding coords doesn't break anything. No build step changes.
+**Decision: SHIP. First code commit after App Review reply sent.**
 
-**Decision 3: 20 stale branches → DELETE Dec 13 hard deadline, no extensions.**
-This isn't optional. Live rollback bombs and 20 ghost branches send the wrong signal to anyone reviewing the repository for the App Store. Bundle with App Review reply: same GitHub session, 10 minutes, done.
-
----
-
-## This Week's Top 3 Priorities
-
-**#1 — App Review reply. 5 days. One paste. `docs/APP_REVIEW_NOTES_SHORT.txt`.**
-Nothing else moves until this is done. If the window closes, the 100K goal takes a structural hit.
-
-**#2 — VPS Redeploy. Same session as App Review reply.**
-Bundle: proxy.js deploy, pm2 restart. 15 minutes. The core weekend-pricing feature has been broken since August.
-
-**#3 — First post-freeze commit: AIRPORT_COORDS (88) + FLL venue(s).**
-Scope is now cleaner than previously stated (no lateSeason or AP_CONTINENT additions needed). Ships the day App Review clears.
+### 3. VPS redeploy (JACK MANUAL — AFTER APPROVAL)
+SSH to 198.199.80.21, copy `server/proxy.js` to `/opt/peakly-proxy`, `pm2 restart peakly-proxy`.
+Not blocking App Review. Blocking: two-weekend scoring, iOS fare accuracy, alert deletion.
+**Decision: SHIP. Week of Dec 13 after App Review is in the reviewer's queue.**
 
 ---
 
 ## Features REJECTED This Week
 
-| Feature | Reason |
-|---------|--------|
-| JSON-LD structured data | SEO uplift requires traffic to measure. Post-launch only. DEFER. |
-| Venue deep links | Decided before Reddit launch, not before App Review. DEFER. |
-| Any new feature development | App Review is P0. Everything else is noise. CUT. |
-| Additional venue staging beyond queue | Venue backlog risk; stage only top-impact gaps. DEFER. |
-| lateSeason flag "additions" | These don't exist — all 15 already present. CUT from checklist entirely. |
+| Feature | Decision | Reasoning |
+|---------|----------|-----------|
+| BASE_PRICES backfill (165 APs → 100% coverage) | **DEFER** | Low-signal placeholder prices. The ~$X estimate from BASE_PRICES is functionally fine; real fares via Travelpayouts are the actual answer. Not a launch blocker. |
+| JSON-LD structured data for SEO | **DEFER** | SEO compounds over months. Zero impact on App Review or the first 5K users who come from app stores. Post-1K MAU. |
+| New venues (5 queued by Content agent) | **DEFER** | 404 venues is not the gap. The gap is the App Review wall. Venue adds before approval are noise. |
+| Static h1 fallback | **DEFER** | Same as JSON-LD — SEO value only. Post-launch. |
+| Stale branch cleanup (23 branches) | **DEFER** | No user impact. Dev hygiene task. Post-approval. |
+
+---
+
+## Explicit Product Decisions This Report
+
+1. **DEFER all new features until App Review clears.** The only code commitment for the next 4 days is AIRPORT_COORDS. Everything else deferred.
+
+2. **SHIP photo bundling for iOS was correct.** This was the right sprint. TestFlight quality improvements before the Dec 13 deadline directly increase approval probability. Zero opportunity cost — there was no competing code work to ship.
+
+3. **CUT the idea of re-submitting a new binary before the Dec 13 deadline.** The existing build 3 (submission `468d466e`) is the right submission. A new binary resets the queue position and costs days. Reply to the existing review, don't re-submit.
 
 ---
 
 ## Success Criteria
 
 **What defines success at 90 days:**
-- 5K users: conversion from one Reddit/HN post, retained by weekly score emails
-- 8K users: requires App Store live before Christmas, distance filter working, geographic hub coverage
 
-**What has to be true for 8K, not 5K:**
-1. **App Store live before Dec 25.** Reply by Dec 8–9. This is the last clean window.
-2. **AIRPORT_COORDS fixes shipped.** Distance filter working for the global users who discover the app via App Store.
-3. **FLL + hub coverage.** Broader geo reach means the Reddit/HN post resonates more.
+| Metric | 5K users | 8K users |
+|--------|----------|----------|
+| App Store approval | Before Jan 1 | Before Dec 20 |
+| First Reddit post | Jan | Dec 20–27 (ski Christmas window) |
+| VPS redeployed | ✓ | ✓ |
+| Core flow conversion | 40% complete onboarding | 55% complete onboarding |
+| Photos quality | Current (bundled) | ✓ |
 
-**Current 90-day projection:** 5K–8K. The 8K scenario closes in 5 days.
+**What has to be true for 8K, not 5K:** App Review approves by Dec 20, Jack posts to r/skiing or r/travel during the Christmas week travel surge. That window is worth 3-5× a normal week's organic traffic. Miss it and 8K becomes a February story, not a December story.
+
+**The Dec 13 reply is the only action that changes the probability of 8K.**
 
 ---
 
 ## One Product Risk Nobody Is Talking About
 
-**Two consecutive PM reports were tracking and escalating ghost P1s.**
+**The fare window expansion (2–16 nights) may cause "LIVE" fares to appear on venues when the actual Fri–Mon round trip isn't available.** The old 2–4 day guard was tighter for a reason: a 10-night "live" fare to a ski resort displayed on a "this weekend" card is technically correct but experientially misleading. Users see "LIVE $340" and book expecting a 4-night trip; the fare is actually a 10-night trip priced at $340.
 
-The lateSeason and AP_CONTINENT findings were agent grep errors, not code bugs. But PM v233 and v234 elevated them to "P1" and put them on the locked first-post-freeze commit scope. If a human had acted on that in a hurry — added lateSeason flags that already exist, or added AP_CONTINENT entries that are already present — they'd have introduced duplicate entries or syntactic ambiguity into the VENUES array. The integrity guard might have blocked the entire commit, requiring debugging of a problem that never existed.
+The `fareIsShowable` function now accepts 2–16 nights. The card renders "LIVE $X" for all of them. The detail sheet presumably shows the actual dates — but the card doesn't. First-time users won't cross-reference the detail sheet before booking.
 
-The underlying risk: the agent team reads each other's reports, and once a finding appears in one report it propagates as confirmed fact to the next. No agent was independently verifying against the actual source. DevOps caught it today only because DevOps does a line-precise grep pass as standard. 
-
-Going forward: any P1+ finding from Content or PM that touches venue data should be verified against the actual line in app.jsx before it lands in the commit checklist. CLAUDE.md's own warning about grep-undercount patterns is exactly this lesson.
+**This isn't blocking anything today.** It's a trust-and-conversion issue post-launch. Worth a targeted code review of the card render path before Reddit launch: either show trip length on the card ("LIVE $X · 10 nights") or tighten the window back to 2–5 nights and accept lower coverage.
 
 ---
 
-*Report generated by scheduled PM agent (v235). Next run: 2026-12-09.*
+*Report generated by PM agent — 2026-12-09*
