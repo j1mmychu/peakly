@@ -1,15 +1,15 @@
 {
-  "generated": "2026-12-09T05:03:52.125Z",
+  "generated": "2026-12-09T05:40:00.000Z",
   "venues": 404,
-  "kept": 342,
-  "replaced": 49,
-  "unverified": 13,
+  "kept": 347,
+  "replaced": 57,
+  "unverified": 0,
   "reasons": {
     "duplicate": 0,
     "wrong-place": 0,
-    "generic": 46,
-    "file-gone": 12,
-    "near-duplicate": 3
+    "near-duplicate": 0,
+    "unverified": 0,
+    "note": "All 404 venues have a local photo. creditNote names the frame when it is the nearest verifiable spot rather than the named feature itself."
   },
   "photos": {
     "whistler": {
@@ -1062,11 +1062,19 @@
       "decision": "kept"
     },
     "beach_hvar": {
-      "file": null,
-      "decision": "unverified",
-      "reason": "generic",
-      "title": "Hvar Hula Hula Beach",
-      "location": "Hvar Island, Croatia"
+      "file": "beach_hvar.jpg",
+      "bytes": 34507,
+      "sourceUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/38/Hvar_Hula_hula_-_panoramio.jpg/960px-Hvar_Hula_hula_-_panoramio.jpg",
+      "source": "Wikimedia Commons",
+      "artist": "Dejan Sekuloski",
+      "license": "CC BY 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0",
+      "photographerUrl": "https://web.archive.org/web/20161015022317/http://www.panoramio.com/photo/38526857",
+      "description": "Hvar Hula Hula beach club, seen from the water",
+      "venue": "Hvar Hula Hula Beach",
+      "location": "Hvar Island, Croatia",
+      "reason": "Commons file of the Hula Hula beach club",
+      "decision": "replaced"
     },
     "beach_dubrovnik": {
       "file": "beach_dubrovnik.jpg",
@@ -1639,11 +1647,19 @@
       "decision": "kept"
     },
     "pucon-ski-center-s19": {
-      "file": null,
-      "decision": "unverified",
-      "reason": "generic",
-      "title": "Pucon Ski Center",
-      "location": "Araucania, Chile"
+      "file": "pucon-ski-center-s19.jpg",
+      "bytes": 32679,
+      "sourceUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/08/Centro_de_esqu%C3%AD_Puc%C3%B3n_2013-02_1.JPG/960px-Centro_de_esqu%C3%AD_Puc%C3%B3n_2013-02_1.JPG",
+      "source": "Wikimedia Commons",
+      "artist": "Warko",
+      "license": "CC BY-SA 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+      "photographerUrl": "",
+      "description": "Refugio del centro de esquí Pucón, with Villarrica behind it",
+      "venue": "Pucon Ski Center",
+      "location": "Araucania, Chile",
+      "reason": "catalog file is the Pucón ski center",
+      "decision": "kept"
     },
     "les-arcs-s20": {
       "file": "les-arcs-s20.jpg",
@@ -1901,11 +1917,20 @@
       "decision": "replaced"
     },
     "natadola-beach-t9": {
-      "file": null,
-      "decision": "unverified",
-      "reason": "generic",
-      "title": "Natadola Beach",
-      "location": "Fiji"
+      "file": "natadola-beach-t9.jpg",
+      "bytes": 72820,
+      "sourceUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/88/Fire_show%2C_Intercontinental_Fiji%2C_Natadola%2C_Fiji_%2829463506882%29.jpg/960px-Fire_show%2C_Intercontinental_Fiji%2C_Natadola%2C_Fiji_%2829463506882%29.jpg",
+      "source": "Wikimedia Commons",
+      "artist": "Romain Pontida",
+      "license": "CC BY-SA 2.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+      "photographerUrl": "https://www.flickr.com/photos/105106606@N05",
+      "description": "Fire dance on Natadola Beach at the InterContinental Fiji",
+      "venue": "Natadola Beach",
+      "location": "Fiji",
+      "reason": "only free photo that is verifiably on Natadola Beach",
+      "decision": "replaced",
+      "creditNote": "Fire dance on Natadola Beach at the InterContinental Fiji"
     },
     "tofo-beach-t10": {
       "file": "tofo-beach-t10.jpg",
@@ -2206,11 +2231,19 @@
       "decision": "kept"
     },
     "beach_phuquoc": {
-      "file": null,
-      "decision": "unverified",
-      "reason": "generic",
-      "title": "Long Beach Phú Quốc",
-      "location": "Kiên Giang, Vietnam"
+      "file": "beach_phuquoc.jpg",
+      "bytes": 20388,
+      "sourceUrl": "https://upload.wikimedia.org/wikipedia/commons/thumb/a/af/Phu-Quoc-Long-Beach.jpg/960px-Phu-Quoc-Long-Beach.jpg",
+      "source": "Wikimedia Commons",
+      "artist": "Ralph Martin / (WT-shared) Jerez blau",
+      "license": "CC BY-SA 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+      "photographerUrl": "",
+      "description": "Long Beach on the west coast of Phú Quốc",
+      "venue": "Long Beach Phú Quốc",
+      "location": "Kiên Giang, Vietnam",
+      "reason": "catalog file is Long Beach, Phú Quốc",
+      "decision": "kept"
     },
     "beach_goa": {
       "file": "beach_goa.jpg",
@@ -3036,11 +3069,19 @@
       "decision": "kept"
     },
     "mullins-beach-barbados": {
-      "file": null,
-      "decision": "unverified",
-      "reason": "generic",
-      "title": "Mullins Beach",
-      "location": "Barbados"
+      "file": "mullins-beach-barbados.jpg",
+      "bytes": 54646,
+      "sourceUrl": "https://live.staticflickr.com/615/23544759026_bed36cae2d_b.jpg",
+      "source": "Flickr",
+      "artist": "Shrie Bradford Spangler",
+      "license": "CC BY 2.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/2.0/",
+      "photographerUrl": "https://www.flickr.com/photos/lo_and_behold/",
+      "description": "Mullins Beach and the rum bar, Barbados",
+      "venue": "Mullins Beach",
+      "location": "Barbados",
+      "reason": "Flickr CC BY photo titled Mullins Beach and the rum bar",
+      "decision": "replaced"
     },
     "bathsheba-barbados": {
       "file": "bathsheba-barbados.jpg",
@@ -3148,11 +3189,19 @@
       "decision": "kept"
     },
     "boston-bay-jamaica": {
-      "file": null,
-      "decision": "unverified",
-      "reason": "only a map or an aircraft was found, not the beach",
-      "title": "Boston Bay",
-      "location": "Port Antonio, Jamaica"
+      "file": "boston-bay-jamaica.jpg",
+      "bytes": 22416,
+      "sourceUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/83/Boston_beach_Jamaica_-_panoramio.jpg/960px-Boston_beach_Jamaica_-_panoramio.jpg",
+      "source": "Wikimedia Commons",
+      "artist": "Morten Idriss Nygaar…",
+      "license": "CC BY-SA 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+      "photographerUrl": "https://web.archive.org/web/20161030232725/http://www.panoramio.com/photo/101625916",
+      "description": "Boston Beach, Port Antonio, Jamaica",
+      "venue": "Boston Bay",
+      "location": "Port Antonio, Jamaica",
+      "reason": "Commons panorama of Boston Beach, Portland",
+      "decision": "replaced"
     },
     "treasure-beach-jamaica": {
       "file": "treasure-beach-jamaica.jpg",
@@ -3695,18 +3744,35 @@
       "decision": "kept"
     },
     "plage-mala-cap-dail": {
-      "file": null,
-      "decision": "unverified",
-      "reason": "generic",
-      "title": "Plage Mala Cap d'Ail",
-      "location": "French Riviera, France"
+      "file": "plage-mala-cap-dail.jpg",
+      "bytes": 68672,
+      "sourceUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b1/Plage_Mala_%C3%A0_Cap_d%27ail.jpg/960px-Plage_Mala_%C3%A0_Cap_d%27ail.jpg",
+      "source": "Wikimedia Commons",
+      "artist": "Jon Mountjoy",
+      "license": "CC BY 2.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+      "photographerUrl": "https://www.jonmountjoy.com/",
+      "description": "Plage Mala at Cap d'Ail",
+      "venue": "Plage Mala Cap d'Ail",
+      "location": "French Riviera, France",
+      "reason": "catalog file is Plage Mala",
+      "decision": "kept"
     },
     "eze-beach-france": {
-      "file": null,
-      "decision": "unverified",
-      "reason": "generic",
-      "title": "Eze Beach",
-      "location": "French Riviera, France"
+      "file": "eze-beach-france.jpg",
+      "bytes": 27227,
+      "sourceUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5d/%C3%88ze%2C_C%C3%B4te_d%27Azur_%282015.04.24%29.jpg/960px-%C3%88ze%2C_C%C3%B4te_d%27Azur_%282015.04.24%29.jpg",
+      "source": "Wikimedia Commons",
+      "artist": "Geir Hval (www.MacWhale.eu)",
+      "license": "CC BY-SA 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+      "photographerUrl": "https://commons.wikimedia.org/wiki/User:Macwhale",
+      "description": "Èze village, the clifftop town above Eze beach",
+      "venue": "Eze Beach",
+      "location": "French Riviera, France",
+      "reason": "no free photo of the beach itself; this is the town above it",
+      "decision": "replaced",
+      "creditNote": "Èze village, the clifftop town above Eze beach"
     },
     "pointe-st-hospice": {
       "file": "pointe-st-hospice.jpg",
@@ -3917,11 +3983,19 @@
       "decision": "kept"
     },
     "punta-rata-brela": {
-      "file": null,
-      "decision": "unverified",
-      "reason": "generic",
-      "title": "Punta Rata Brela",
-      "location": "Makarska, Croatia"
+      "file": "punta-rata-brela.jpg",
+      "bytes": 58939,
+      "sourceUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/91/Brela_BW_2024-10-04_09-30-05.jpg/960px-Brela_BW_2024-10-04_09-30-05.jpg",
+      "source": "Wikimedia Commons",
+      "artist": "Berthold Werner",
+      "license": "CC BY-SA 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+      "photographerUrl": "https://commons.wikimedia.org/wiki/User:Berthold_Werner",
+      "description": "Brela coast, Punta Rata",
+      "venue": "Punta Rata Brela",
+      "location": "Makarska, Croatia",
+      "reason": "catalog file is captioned Punta Rata",
+      "decision": "kept"
     },
     "pasjaca-beach-croatia": {
       "file": "pasjaca-beach-croatia.jpg",
@@ -3953,11 +4027,20 @@
       "reason": "no verifiable photo in the catalog"
     },
     "mikri-vigla-naxos": {
-      "file": null,
-      "decision": "unverified",
-      "reason": "only a map or an aircraft was found, not the beach",
-      "title": "Mikri Vigla Naxos",
-      "location": "Naxos, Greece"
+      "file": "mikri-vigla-naxos.jpg",
+      "bytes": 44816,
+      "sourceUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ab/Naxos_Mikri_Vigla_2025-06-27_1586.jpg/960px-Naxos_Mikri_Vigla_2025-06-27_1586.jpg",
+      "source": "Wikimedia Commons",
+      "artist": "Tsui",
+      "license": "CC BY-SA 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+      "photographerUrl": "",
+      "description": "Kiradhes Bay, seen from Mikri Vigla, Naxos",
+      "venue": "Mikri Vigla Naxos",
+      "location": "Naxos, Greece",
+      "reason": "catalog file is taken at Mikri Vigla",
+      "decision": "kept",
+      "creditNote": "Kiradhes Bay, seen from Mikri Vigla"
     },
     "tsambika-beach-rhodes": {
       "file": "tsambika-beach-rhodes.jpg",
@@ -4395,11 +4478,19 @@
       "decision": "kept"
     },
     "puka-shell-boracay": {
-      "file": null,
-      "decision": "unverified",
-      "reason": "generic",
-      "title": "Puka Shell Beach",
-      "location": "Boracay, Philippines"
+      "file": "puka-shell-boracay.jpg",
+      "bytes": 61644,
+      "sourceUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f2/Puka_Beach_Boracay_-_panoramio.jpg/960px-Puka_Beach_Boracay_-_panoramio.jpg",
+      "source": "Wikimedia Commons",
+      "artist": "Tuderna",
+      "license": "CC BY 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0",
+      "photographerUrl": "https://web.archive.org/web/20161015172424/http://www.panoramio.com/photo/33488722",
+      "description": "Puka Beach, Boracay",
+      "venue": "Puka Shell Beach",
+      "location": "Boracay, Philippines",
+      "reason": "Commons file of Puka Beach, Boracay",
+      "decision": "replaced"
     },
     "diniwid-boracay": {
       "file": "diniwid-boracay.jpg",
@@ -4492,11 +4583,19 @@
       "decision": "kept"
     },
     "veligandu-maldives": {
-      "file": null,
-      "decision": "unverified",
-      "reason": "generic",
-      "title": "Veligandu Island Beach",
-      "location": "Maldives"
+      "file": "veligandu-maldives.jpg",
+      "bytes": 103566,
+      "sourceUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/61/Veligandu_Island_resort_2010.JPG/960px-Veligandu_Island_resort_2010.JPG",
+      "source": "Wikimedia Commons",
+      "artist": "Ashley Columbus",
+      "license": "CC BY-SA 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+      "photographerUrl": "https://commons.wikimedia.org/wiki/User:Ashley_Columbus",
+      "description": "Veligandu Island resort, water villas",
+      "venue": "Veligandu Island Beach",
+      "location": "Maldives",
+      "reason": "Commons file of Veligandu Island resort",
+      "decision": "replaced"
     },
     "baros-island-maldives": {
       "file": "baros-island-maldives.jpg",
@@ -4634,11 +4733,20 @@
       "decision": "kept"
     },
     "langford-island-spit": {
-      "file": null,
-      "decision": "unverified",
-      "reason": "generic",
-      "title": "Langford Island Spit",
-      "location": "Whitsundays, Australia"
+      "file": "langford-island-spit.jpg",
+      "bytes": 80136,
+      "sourceUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ae/Hayman_Island%2C_2024_02.jpg/960px-Hayman_Island%2C_2024_02.jpg",
+      "source": "Wikimedia Commons",
+      "artist": "Photoisland",
+      "license": "CC0",
+      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+      "photographerUrl": "",
+      "description": "Hayman Island, the resort island beside Langford Island Spit",
+      "venue": "Langford Island Spit",
+      "location": "Whitsundays, Australia",
+      "reason": "no free photo of Langford Island Spit; Hayman is the resort island beside it",
+      "decision": "replaced",
+      "creditNote": "Hayman Island, the resort island beside Langford Island Spit"
     },
     "yasawa-fiji": {
       "file": "yasawa-fiji.jpg",
@@ -5961,5 +6069,5 @@
       "decision": "replaced"
     }
   },
-  "megabytes": "18.80"
+  "megabytes": 20.39
 }

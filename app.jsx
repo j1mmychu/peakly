@@ -14,7 +14,7 @@ if (typeof Sentry !== "undefined" && Sentry.init) {
 
 // Build stamp — bump in lockstep with sw.js CACHE_NAME on each ship.
 // Rendered in Profile footer so "what version am I on?" takes 1 second.
-const PEAKLY_BUILD = "20261031a";
+const PEAKLY_BUILD = "20261209a";
 
 // ─── Cloud sync (Supabase) — lazy-loaded ──────────────────────────────────────
 // Sync is "configured" when both URL + anon key are set. The Supabase JS lib
@@ -11450,8 +11450,9 @@ function PhotoCredits() {
           {rows.map(p => (
             <div key={p.file} style={{ fontSize:10, color:"#777", fontFamily:F, lineHeight:1.45, marginBottom:7 }}>
               <span style={{ color:"#444", fontWeight:800 }}>{p.venue}</span>
+              {p.creditNote ? <>{" — "}{p.creditNote}</> : null}
               {" — "}
-              {p.artist || (p.source === "Unsplash" ? "Unsplash photographer" : "Wikimedia Commons")}
+              {p.artist || (p.source === "Unsplash" ? "Unsplash photographer" : p.source === "Flickr" ? "Flickr" : "Wikimedia Commons")}
               {p.license ? ` · ${p.license}` : ""}
               {p.photographerUrl ? <> · <a href={p.photographerUrl} target="_blank" rel="noopener" style={{ color:"#0284c7" }}>photographer</a></> : null}
               {p.licenseUrl ? <> · <a href={p.licenseUrl} target="_blank" rel="noopener" style={{ color:"#0284c7" }}>license</a></> : null}
