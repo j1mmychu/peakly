@@ -35,7 +35,7 @@ Do not wrap the value in quotes.
 
 After this pull request is merged, GitHub app → Peakly → Actions. Branch: **main**.
 
-1. Run **TestFlight**. Leave the build number empty. It uses 3, or the next free number if 3 is already uploaded. A Mac in GitHub’s cloud does the archive. Your phone only watches the run. The first one can take about 40 minutes.
+1. Run **TestFlight**. Leave the build number empty. It uses 4, or the next free number if 4 is already uploaded. A Mac in GitHub’s cloud does the archive. Your phone only watches the run. The first one can take about 40 minutes.
 2. When that run is green, run **App Store listing (no submit)**. It sets the support URL, the privacy URL, and the review notes. It does not submit, does not reply to Apple, and does not change which build is selected.
 
 ## 4. Install, record, resubmit

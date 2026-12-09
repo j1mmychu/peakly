@@ -13,6 +13,12 @@
 // Run:  cd ~/peakly && UNSPLASH_KEY=xxx node scripts/photos-fetch.mjs
 // Resumable — rerun after a rate-limit pause and it picks up where it stopped.
 //
+// Do NOT put this key in the iOS app or in GitHub Actions. The TestFlight
+// build never calls api.unsplash.com. Cards hotlink the image URLs this
+// script already wrote into app.jsx. Hotlink views do not count toward the
+// 50 requests/hour demo cap — only these JSON API calls do. The Access Key
+// and Secret Key have to stay off the device (Unsplash API guideline 4).
+//
 // Demo apps are capped at 50 requests/hour, so a full 358-venue run takes
 // ~8 hours of wall clock in 50-venue chunks. Options: (a) let it run with
 // --wait, it sleeps until the window resets; (b) apply for production access

@@ -81,12 +81,12 @@ The app is free. There are no in-app purchases to submit with it.
 
 ## Screen recording (item 1)
 
-Do this on a **physical iPhone** on the **latest iOS**, using the **TestFlight build of 1.0 (3)** — not the website, and not an old build. One continuous recording. Start from the home screen with Peakly **deleted** so the launch is a first launch.
+Do this on a **physical iPhone** on the **latest iOS**, using the **TestFlight build of 1.0 (4)** — not the website, and not an old build. One continuous recording. Start from the home screen with Peakly **deleted** so the launch is a first launch.
 
 Before you press record:
 
 1. In the Supabase SQL editor, run `server/sql/delete-account.sql` once. Until that function exists, Delete account tells the user to email you, and the recording will not satisfy “account deletion is required.”
-2. Install the TestFlight build from the **TestFlight** GitHub workflow (or archive in Xcode if you have a Mac). Deployment target is 15.0. The build number is 3 unless that number was already uploaded.
+2. Install the TestFlight build from the **TestFlight** GitHub workflow (or archive in Xcode if you have a Mac). Deployment target is 15.0. The build number is 4 unless that number was already uploaded.
 3. Have Mail on the phone able to open the address you will type. The magic link has to be tapped on that phone.
 
 Shot list, in order:

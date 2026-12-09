@@ -6392,56 +6392,89 @@ function _flightRelease() {
 // answers "what does THIS Fri-Mon cost" instead of "cheapest fare anyone
 // found in the month." returnDate further constrains the round-trip.
 // Cache key includes departDate so different weekends don't share entries.
+// Nights between two YYYY-MM-DD dates. Date-only strings are UTC midnight,
+// so this does not shift with the phone's timezone.
+function fareNights(depart, ret) {
+  if (!depart || !ret) return null;
+  const d1 = Date.parse(depart + "T00:00:00Z");
+  const d2 = Date.parse(ret + "T00:00:00Z");
+  if (Number.isNaN(d1) || Number.isNaN(d2)) return null;
+  return Math.round((d2 - d1) / 86400000);
+}
+function addDaysISO(iso, days) {
+  if (!iso || typeof iso !== "string") return null;
+  const parts = iso.split("-").map(n => parseInt(n, 10));
+  if (parts.length < 3 || parts.some(n => !n)) return null;
+  const dt = new Date(parts[0], parts[1] - 1, parts[2]);
+  dt.setDate(dt.getDate() + days);
+  return localISODate(dt);
+}
+// Round trips we will put on a card. 0- and 1-night "round trips" are
+// one-ways wearing a return date (half the real fare). Anything from a
+// weekend up to a 16-night trip is a real price — the card prints that
+// fare's own dates instead of pretending it is this Friday. Travelpayouts'
+// cached cheapest round trip is often 8–14 nights; dropping those left
+// the grid on "~$ estimate" and read as "fares never load."
+function fareIsShowable(depart, ret) {
+  const n = fareNights(depart, ret);
+  return n != null && n >= 2 && n <= 16;
+}
+
 async function fetchTravelpayoutsPrice(origin, destination, departDate, returnDate) {
   const cached = _flightCacheGet(origin, destination, departDate);
-  if (cached !== null) return cached;
+  if (cached && fareIsShowable(cached.departDate, cached.returnDate)) return cached;
 
-  await _flightAcquire();
-  try {
+  // The proxy only returns a round trip within a few days of the requested
+  // depart date. Upcoming Friday is often empty for ski airports (the cached
+  // round trip is later in the month). Ask again a week and two weeks out
+  // before giving up — same endpoint, no server change required. The card
+  // shows the fare's real dates.
+  const dates = [];
+  if (departDate) {
+    dates.push(departDate);
+    const later = [addDaysISO(departDate, 7), addDaysISO(departDate, 14)];
+    for (const d of later) if (d && !dates.includes(d)) dates.push(d);
+  } else {
+    dates.push("");
+  }
+
+  async function queryOnce(date) {
     for (let attempt = 0; attempt < 2; attempt++) {
       try {
         const controller = new AbortController();
         const timeout = setTimeout(() => controller.abort(), 4000);
-
         let url = `${FLIGHT_PROXY}/api/flights`
           + `?origin=${encodeURIComponent(origin)}`
           + `&destination=${encodeURIComponent(destination)}`;
-        if (departDate) url += `&depart_date=${encodeURIComponent(departDate)}`;
+        if (date) url += `&depart_date=${encodeURIComponent(date)}`;
         if (returnDate) url += `&return_date=${encodeURIComponent(returnDate)}`;
-
         const r = await fetch(url, { signal: controller.signal });
         clearTimeout(timeout);
-
         if (r.status === 429 || r.status >= 500) {
-          // Rate limited or server error — back off and retry
           if (attempt < 1) {
             await new Promise(res => setTimeout(res, 250));
             continue;
           }
-          _flightApiStatus = "down"; return null;
+          _flightApiStatus = "down";
+          return null;
         }
         if (!r.ok) { _flightApiStatus = "down"; return null; }
-
         const json = await r.json();
         if (!json.success) { _flightApiStatus = "down"; return null; }
-
         _flightApiStatus = "live";
         const destData = json.data?.[destination];
         if (!destData) return null;
-
         const entries = Object.values(destData)
-          .filter(d => typeof d.price === "number" && d.price > 0);
-
+          .filter(d => d && typeof d.price === "number" && d.price > 0)
+          .map(d => ({
+            price: Math.round(d.price),
+            foundAt: d.found_at || new Date().toISOString(),
+            departDate: d.depart_date || date || null,
+            returnDate: d.return_date || returnDate || null,
+          }))
+          .filter(d => fareIsShowable(d.departDate, d.returnDate));
         if (entries.length === 0) return null;
-        const cheapest = entries.reduce((a, b) => a.price <= b.price ? a : b);
-        const result = {
-          price: Math.round(cheapest.price),
-          foundAt: cheapest.found_at || new Date().toISOString(),
-          departDate: cheapest.depart_date || departDate || null,
-          returnDate: cheapest.return_date || returnDate || null,
-        };
-        _flightCacheSet(origin, destination, result, departDate);
-        return result;
+        return entries.reduce((a, b) => a.price <= b.price ? a : b);
       } catch (err) {
         if (attempt < 1 && err.name !== "AbortError") {
           await new Promise(res => setTimeout(res, 250));
@@ -6450,6 +6483,18 @@ async function fetchTravelpayoutsPrice(origin, destination, departDate, returnDa
         _flightApiStatus = "down";
         console.warn("[Peakly] Flight API error:", err.name, err.message);
         return null;
+      }
+    }
+    return null;
+  }
+
+  await _flightAcquire();
+  try {
+    for (const date of dates) {
+      const result = await queryOnce(date);
+      if (result) {
+        _flightCacheSet(origin, destination, result, departDate);
+        return result;
       }
     }
     return null;
@@ -7700,13 +7745,11 @@ function ListingCardImpl({ listing, wishlists, onToggle, onOpen, alertedIds, onA
   const [shareCopied, setShareCopied] = React.useState(false);
   return (
     <div className="card" onClick={() => onOpen && onOpen(listing)} style={{ borderRadius:16, overflow:"hidden", background:"#fff", boxShadow:"0 1px 6px rgba(0,0,0,0.08)" }}>
-      <div style={{ position:"relative", height:120, overflow:"hidden", borderRadius:16 }}>
+      <div style={{ position:"relative", height:120, overflow:"hidden", borderRadius:16, background:listing.gradient }}>
         {listing.photo ? (
-          <img src={listing.photo} alt={listing.title} loading="lazy"
-            ref={img => { if (img && img.complete) img.style.opacity = 1; }}
-            onLoad={e => { e.target.style.opacity = 1; }}
-            onError={e => { e.target.onerror = null; e.target.src = getVenuePhoto(listing.title, listing.category); e.target.style.opacity = 1; }}
-            style={{ position:"absolute", inset:0, width:"100%", height:"100%", objectFit:"cover", opacity:0, transition:"opacity 0.35s ease" }} />
+          <img src={listing.photo} alt={listing.title}
+            onError={e => { e.target.onerror = null; e.target.src = getVenuePhoto(listing.title, listing.category); }}
+            style={{ position:"absolute", inset:0, width:"100%", height:"100%", objectFit:"cover" }} />
         ) : (
           <div className="card-img" style={{
             position:"absolute", inset:0, background:listing.gradient,
@@ -7890,11 +7933,9 @@ function FeaturedCardImpl({ listing, wishlists, onToggle, onOpen }) {
         display:"flex", alignItems:"center", justifyContent:"center",
       }}>
         {listing.photo ? (
-          <img src={listing.photo} alt={listing.title} loading="lazy"
-            ref={img => { if (img && img.complete) img.style.opacity = 1; }}
-            onLoad={e => { e.target.style.opacity = 1; }}
-            onError={e => { e.target.onerror = null; e.target.src = getVenuePhoto(listing.title, listing.category); e.target.style.opacity = 1; }}
-            style={{ position:"absolute", inset:0, width:"100%", height:"100%", objectFit:"cover", opacity:0, transition:"opacity 0.35s ease" }} />
+          <img src={listing.photo} alt={listing.title}
+            onError={e => { e.target.onerror = null; e.target.src = getVenuePhoto(listing.title, listing.category); }}
+            style={{ position:"absolute", inset:0, width:"100%", height:"100%", objectFit:"cover" }} />
         ) : (
           <span style={{ fontSize:60, opacity:0.28 }}>{listing.icon}</span>
         )}
@@ -7971,13 +8012,11 @@ function CompactCardImpl({ listing, wishlists, onToggle, onOpen }) {
   const shortLoc   = listing.location.split(",").slice(-1)[0]?.trim() || listing.location.split(",")[0];
   return (
     <div className="card" onClick={() => onOpen && onOpen(listing)} style={{ borderRadius:12, overflow:"hidden", background:"#fff", boxShadow:"0 1px 6px rgba(0,0,0,0.08)" }}>
-      <div style={{ position:"relative", height:128, overflow:"hidden" }}>
+      <div style={{ position:"relative", height:128, overflow:"hidden", background:listing.gradient }}>
         {listing.photo ? (
-          <img src={listing.photo} alt={listing.title} loading="lazy"
-            ref={img => { if (img && img.complete) img.style.opacity = 1; }}
-            onLoad={e => { e.target.style.opacity = 1; }}
-            onError={e => { e.target.onerror = null; e.target.src = getVenuePhoto(listing.title, listing.category); e.target.style.opacity = 1; }}
-            style={{ position:"absolute", inset:0, width:"100%", height:"100%", objectFit:"cover", opacity:0, transition:"opacity 0.35s ease" }} />
+          <img src={listing.photo} alt={listing.title}
+            onError={e => { e.target.onerror = null; e.target.src = getVenuePhoto(listing.title, listing.category); }}
+            style={{ position:"absolute", inset:0, width:"100%", height:"100%", objectFit:"cover" }} />
         ) : (
           <div style={{
             position:"absolute", inset:0, background:listing.gradient,
@@ -10072,7 +10111,7 @@ function ExploreTab({ listings, loading, wishlists, onToggle, alertedIds, onAler
               {/* Hero photo */}
               {hero.photo && (
                 <div style={{ position:"relative", height:170, overflow:"hidden" }}>
-                  <img src={hero.photo} alt={hero.title} loading="lazy"
+                  <img src={hero.photo} alt={hero.title}
                     onError={e => { e.target.onerror = null; e.target.src = getVenuePhoto(hero.title, hero.category); }}
                     style={{ width:"100%", height:"100%", objectFit:"cover", display:"block" }} />
                   <div style={{ position:"absolute", inset:0, background:"linear-gradient(to top, rgba(0,0,0,0.55) 0%, transparent 55%)" }} />
@@ -10231,7 +10270,7 @@ function ExploreTab({ listings, loading, wishlists, onToggle, alertedIds, onAler
                       boxShadow:"0 1px 8px rgba(0,0,0,0.05)",
                     }}>
                     <div style={{ height:90, background:l.gradient, position:"relative", display:"flex", alignItems:"flex-end", padding:8, overflow:"hidden" }}>
-                      {l.photo && <img src={l.photo} alt={l.title} loading="lazy" onError={e => { e.target.onerror = null; e.target.src = getVenuePhoto(l.title, l.category); }} style={{ position:"absolute", inset:0, width:"100%", height:"100%", objectFit:"cover" }} />}
+                      {l.photo && <img src={l.photo} alt={l.title} onError={e => { e.target.onerror = null; e.target.src = getVenuePhoto(l.title, l.category); }} style={{ position:"absolute", inset:0, width:"100%", height:"100%", objectFit:"cover" }} />}
                       <div style={{ position:"absolute", inset:0, background:"linear-gradient(to top,rgba(0,0,0,0.3) 0%,transparent 60%)" }} />
                       <GoVerdictBadge score={l.conditionScore} />
                       <button className="heart" onClick={e => { e.stopPropagation(); onToggle(l.id); haptic("medium"); }} style={{
@@ -10302,7 +10341,7 @@ function ExploreTab({ listings, loading, wishlists, onToggle, alertedIds, onAler
                       boxShadow:"0 1px 8px rgba(0,0,0,0.05)",
                     }}>
                     <div style={{ height:90, background:l.gradient, position:"relative", display:"flex", alignItems:"flex-end", padding:8, overflow:"hidden" }}>
-                      {l.photo && <img src={l.photo} alt={l.title} loading="lazy" onError={e => { e.target.onerror = null; e.target.src = getVenuePhoto(l.title, l.category); }} style={{ position:"absolute", inset:0, width:"100%", height:"100%", objectFit:"cover" }} />}
+                      {l.photo && <img src={l.photo} alt={l.title} onError={e => { e.target.onerror = null; e.target.src = getVenuePhoto(l.title, l.category); }} style={{ position:"absolute", inset:0, width:"100%", height:"100%", objectFit:"cover" }} />}
                       <div style={{ position:"absolute", inset:0, background:"linear-gradient(to top,rgba(0,0,0,0.3) 0%,transparent 60%)" }} />
                       <div style={{ position:"absolute", top:6, left:6, background:"#16a34a", color:"#fff", borderRadius:8, padding:"3px 7px", fontSize:10, fontWeight:800, fontFamily:F, letterSpacing:0.2 }}>
                         {l.dealLabel || `Deal ${l.dealScore}`}
@@ -12296,12 +12335,11 @@ function VenueDetailSheet({ listing, rawWx, rawMar, wishlists, onToggle, onClose
       }}>
         <div ref={scrollRef} data-venue-detail-scroll style={{ flex:1, overflowY:"auto" }}>
         {/* Hero — full bleed */}
-        <div style={{ position:"relative", height:240, overflow:"hidden", borderRadius:"28px 28px 0 0" }}>
+        <div style={{ position:"relative", height:240, overflow:"hidden", borderRadius:"28px 28px 0 0", background:listing.gradient }}>
           {listing.photo ? (
-            <img src={listing.photo} alt={listing.title} loading="lazy"
-              onLoad={e => { e.target.style.opacity = 1; }}
-              onError={e => { e.target.onerror = null; e.target.src = getVenuePhoto(listing.title, listing.category); e.target.style.opacity = 1; }}
-              style={{ position:"absolute", inset:0, width:"100%", height:"100%", objectFit:"cover", opacity:0, transition:"opacity 0.4s ease" }} />
+            <img src={listing.photo} alt={listing.title}
+              onError={e => { e.target.onerror = null; e.target.src = getVenuePhoto(listing.title, listing.category); }}
+              style={{ position:"absolute", inset:0, width:"100%", height:"100%", objectFit:"cover" }} />
           ) : (
             <div style={{ position:"absolute", inset:0, background:listing.gradient, display:"flex", alignItems:"center", justifyContent:"center" }}>
               <span style={{ fontSize:88, opacity:0.22, filter:"blur(2px)" }}>{listing.icon}</span>
@@ -12449,7 +12487,7 @@ function VenueDetailSheet({ listing, rawWx, rawMar, wishlists, onToggle, onClose
                   <button key={sv.id} className="pressable" onClick={() => { scrollRef.current?.scrollTo({top:0,behavior:"auto"}); if (onOpenDetail) onOpenDetail(sv); else onClose(); }} style={{ flexShrink:0, width:130, background:"#f7f7f7", borderRadius:14, border:"none", cursor:"pointer", overflow:"hidden", textAlign:"left" }}>
                     <div style={{ height:62, background:sv.gradient, display:"flex", alignItems:"center", justifyContent:"center", borderRadius:"14px 14px 0 0", position:"relative", overflow:"hidden" }}>
                       {sv.photo ? (
-                        <img src={sv.photo} alt={sv.title} loading="lazy" onError={e => { e.target.onerror = null; e.target.src = getVenuePhoto(sv.title, sv.category); }} style={{ position:"absolute", inset:0, width:"100%", height:"100%", objectFit:"cover" }} />
+                        <img src={sv.photo} alt={sv.title} onError={e => { e.target.onerror = null; e.target.src = getVenuePhoto(sv.title, sv.category); }} style={{ position:"absolute", inset:0, width:"100%", height:"100%", objectFit:"cover" }} />
                       ) : (
                         <span style={{ fontSize:28, opacity:0.55 }}>{sv.icon}</span>
                       )}
@@ -13025,7 +13063,7 @@ function GuidesTab({ listings, onOpenDetail, wishlists, onToggle }) {
                 height: 130, background: venue.gradient || "linear-gradient(135deg, #0284c7 0%, #0ea5e9 100%)",
                 display: "flex", alignItems: "flex-end", padding: 14, position: "relative", overflow: "hidden",
               }}>
-                {venue.photo && <img src={venue.photo} alt={venue.title} loading="lazy" onError={e => { e.target.onerror = null; e.target.src = getVenuePhoto(venue.title, venue.category); }} style={{ position:"absolute", inset:0, width:"100%", height:"100%", objectFit:"cover" }} />}
+                {venue.photo && <img src={venue.photo} alt={venue.title} onError={e => { e.target.onerror = null; e.target.src = getVenuePhoto(venue.title, venue.category); }} style={{ position:"absolute", inset:0, width:"100%", height:"100%", objectFit:"cover" }} />}
                 <div style={{ position:"absolute", inset:0, background:"linear-gradient(to top,rgba(0,0,0,0.4) 0%,transparent 60%)" }} />
                 <div style={{
                   position: "absolute", top: 10, right: 10,
@@ -13651,10 +13689,11 @@ function App() {
     const duffelTripDays = duffelData?.departDate && duffelData?.returnDate
       ? Math.round((new Date(duffelData.returnDate) - new Date(duffelData.departDate)) / 86400000)
       : null;
-    // 2–7 nights counts as a real trip price (was 2–4). The proxy prefers
-    // weekend-length fares and only falls back to longer ones when that's all
-    // Travelpayouts has cached; the card shows the fare's actual dates.
-    const duffelWrongLength = duffelTripDays != null && (duffelTripDays < 2 || duffelTripDays > 7);
+    // 2–16 nights counts as a real trip price (was 2–7, before that 2–4).
+    // Travelpayouts' cheapest cached round trip is often 8–14 nights. Hiding
+    // those left almost every card on the ~$ estimate, which read as "fares
+    // never load." The card prints the fare's actual dates.
+    const duffelWrongLength = duffelTripDays != null && (duffelTripDays < 2 || duffelTripDays > 16);
     const flight     = duffelData != null && !duffelStale && !duffelWrongLength
       ? {
           price:   duffelData.price,
