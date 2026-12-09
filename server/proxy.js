@@ -188,6 +188,12 @@ async function _fetchMonthMatrixEntries(origin, destination, month) {
   } catch { return []; }
 }
 
+// Travelpayouts is ~1s even for an empty route, and every phone asks the
+// same Friday. Keep a successful answer for 30 minutes so the next request
+// is a memory read. Not deployed until the VPS copy of this file is restarted.
+const _fareCache = new Map();
+const FARE_TTL_MS = 30 * 60 * 1000;
+
 app.get('/api/flights', async (req, res) => {
   const { origin, destination, depart_date, return_date } = req.query;
 
@@ -202,6 +208,12 @@ app.get('/api/flights', async (req, res) => {
   }
 
   const month = depart_date ? depart_date.slice(0, 7) : currentMonthParam().slice(0, 7);
+  const fareKey = `${origin}|${destination}|${depart_date || ""}|${return_date || ""}`;
+  const fareHit = _fareCache.get(fareKey);
+  if (fareHit && Date.now() - fareHit.ts < FARE_TTL_MS) {
+    res.setHeader("x-peakly-cache", "hit");
+    return res.json(fareHit.body);
+  }
 
   try {
     // Always pull both caches in parallel — they index different fares and the
@@ -211,6 +223,17 @@ app.get('/api/flights', async (req, res) => {
       _fetchMonthMatrixEntries(origin, destination, `${month}-01`),
     ]);
     const all = [...calEntries, ...mmEntries];
+    const sendFare = (body) => {
+      if (body && body.success) {
+        if (_fareCache.size > 4000) {
+          const oldest = _fareCache.keys().next().value;
+          if (oldest) _fareCache.delete(oldest);
+        }
+        _fareCache.set(fareKey, { ts: Date.now(), body });
+      }
+      res.setHeader("x-peakly-cache", "miss");
+      return res.json(body);
+    };
 
     // Specific-date branch — round-trip only. Travelpayouts month-matrix often
     // returns one-way fares (empty return_date), which would show ~half the
@@ -261,7 +284,7 @@ app.get('/api/flights', async (req, res) => {
 
       if (exact) {
         const dateKey = depart_date.slice(0, 7);
-        return res.json({
+        return sendFare({
           success: true,
           data: { [destination]: { [dateKey]: {
             price: exact.price,
@@ -302,7 +325,7 @@ app.get('/api/flights', async (req, res) => {
           .sort((a, b) => a.wk - b.wk || a.d - b.d || a.e.price - b.e.price)[0];
         if (near) {
           const dateKey = depart_date.slice(0, 7);
-          return res.json({
+          return sendFare({
             success: true,
             data: { [destination]: { [dateKey]: {
               price: near.e.price,
@@ -321,7 +344,7 @@ app.get('/api/flights', async (req, res) => {
 
       // Nothing usable in the next 21 days: return empty. Client treats this as
       // "no live fare" and shows the ~$X typical-price estimate.
-      return res.json({
+      return sendFare({
         success: true,
         data: { [destination]: {} },
         found_at: new Date().toISOString(),
@@ -340,7 +363,7 @@ app.get('/api/flights', async (req, res) => {
       }
     }
 
-    return res.json({
+    return sendFare({
       success: true,
       data: { [destination]: byMonth },
       found_at: new Date().toISOString(),
