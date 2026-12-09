@@ -244,9 +244,14 @@ async function forceCleanReload() {
        scroll impossible, so all scrolling is forced through the explicit
        overflowY:"auto" containers we already manage ourselves, which are
        unaffected by keyboard show/hide.  */
-    html, body { position: fixed; overflow: hidden; width: 100%; height: 100%; overscroll-behavior: none; background: #f5f5f5; }
+    html, body { position: fixed; overflow: hidden; width: 100%; height: 100%; overscroll-behavior: none; background: #f5f5f5; touch-action: manipulation; -webkit-text-size-adjust: auto; }
     ::-webkit-scrollbar { display: none; }
     button, a, [role=button] { touch-action: manipulation; }
+    /* iOS WKWebView zooms the whole page when a focused control is under 16px
+       and, with html/body position:fixed, never zooms back when the keyboard
+       closes. 16px is the threshold that skips that zoom. Text size in
+       Settings still applies via -webkit-text-size-adjust. */
+    input, select, textarea { font-size: 16px !important; }
     /* ── tap states (mobile-first) ── */
     .card {
       transition: transform 0.18s cubic-bezier(0.34,1.56,0.64,1), box-shadow 0.18s;
@@ -347,6 +352,29 @@ async function forceCleanReload() {
     }
   `;
   document.head.appendChild(s);
+})();
+
+// Keep the WKWebView at 1x. Pinch is off in Capacitor (ios.zoomEnabled: false).
+// This blocks the leftover double-tap / focus zoom and snaps the visual
+// viewport back after the keyboard closes.
+(() => {
+  const LOCK = "width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover";
+  const meta = document.querySelector('meta[name="viewport"]');
+  if (meta) meta.setAttribute("content", LOCK);
+  const stopGesture = (e) => { e.preventDefault(); };
+  document.addEventListener("gesturestart", stopGesture, { passive: false });
+  document.addEventListener("gesturechange", stopGesture, { passive: false });
+  document.addEventListener("gestureend", stopGesture, { passive: false });
+  const refit = () => {
+    if (meta) meta.setAttribute("content", LOCK);
+    const scale = window.visualViewport && window.visualViewport.scale;
+    if (scale && scale > 1.01) {
+      document.documentElement.style.zoom = "1";
+      window.scrollTo(0, 0);
+    }
+  };
+  document.addEventListener("focusout", () => { setTimeout(refit, 50); });
+  if (window.visualViewport) window.visualViewport.addEventListener("resize", refit);
 })();
 
 const F = "'Plus Jakarta Sans', sans-serif";
@@ -5491,8 +5519,8 @@ function _wxCacheCleanup() {
 _wxCacheCleanup();
 
 // ─── flight price cache (localStorage, 15-min TTL) ────────────────────────────
-const FLIGHT_CACHE_TTL = 15 * 60 * 1000; // 15 minutes
-const FLIGHT_CACHE_MAX_AGE = 2 * 60 * 60 * 1000; // 2 hours — cleanup threshold
+const FLIGHT_CACHE_TTL = 15 * 60 * 1000; // fresh window — skip the network
+const FLIGHT_CACHE_MAX_AGE = 24 * 60 * 60 * 1000; // show stale fares for a day, then refresh
 
 function _flightCacheKey(origin, dest, departDate) {
   return departDate
@@ -5500,14 +5528,17 @@ function _flightCacheKey(origin, dest, departDate) {
     : `peakly_flights_${origin}_${dest}`;
 }
 
-function _flightCacheGet(origin, dest, departDate) {
+// { data, fresh } or null. Stale entries still paint the card, then the
+// network replaces them. Fresh entries skip the request entirely.
+function _flightCacheRead(origin, dest, departDate) {
   try {
     const k = _flightCacheKey(origin, dest, departDate);
     const raw = localStorage.getItem(k);
     if (!raw) return null;
     const { data, ts } = JSON.parse(raw);
-    if (Date.now() - ts > FLIGHT_CACHE_TTL) { localStorage.removeItem(k); return null; }
-    return data;
+    const age = Date.now() - ts;
+    if (!data || age > FLIGHT_CACHE_MAX_AGE) { localStorage.removeItem(k); return null; }
+    return { data, fresh: age < FLIGHT_CACHE_TTL };
   } catch { return null; }
 }
 
@@ -6361,7 +6392,7 @@ function getFlightApiStatus() { return _flightApiStatus; }
 // nothing for a 1GB box, and serializing at 3 was the single biggest
 // contributor to "prices take forever": with ~10 priority airports × up to
 // 2 home airports = ~20 requests all queuing 3-at-a-time behind each other.
-const _flightSem = { count: 0, max: 8, queue: [] };
+const _flightSem = { count: 0, max: 12, queue: [] };
 function _flightAcquire() {
   return new Promise(resolve => {
     if (_flightSem.count < _flightSem.max) { _flightSem.count++; resolve(); }
@@ -6420,23 +6451,16 @@ function fareIsShowable(depart, ret) {
   return n != null && n >= 2 && n <= 16;
 }
 
-async function fetchTravelpayoutsPrice(origin, destination, departDate, returnDate) {
-  const cached = _flightCacheGet(origin, destination, departDate);
-  if (cached && fareIsShowable(cached.departDate, cached.returnDate)) return cached;
+async function fetchTravelpayoutsPrice(origin, destination, departDate, returnDate, opts) {
+  const cached = _flightCacheRead(origin, destination, departDate);
+  if (cached && cached.fresh && fareIsShowable(cached.data.departDate, cached.data.returnDate)) return cached.data;
 
-  // The proxy only returns a round trip within a few days of the requested
-  // depart date. Upcoming Friday is often empty for ski airports (the cached
-  // round trip is later in the month). Ask again a week and two weeks out
-  // before giving up — same endpoint, no server change required. The card
-  // shows the fare's real dates.
-  const dates = [];
-  if (departDate) {
-    dates.push(departDate);
-    const later = [addDaysISO(departDate, 7), addDaysISO(departDate, 14)];
-    for (const d of later) if (d && !dates.includes(d)) dates.push(d);
-  } else {
-    dates.push("");
-  }
+  // Caller picks the dates. The first wave asks only for Friday so a card
+  // gets a price after one round trip (~1s) instead of waiting through two
+  // more misses. A later wave asks +7 and +14 days.
+  const dates = (opts && opts.dates && opts.dates.length)
+    ? opts.dates.filter(Boolean)
+    : (departDate ? [departDate] : [""]);
 
   async function queryOnce(date) {
     for (let attempt = 0; attempt < 2; attempt++) {
@@ -7286,6 +7310,29 @@ const AIRPORT_CITY = {
 // ─── activity-specific fallback photos ────────────────────────────────────────
 // Accepts (name, category) — name is unused but reserved for future personalized queries.
 // Uses stable Unsplash photo IDs (never source.unsplash.com which is rate-limited).
+// Phone cards are ~170px CSS wide (hero ~390). A 1200px Unsplash file is
+// ~180KB; w=640 auto=format is ~50KB and still sharp at 3x. Keep ixid so
+// Unsplash still counts the view. Wikimedia 800px thumbs 400, 960px works.
+function cardPhoto(url, w = 640) {
+  if (!url || typeof url !== "string") return url;
+  try {
+    if (url.includes("images.unsplash.com")) {
+      const u = new URL(url);
+      u.searchParams.set("w", String(w));
+      u.searchParams.set("h", String(Math.round(w * 0.75)));
+      u.searchParams.set("fit", "crop");
+      u.searchParams.set("q", "60");
+      u.searchParams.set("auto", "format");
+      u.searchParams.delete("fm");
+      return u.toString();
+    }
+    if (url.includes("upload.wikimedia.org") && url.includes("/thumb/")) {
+      return url.replace(/\/(\d+)px-/, (m, n) => (parseInt(n, 10) > 960 ? "/960px-" : m));
+    }
+  } catch (e) {}
+  return url;
+}
+
 function getVenuePhoto(name, category) {
   // Support legacy single-arg call: getVenuePhoto(category)
   const cat = (category || name || "").toLowerCase();
@@ -7738,7 +7785,7 @@ function SkeletonCard() {
 }
 
 // ─── listing card ─────────────────────────────────────────────────────────────
-function ListingCardImpl({ listing, wishlists, onToggle, onOpen, alertedIds, onAlertToggle }) {
+function ListingCardImpl({ listing, wishlists, onToggle, onOpen, alertedIds, onAlertToggle, priority }) {
   const saved = wishlists.includes(listing.id);
   const alerted = !!(alertedIds && alertedIds.has(listing.id));
   const [savedAnim, setSavedAnim] = useState(false);
@@ -7747,8 +7794,8 @@ function ListingCardImpl({ listing, wishlists, onToggle, onOpen, alertedIds, onA
     <div className="card" onClick={() => onOpen && onOpen(listing)} style={{ borderRadius:16, overflow:"hidden", background:"#fff", boxShadow:"0 1px 6px rgba(0,0,0,0.08)" }}>
       <div style={{ position:"relative", height:120, overflow:"hidden", borderRadius:16, background:listing.gradient }}>
         {listing.photo ? (
-          <img src={listing.photo} alt={listing.title}
-            onError={e => { e.target.onerror = null; e.target.src = getVenuePhoto(listing.title, listing.category); }}
+          <img src={cardPhoto(listing.photo)} alt={listing.title} decoding="async" fetchPriority={priority ? "high" : "auto"}
+            onError={e => { e.target.onerror = null; e.target.src = cardPhoto(getVenuePhoto(listing.title, listing.category)); }}
             style={{ position:"absolute", inset:0, width:"100%", height:"100%", objectFit:"cover" }} />
         ) : (
           <div className="card-img" style={{
@@ -7924,7 +7971,7 @@ function ListingCardImpl({ listing, wishlists, onToggle, onOpen, alertedIds, onA
 const ListingCard = React.memo(ListingCardImpl);
 
 // ─── featured card (horizontal scroll) ───────────────────────────────────────
-function FeaturedCardImpl({ listing, wishlists, onToggle, onOpen }) {
+function FeaturedCardImpl({ listing, wishlists, onToggle, onOpen, priority }) {
   const saved = wishlists.includes(listing.id);
   return (
     <div className="card" onClick={() => onOpen && onOpen(listing)} style={{ minWidth:300, borderRadius:20, overflow:"hidden", flexShrink:0, background:"#fff", boxShadow:"0 1px 6px rgba(0,0,0,0.08)" }}>
@@ -7933,8 +7980,8 @@ function FeaturedCardImpl({ listing, wishlists, onToggle, onOpen }) {
         display:"flex", alignItems:"center", justifyContent:"center",
       }}>
         {listing.photo ? (
-          <img src={listing.photo} alt={listing.title}
-            onError={e => { e.target.onerror = null; e.target.src = getVenuePhoto(listing.title, listing.category); }}
+          <img src={cardPhoto(listing.photo)} alt={listing.title} decoding="async" fetchPriority={priority ? "high" : "auto"}
+            onError={e => { e.target.onerror = null; e.target.src = cardPhoto(getVenuePhoto(listing.title, listing.category)); }}
             style={{ position:"absolute", inset:0, width:"100%", height:"100%", objectFit:"cover" }} />
         ) : (
           <span style={{ fontSize:60, opacity:0.28 }}>{listing.icon}</span>
@@ -8006,7 +8053,7 @@ function FeaturedCardImpl({ listing, wishlists, onToggle, onOpen }) {
 const FeaturedCard = React.memo(FeaturedCardImpl);
 
 // ─── compact card (3-column grid) ────────────────────────────────────────────
-function CompactCardImpl({ listing, wishlists, onToggle, onOpen }) {
+function CompactCardImpl({ listing, wishlists, onToggle, onOpen, priority }) {
   const saved = wishlists.includes(listing.id);
   const shortTitle = listing.title.split(",")[0];
   const shortLoc   = listing.location.split(",").slice(-1)[0]?.trim() || listing.location.split(",")[0];
@@ -8014,8 +8061,8 @@ function CompactCardImpl({ listing, wishlists, onToggle, onOpen }) {
     <div className="card" onClick={() => onOpen && onOpen(listing)} style={{ borderRadius:12, overflow:"hidden", background:"#fff", boxShadow:"0 1px 6px rgba(0,0,0,0.08)" }}>
       <div style={{ position:"relative", height:128, overflow:"hidden", background:listing.gradient }}>
         {listing.photo ? (
-          <img src={listing.photo} alt={listing.title}
-            onError={e => { e.target.onerror = null; e.target.src = getVenuePhoto(listing.title, listing.category); }}
+          <img src={cardPhoto(listing.photo)} alt={listing.title} decoding="async" fetchPriority={priority ? "high" : "auto"}
+            onError={e => { e.target.onerror = null; e.target.src = cardPhoto(getVenuePhoto(listing.title, listing.category)); }}
             style={{ position:"absolute", inset:0, width:"100%", height:"100%", objectFit:"cover" }} />
         ) : (
           <div style={{
@@ -10111,8 +10158,8 @@ function ExploreTab({ listings, loading, wishlists, onToggle, alertedIds, onAler
               {/* Hero photo */}
               {hero.photo && (
                 <div style={{ position:"relative", height:170, overflow:"hidden" }}>
-                  <img src={hero.photo} alt={hero.title}
-                    onError={e => { e.target.onerror = null; e.target.src = getVenuePhoto(hero.title, hero.category); }}
+                  <img src={cardPhoto(hero.photo, 960)} alt={hero.title} decoding="async" fetchPriority="high"
+                    onError={e => { e.target.onerror = null; e.target.src = cardPhoto(getVenuePhoto(hero.title, hero.category), 960); }}
                     style={{ width:"100%", height:"100%", objectFit:"cover", display:"block" }} />
                   <div style={{ position:"absolute", inset:0, background:"linear-gradient(to top, rgba(0,0,0,0.55) 0%, transparent 55%)" }} />
                   <div style={{ position:"absolute", bottom:10, left:14 }}>
@@ -10270,7 +10317,7 @@ function ExploreTab({ listings, loading, wishlists, onToggle, alertedIds, onAler
                       boxShadow:"0 1px 8px rgba(0,0,0,0.05)",
                     }}>
                     <div style={{ height:90, background:l.gradient, position:"relative", display:"flex", alignItems:"flex-end", padding:8, overflow:"hidden" }}>
-                      {l.photo && <img src={l.photo} alt={l.title} onError={e => { e.target.onerror = null; e.target.src = getVenuePhoto(l.title, l.category); }} style={{ position:"absolute", inset:0, width:"100%", height:"100%", objectFit:"cover" }} />}
+                      {l.photo && <img src={cardPhoto(l.photo)} alt={l.title} decoding="async" onError={e => { e.target.onerror = null; e.target.src = cardPhoto(getVenuePhoto(l.title, l.category)); }} style={{ position:"absolute", inset:0, width:"100%", height:"100%", objectFit:"cover" }} />}
                       <div style={{ position:"absolute", inset:0, background:"linear-gradient(to top,rgba(0,0,0,0.3) 0%,transparent 60%)" }} />
                       <GoVerdictBadge score={l.conditionScore} />
                       <button className="heart" onClick={e => { e.stopPropagation(); onToggle(l.id); haptic("medium"); }} style={{
@@ -10341,7 +10388,7 @@ function ExploreTab({ listings, loading, wishlists, onToggle, alertedIds, onAler
                       boxShadow:"0 1px 8px rgba(0,0,0,0.05)",
                     }}>
                     <div style={{ height:90, background:l.gradient, position:"relative", display:"flex", alignItems:"flex-end", padding:8, overflow:"hidden" }}>
-                      {l.photo && <img src={l.photo} alt={l.title} onError={e => { e.target.onerror = null; e.target.src = getVenuePhoto(l.title, l.category); }} style={{ position:"absolute", inset:0, width:"100%", height:"100%", objectFit:"cover" }} />}
+                      {l.photo && <img src={cardPhoto(l.photo)} alt={l.title} decoding="async" onError={e => { e.target.onerror = null; e.target.src = cardPhoto(getVenuePhoto(l.title, l.category)); }} style={{ position:"absolute", inset:0, width:"100%", height:"100%", objectFit:"cover" }} />}
                       <div style={{ position:"absolute", inset:0, background:"linear-gradient(to top,rgba(0,0,0,0.3) 0%,transparent 60%)" }} />
                       <div style={{ position:"absolute", top:6, left:6, background:"#16a34a", color:"#fff", borderRadius:8, padding:"3px 7px", fontSize:10, fontWeight:800, fontFamily:F, letterSpacing:0.2 }}>
                         {l.dealLabel || `Deal ${l.dealScore}`}
@@ -10390,10 +10437,10 @@ function ExploreTab({ listings, loading, wishlists, onToggle, alertedIds, onAler
           {loading
             ? Array(isAll ? 9 : 4).fill(0).map((_, i) => <SkeletonCard key={i} />)
             : gridListings.length > 0
-              ? gridListings.slice(0, visibleCount).map(l =>
+              ? gridListings.slice(0, visibleCount).map((l, i) =>
                   isAll
-                    ? <CompactCard key={l.id} listing={l} wishlists={wishlists} onToggle={onToggle} onOpen={onOpenDetail} />
-                    : <ListingCard key={l.id} listing={l} wishlists={wishlists} onToggle={onToggle} onOpen={onOpenDetail} alertedIds={alertedIds} onAlertToggle={onAlertToggle} />
+                    ? <CompactCard key={l.id} listing={l} wishlists={wishlists} onToggle={onToggle} onOpen={onOpenDetail} priority={i < 6} />
+                    : <ListingCard key={l.id} listing={l} wishlists={wishlists} onToggle={onToggle} onOpen={onOpenDetail} alertedIds={alertedIds} onAlertToggle={onAlertToggle} priority={i < 4} />
                 )
               : (() => {
                   // Filter-aware empty state: tell the user WHY they're seeing
@@ -12337,8 +12384,8 @@ function VenueDetailSheet({ listing, rawWx, rawMar, wishlists, onToggle, onClose
         {/* Hero — full bleed */}
         <div style={{ position:"relative", height:240, overflow:"hidden", borderRadius:"28px 28px 0 0", background:listing.gradient }}>
           {listing.photo ? (
-            <img src={listing.photo} alt={listing.title}
-              onError={e => { e.target.onerror = null; e.target.src = getVenuePhoto(listing.title, listing.category); }}
+            <img src={cardPhoto(listing.photo, 960)} alt={listing.title} decoding="async" fetchPriority="high"
+              onError={e => { e.target.onerror = null; e.target.src = cardPhoto(getVenuePhoto(listing.title, listing.category), 960); }}
               style={{ position:"absolute", inset:0, width:"100%", height:"100%", objectFit:"cover" }} />
           ) : (
             <div style={{ position:"absolute", inset:0, background:listing.gradient, display:"flex", alignItems:"center", justifyContent:"center" }}>
@@ -12487,7 +12534,7 @@ function VenueDetailSheet({ listing, rawWx, rawMar, wishlists, onToggle, onClose
                   <button key={sv.id} className="pressable" onClick={() => { scrollRef.current?.scrollTo({top:0,behavior:"auto"}); if (onOpenDetail) onOpenDetail(sv); else onClose(); }} style={{ flexShrink:0, width:130, background:"#f7f7f7", borderRadius:14, border:"none", cursor:"pointer", overflow:"hidden", textAlign:"left" }}>
                     <div style={{ height:62, background:sv.gradient, display:"flex", alignItems:"center", justifyContent:"center", borderRadius:"14px 14px 0 0", position:"relative", overflow:"hidden" }}>
                       {sv.photo ? (
-                        <img src={sv.photo} alt={sv.title} onError={e => { e.target.onerror = null; e.target.src = getVenuePhoto(sv.title, sv.category); }} style={{ position:"absolute", inset:0, width:"100%", height:"100%", objectFit:"cover" }} />
+                        <img src={cardPhoto(sv.photo)} alt={sv.title} decoding="async" onError={e => { e.target.onerror = null; e.target.src = cardPhoto(getVenuePhoto(sv.title, sv.category)); }} style={{ position:"absolute", inset:0, width:"100%", height:"100%", objectFit:"cover" }} />
                       ) : (
                         <span style={{ fontSize:28, opacity:0.55 }}>{sv.icon}</span>
                       )}
@@ -13063,7 +13110,7 @@ function GuidesTab({ listings, onOpenDetail, wishlists, onToggle }) {
                 height: 130, background: venue.gradient || "linear-gradient(135deg, #0284c7 0%, #0ea5e9 100%)",
                 display: "flex", alignItems: "flex-end", padding: 14, position: "relative", overflow: "hidden",
               }}>
-                {venue.photo && <img src={venue.photo} alt={venue.title} onError={e => { e.target.onerror = null; e.target.src = getVenuePhoto(venue.title, venue.category); }} style={{ position:"absolute", inset:0, width:"100%", height:"100%", objectFit:"cover" }} />}
+                {venue.photo && <img src={cardPhoto(venue.photo)} alt={venue.title} decoding="async" onError={e => { e.target.onerror = null; e.target.src = cardPhoto(getVenuePhoto(venue.title, venue.category)); }} style={{ position:"absolute", inset:0, width:"100%", height:"100%", objectFit:"cover" }} />}
                 <div style={{ position:"absolute", inset:0, background:"linear-gradient(to top,rgba(0,0,0,0.4) 0%,transparent 60%)" }} />
                 <div style={{
                   position: "absolute", top: 10, right: 10,
@@ -13626,9 +13673,9 @@ function App() {
         });
       };
 
-      const runAirports = (airports) => airports.flatMap(ap =>
+      const runAirports = (airports, dateOpts) => airports.flatMap(ap =>
         origins.map(origin =>
-          fetchTravelpayoutsPrice(origin, ap, departDate)
+          fetchTravelpayoutsPrice(origin, ap, departDate, undefined, dateOpts)
             .then(result => {
               if (!alive || result === null) return;
               if (apPrices[ap] == null || result.price < apPrices[ap].price) {
@@ -13640,20 +13687,39 @@ function App() {
         )
       );
 
-      // 4. Fire every priority-tier request now; race against a hard 2s
-      // deadline so a slow route can never hold the UI in a loading state —
-      // whatever's landed by then is on screen, and stragglers still publish
-      // themselves via `publish()` the moment they resolve afterward.
+      // Paint yesterday's fares before any network. Stale-while-revalidate:
+      // a relaunch shows prices immediately, then this effect replaces them.
+      for (const ap of uniqueAirports) {
+        for (const origin of origins) {
+          const hit = _flightCacheRead(origin, ap, departDate);
+          if (!hit || !fareIsShowable(hit.data.departDate, hit.data.returnDate)) continue;
+          if (apPrices[ap] == null || hit.data.price < apPrices[ap].price) {
+            apPrices[ap] = hit.data;
+            publish(ap, hit.data);
+          }
+        }
+      }
+
+      const friOnly = { dates: [departDate] };
+      const laterDates = { dates: [addDaysISO(departDate, 7), addDaysISO(departDate, 14)].filter(Boolean) };
+      const fridayThenLater = (airports) => Promise.allSettled(runAirports(airports, friOnly)).then(() => {
+        if (!alive) return;
+        const missed = airports.filter(ap => apPrices[ap] == null);
+        if (missed.length === 0) return;
+        return Promise.allSettled(runAirports(missed, laterDates));
+      });
+
+      // Priority airports first, one Friday request each. The +7/+14 retries
+      // and the rest of the catalog start after, so they don't sit in front
+      // of the cards on screen. 2s cap on the "loading" flag only.
       await Promise.race([
-        Promise.allSettled(runAirports(priorityAps)),
+        fridayThenLater(priorityAps),
         new Promise(resolve => setTimeout(resolve, 2000)),
       ]);
       if (!alive) return;
       setFlightsLoading(false);
 
-      // 5. Remaining (non-priority) airports — always background, fire now,
-      // never blocks the UI. Each result publishes itself as it lands.
-      runAirports(remainingAps);
+      fridayThenLater(remainingAps);
     })();
     return () => { alive = false; };
   }, [loading, profile.homeAirport, profile.homeAirport2]); // eslint-disable-line react-hooks/exhaustive-deps
