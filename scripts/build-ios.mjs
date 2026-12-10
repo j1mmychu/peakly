@@ -3,9 +3,9 @@
 // index.html to reference only local files — no script CDNs, no Babel runtime,
 // no Sentry/Plausible/Google Fonts.
 //
-// Venue photos for the iOS bundle are local files chosen by
-// scripts/bundle-venue-photos.mjs (data/photo-bundle.json). Cards do not
-// request images.unsplash.com or Wikimedia at runtime.
+// Venue photos are the committed JPEGs in venue-photos/. The iOS build only
+// copies those files. It does not download or recompress them. Credits are
+// data/photo-bundle.json. Cards do not request image hosts at runtime.
 //
 // Vendor downloads are cached at .vendor-cache/ so rebuilds are fast and
 // reproducible offline once the cache exists.
@@ -14,7 +14,6 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import https from "node:https";
-import { spawn } from "node:child_process";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const DIST = path.join(ROOT, "dist");
@@ -58,47 +57,17 @@ function download(url, dest) {
   });
 }
 
-function downloadTo(url, dest) {
-  return new Promise((resolve, reject) => {
-    const file = fs.createWriteStream(dest);
-    const req = https.get(url, { headers: { "User-Agent": "PeaklyPhotoBundle/1.0", Accept: "image/jpeg,image/png,image/*" } }, (res) => {
-      if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
-        file.close();
-        fs.unlink(dest, () => {});
-        return downloadTo(new URL(res.headers.location, url).href, dest).then(resolve, reject);
-      }
-      if (res.statusCode !== 200) {
-        res.resume();
-        file.close();
-        fs.unlink(dest, () => {});
-        return reject(new Error("HTTP " + res.statusCode + " for " + url));
-      }
-      res.pipe(file);
-      file.on("finish", () => file.close(() => resolve()));
-    });
-    req.on("error", (err) => { try { fs.unlinkSync(dest); } catch {} reject(err); });
-    req.setTimeout(25000, () => { req.destroy(); reject(new Error("timeout")); });
-  });
-}
-function ffmpegCompress(src, dest) {
-  return new Promise((resolve, reject) => {
-    const p = spawn("ffmpeg", ["-y", "-v", "error", "-i", src, "-vf", "scale='min(640,iw)':-2", "-q:v", "5", dest], { stdio: "ignore" });
-    p.on("error", reject);
-    p.on("close", (code) => code === 0 ? resolve() : reject(new Error("ffmpeg " + code)));
-  });
-}
+// Copy the committed photos into dist/photos and point every venue at that file.
+// No image host is contacted. A missing file, a size that does not match the
+// credit record, or any count other than 404 stops the build.
+const VENUE_PHOTO_COUNT = 404;
+const VENUE_PHOTOS = path.join(ROOT, "venue-photos");
 
-// Copy the checked photos into dist/photos and point every venue at that file.
-// Remote image hosts are not used for cards. Credits land in photo-credits.json.
-async function bundleVenuePhotos(appJsPath) {
+function bundleVenuePhotos(appJsPath) {
   const manifestPath = path.join(ROOT, "data/photo-bundle.json");
-  const cache = path.join(ROOT, ".vendor-cache/venue-photos");
   if (!fs.existsSync(manifestPath)) {
-    await new Promise((resolve, reject) => {
-      const child = spawn(process.execPath, [path.join(ROOT, "scripts/bundle-venue-photos.mjs")], { stdio: "inherit" });
-      child.on("error", reject);
-      child.on("close", (code) => code === 0 ? resolve() : reject(new Error("bundle-venue-photos exited " + code)));
-    });
+    console.error("[build-ios] ❌ data/photo-bundle.json is missing");
+    process.exit(1);
   }
   const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
   const src = fs.readFileSync(path.join(ROOT, "app.jsx"), "utf8");
@@ -110,35 +79,62 @@ async function bundleVenuePhotos(appJsPath) {
     else if (slice[i] === "]") { depth--; if (depth === 0) { end = i + 1; break; } }
   }
   const venues = new Function("return " + slice.slice(0, end))();
+  const problems = [];
+  if (venues.length !== VENUE_PHOTO_COUNT) {
+    problems.push(`VENUES has ${venues.length} entries, expected ${VENUE_PHOTO_COUNT}`);
+  }
+  const wanted = new Map();
+  for (const v of venues) {
+    const entry = manifest.photos?.[v.id];
+    if (!entry?.file || !entry.license || !entry.sourceUrl) {
+      problems.push(`${v.id}: credit record is missing a file, license, or source`);
+      continue;
+    }
+    if (wanted.has(entry.file)) problems.push(`${v.id}: photo file ${entry.file} is also used by ${wanted.get(entry.file)}`);
+    wanted.set(entry.file, v.id);
+    const from = path.join(VENUE_PHOTOS, entry.file);
+    if (!fs.existsSync(from)) {
+      problems.push(`${v.id}: missing venue-photos/${entry.file}`);
+      continue;
+    }
+    const bytes = fs.statSync(from).size;
+    if (bytes !== entry.bytes) {
+      problems.push(`${v.id}: venue-photos/${entry.file} is ${bytes} bytes, the credit record says ${entry.bytes}`);
+    }
+  }
+  let onDisk = [];
+  if (!fs.existsSync(VENUE_PHOTOS)) problems.push("venue-photos/ is missing");
+  else onDisk = fs.readdirSync(VENUE_PHOTOS).filter((name) => name.endsWith(".jpg"));
+  if (onDisk.length !== VENUE_PHOTO_COUNT) {
+    problems.push(`venue-photos/ has ${onDisk.length} JPEGs, expected ${VENUE_PHOTO_COUNT}`);
+  }
+  for (const name of onDisk) {
+    if (!wanted.has(name)) problems.push(`venue-photos/${name} has no credit record`);
+  }
+  if (problems.length) {
+    console.error(`[build-ios] ❌ venue photos are not the committed set of ${VENUE_PHOTO_COUNT} (${problems.length} problems):`);
+    for (const line of problems.slice(0, 40)) console.error("  " + line);
+    if (problems.length > 40) console.error(`  ... and ${problems.length - 40} more`);
+    process.exit(1);
+  }
   const photoDir = path.join(DIST, "photos");
   fs.mkdirSync(photoDir, { recursive: true });
   let js = fs.readFileSync(appJsPath, "utf8");
   let copied = 0;
   for (const v of venues) {
-    if (!v.photo) continue;
-    const entry = manifest.photos?.[v.id];
-    const local = entry?.file ? `./photos/${entry.file}` : "";
-    if (entry?.file) {
-      const from = path.join(cache, entry.file);
-      if (!fs.existsSync(from)) {
-        if (!entry.sourceUrl) {
-          console.error(`[build-ios] ❌ no source for ${v.id}`);
-          process.exit(1);
-        }
-        fs.mkdirSync(cache, { recursive: true });
-        const raw = from + ".src";
-        await downloadTo(entry.sourceUrl, raw);
-        await ffmpegCompress(raw, from);
-        try { fs.unlinkSync(raw); } catch {}
-      }
-      fs.copyFileSync(from, path.join(photoDir, entry.file));
-      copied++;
-    }
-    if (!js.includes(v.photo)) {
+    const entry = manifest.photos[v.id];
+    const from = path.join(VENUE_PHOTOS, entry.file);
+    fs.copyFileSync(from, path.join(photoDir, entry.file));
+    copied++;
+    if (!v.photo || !js.includes(v.photo)) {
       console.error(`[build-ios] ❌ photo URL for ${v.id} not found in app.js`);
       process.exit(1);
     }
-    js = js.split(v.photo).join(local);
+    js = js.split(v.photo).join(`./photos/${entry.file}`);
+  }
+  if (copied !== VENUE_PHOTO_COUNT) {
+    console.error(`[build-ios] ❌ copied ${copied} venue photos, expected ${VENUE_PHOTO_COUNT}`);
+    process.exit(1);
   }
   // Category fallbacks in getVenuePhoto are remote. The iOS cards never call
   // them for a bundled file; blank them so a failure cannot hit the network.
@@ -146,7 +142,7 @@ async function bundleVenuePhotos(appJsPath) {
   js = js.replace(/https:\/\/upload\.wikimedia\.org\/[^"'\\)\s]+/g, "");
   fs.writeFileSync(appJsPath, js);
   fs.writeFileSync(path.join(DIST, "photo-credits.json"), JSON.stringify(manifest));
-  console.log(`[build-ios] bundled ${copied} venue photos`);
+  console.log(`[build-ios] bundled ${copied} venue photos from venue-photos/`);
 }
 
 async function main() {
@@ -214,7 +210,7 @@ async function main() {
 
   const appJsPath = path.join(DIST, "app.js");
   fs.writeFileSync(appJsPath, transpiled);
-  await bundleVenuePhotos(appJsPath);
+  bundleVenuePhotos(appJsPath);
 
   // 3. Vendor third-party files (curl-equivalent, cached)
   for (const v of VENDOR_FILES) {

@@ -65,9 +65,6 @@ jobs:
           PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1"
         run: npm ci --no-audit --no-fund
 
-      - name: Image tool for bundled venue photos
-        run: command -v ffmpeg >/dev/null || brew install ffmpeg
-
       - name: Build the offline iOS web bundle
         run: node scripts/build-ios.mjs
 
