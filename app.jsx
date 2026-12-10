@@ -14,7 +14,7 @@ if (typeof Sentry !== "undefined" && Sentry.init) {
 
 // Build stamp — bump in lockstep with sw.js CACHE_NAME on each ship.
 // Rendered in Profile footer so "what version am I on?" takes 1 second.
-const PEAKLY_BUILD = "20261209a";
+const PEAKLY_BUILD = "20261210a";
 
 // ─── Cloud sync (Supabase) — lazy-loaded ──────────────────────────────────────
 // Sync is "configured" when both URL + anon key are set. The Supabase JS lib
@@ -6392,7 +6392,7 @@ function getFlightApiStatus() { return _flightApiStatus; }
 // nothing for a 1GB box, and serializing at 3 was the single biggest
 // contributor to "prices take forever": with ~10 priority airports × up to
 // 2 home airports = ~20 requests all queuing 3-at-a-time behind each other.
-const _flightSem = { count: 0, max: 12, queue: [] };
+const _flightSem = { count: 0, max: 24, queue: [] };
 function _flightAcquire() {
   return new Promise(resolve => {
     if (_flightSem.count < _flightSem.max) { _flightSem.count++; resolve(); }
@@ -13675,137 +13675,114 @@ function App() {
     return () => clearInterval(interval);
   }, [fetchInitialWeather]);
 
-  // Fetch real Travelpayouts prices after weather loads (re-fetches when home airport changes)
-  // Optimized: deduplicate airport codes → only ~15 API calls instead of 250+
-  // Priority: top 10 airports by weather score fetched first for fast hero/carousel load
+  // Fares start with the app, not after weather. Measured on the previous
+  // build: the first on-screen price was an estimate at 3.2s, and cards were
+  // still on "Loading fares…" at 11s. The fetch waited for the first weather
+  // batch, then a miss held its slot through two more date calls, and the
+  // card label waited for that airport to finish. The proxy already returns
+  // the nearest fare within 21 days on the Friday query, so those extra
+  // rounds were a second and third request for the same answer.
   //
-  // Rewritten 2026-08-21 to fix "prices take forever": the old version fired
-  // requests in hand-rolled batches of 3 with a 400ms pause between batches —
-  // extra throttling ON TOP OF the semaphore that was already capping
-  // concurrency, and it awaited each whole batch (so one slow/stuck request
-  // stalled the two others queued behind it, and the next batch couldn't
-  // start until the pause elapsed). Now every priority-tier request fires
-  // immediately (the semaphore is the only throttle), each result publishes
-  // to the UI the instant it lands instead of waiting for its batch, and a
-  // hard 2-second deadline flips the loading flag regardless of what's still
-  // in flight. The `~$X` BASE_PRICES estimate is already on screen with zero
-  // network cost, so a straggler request just upgrades the price quietly
-  // whenever it finishes — nothing ever blocks the UI past ~2s.
+  // A fare saved on this phone (fresh or up to a day old) paints immediately
+  // and refreshes behind it. At 5 seconds every card still waiting becomes
+  // the labeled estimate. A live fare that arrives later replaces it.
   useEffect(() => {
-    if (loading) return;
     let alive = true;
-    setFlightsLoading(true);
-    (async () => {
-      // 1. Build a map of unique airport codes → venue IDs that use them
-      const apToVenues = {};
-      VENUES.forEach(v => {
-        if (!apToVenues[v.ap]) apToVenues[v.ap] = [];
-        apToVenues[v.ap].push(v.id);
+    const apToVenues = {};
+    VENUES.forEach(v => {
+      if (!apToVenues[v.ap]) apToVenues[v.ap] = [];
+      apToVenues[v.ap].push(v.id);
+    });
+    const uniqueAirports = Object.keys(apToVenues);
+    const origins = [profile.homeAirport || "JFK"];
+    if (profile.homeAirport2) origins.push(profile.homeAirport2);
+    const departDate = upcomingFridayISO(new Date());
+    const apPrices = {};
+    const seeded = {};
+    const seededReady = {};
+    for (const ap of uniqueAirports) {
+      for (const origin of origins) {
+        const hit = _flightCacheRead(origin, ap, departDate);
+        if (!hit || !fareIsShowable(hit.data.departDate, hit.data.returnDate)) continue;
+        if (apPrices[ap] == null || hit.data.price < apPrices[ap].price) {
+          apPrices[ap] = hit.data;
+          (apToVenues[ap] || []).forEach(id => { seeded[id] = hit.data; });
+          seededReady[ap] = true;
+        }
+      }
+    }
+    setDuffelPrices(seeded);
+    setFaresReady(seededReady);
+    setFlightsLoading(uniqueAirports.some(ap => !seededReady[ap]));
+
+    const publish = (ap, data) => {
+      if (!alive) return;
+      const venueIds = apToVenues[ap] || [];
+      if (venueIds.length === 0) return;
+      setDuffelPrices(prev => {
+        const next = { ...prev };
+        venueIds.forEach(venueId => { next[venueId] = data; });
+        return next;
       });
-      const uniqueAirports = Object.keys(apToVenues);
-
-      // 2. Rank airports by best venue weather score so most visible cards load first
-      const scoredAirports = uniqueAirports.map(ap => {
-        const venueIds = apToVenues[ap];
-        const maxScore = Math.max(...venueIds.map(vid => {
-          const v = VENUES.find(x => x.id === vid);
-          return v ? scoreVenue(v, wxData[v.id], marData[v.id], 0).score : 0;
-        }));
-        return { ap, score: maxScore };
-      }).sort((a, b) => b.score - a.score);
-
-      const priorityAps = scoredAirports.slice(0, 10).map(x => x.ap);
-      const remainingAps = scoredAirports.slice(10).map(x => x.ap);
-
-      // 3. Fetch prices — concurrency is bounded only by the semaphore inside
-      // fetchTravelpayoutsPrice (8 at a time). If two home airports are set,
-      // fetch both and use the cheaper price. Pass upcoming Fri's date so the
-      // proxy filters month-matrix to that exact depart instead of returning
-      // whatever month-cheapest fare it happens to have.
-      const apPrices = {}; // airport code → { price, foundAt, departDate, returnDate }
-      const origins = [profile.homeAirport || "JFK"];
-      if (profile.homeAirport2) origins.push(profile.homeAirport2);
-      const departDate = upcomingFridayISO(new Date());
-
-      // Publishes as each result lands (merges into existing state) rather
-      // than replacing the whole map — lets fast routes appear immediately
-      // while slower ones are still in flight.
-      const publish = (ap, data) => {
-        if (!alive) return;
-        const venueIds = apToVenues[ap] || [];
-        if (venueIds.length === 0) return;
-        setDuffelPrices(prev => {
-          const next = { ...prev };
-          venueIds.forEach(venueId => { next[venueId] = data; });
-          return next;
+    };
+    const markReady = (aps) => {
+      if (!alive) return;
+      const list = Array.isArray(aps) ? aps : [aps];
+      setFaresReady(prev => {
+        let changed = false;
+        const next = { ...prev };
+        list.forEach(ap => {
+          if (!next[ap]) { next[ap] = true; changed = true; }
         });
-      };
-      const markReady = (ap) => {
-        if (!alive) return;
-        setFaresReady(prev => prev[ap] ? prev : { ...prev, [ap]: true });
-      };
+        return changed ? next : prev;
+      });
+    };
+    const deadline = setTimeout(() => {
+      markReady(uniqueAirports);
+      setFlightsLoading(false);
+    }, 5000);
 
-      const quote = (ap, origin, dateOpts) =>
-        fetchTravelpayoutsPrice(origin, ap, departDate, undefined, dateOpts)
-          .then(result => {
-            if (!alive || result === null) return;
-            if (apPrices[ap] == null || result.price < apPrices[ap].price) {
-              apPrices[ap] = result;
-              publish(ap, result);
-            }
-          })
-          .catch(() => {});
-
-      // A fare cached in the last 15 minutes is a real price, so it can show
-      // immediately. Older cache is not shown as if it were live — that airport
-      // stays on "Loading fares…" until this refresh settles.
-      const fresh = [];
-      for (const ap of uniqueAirports) {
-        for (const origin of origins) {
-          const hit = _flightCacheRead(origin, ap, departDate);
-          if (!hit?.fresh || !fareIsShowable(hit.data.departDate, hit.data.returnDate)) continue;
-          if (apPrices[ap] == null || hit.data.price < apPrices[ap].price) {
-            apPrices[ap] = hit.data;
-            publish(ap, hit.data);
+    const quote = (ap, origin) =>
+      fetchTravelpayoutsPrice(origin, ap, departDate, undefined, { dates: [departDate] })
+        .then(result => {
+          if (!alive || result == null) return;
+          if (apPrices[ap] == null || result.price < apPrices[ap].price) {
+            apPrices[ap] = result;
+            publish(ap, result);
           }
-          fresh.push(ap);
-        }
-      }
-      if (fresh.length) {
-        setFaresReady(prev => {
-          const next = { ...prev };
-          fresh.forEach(ap => { next[ap] = true; });
-          return next;
-        });
-      }
+        })
+        .catch(() => {});
+    const settleAirport = async (ap) => {
+      if (seededReady[ap]) return;
+      await Promise.all(origins.map(origin => quote(ap, origin)));
+      markReady(ap);
+    };
 
-      const friOnly = { dates: [departDate] };
-      const laterDates = { dates: [addDaysISO(departDate, 7), addDaysISO(departDate, 14)].filter(Boolean) };
-      const settleAirport = async (ap) => {
-        if (apPrices[ap] != null && fresh.includes(ap)) { markReady(ap); return; }
-        await Promise.all(origins.map(origin => quote(ap, origin, friOnly)));
-        if (!alive) return;
-        if (apPrices[ap] == null) {
-          await Promise.all(origins.map(origin => quote(ap, origin, laterDates)));
-        }
-        markReady(ap);
-      };
-      const fridayThenLater = (airports) => Promise.allSettled(airports.map(settleAirport));
-
-      // Priority airports first, one Friday request each. The +7/+14 retries
-      // and the rest of the catalog start after, so they don't sit in front
-      // of the cards on screen. 2s cap on the "loading" flag only.
-      await Promise.race([
-        fridayThenLater(priorityAps),
-        new Promise(resolve => setTimeout(resolve, 2000)),
-      ]);
+    // First 24 airports in catalog order are the opening list before scores
+    // exist. They take the semaphore ahead of the other ~140.
+    const priorityAps = [];
+    const seenAp = new Set();
+    for (const v of VENUES) {
+      if (seenAp.has(v.ap)) continue;
+      seenAp.add(v.ap);
+      priorityAps.push(v.ap);
+      if (priorityAps.length >= 24) break;
+    }
+    const remainingAps = uniqueAirports.filter(ap => !seenAp.has(ap));
+    (async () => {
+      await Promise.allSettled(priorityAps.map(settleAirport));
+      if (!alive) return;
+      await Promise.allSettled(remainingAps.map(settleAirport));
       if (!alive) return;
       setFlightsLoading(false);
-
-      fridayThenLater(remainingAps);
+      // Refresh prices that were already on screen. They do not go back to
+      // "Loading fares…". A newer fare replaces the cached one in place.
+      uniqueAirports.filter(ap => seededReady[ap]).forEach(ap => {
+        origins.forEach(origin => { quote(ap, origin); });
+      });
     })();
-    return () => { alive = false; };
-  }, [loading, profile.homeAirport, profile.homeAirport2]); // eslint-disable-line react-hooks/exhaustive-deps
+    return () => { alive = false; clearTimeout(deadline); };
+  }, [profile.homeAirport, profile.homeAirport2]);
 
   // Compute day offset from selected start date (0=today, 1=tomorrow, etc.)
   const scoreDayIndex = 0;
