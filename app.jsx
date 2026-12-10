@@ -14,7 +14,7 @@ if (typeof Sentry !== "undefined" && Sentry.init) {
 
 // Build stamp — bump in lockstep with sw.js CACHE_NAME on each ship.
 // Rendered in Profile footer so "what version am I on?" takes 1 second.
-const PEAKLY_BUILD = "20261210a";
+const PEAKLY_BUILD = "20261210b";
 
 // ─── Cloud sync (Supabase) — lazy-loaded ──────────────────────────────────────
 // Sync is "configured" when both URL + anon key are set. The Supabase JS lib
@@ -5542,6 +5542,24 @@ function _flightCacheRead(origin, dest, departDate) {
   } catch { return null; }
 }
 
+function readCachedFareMap(homeAirport, homeAirport2) {
+  const departDate = upcomingFridayISO(new Date());
+  const origins = [homeAirport || "JFK"];
+  if (homeAirport2) origins.push(homeAirport2);
+  const byAp = {};
+  for (const origin of origins) {
+    for (const v of VENUES) {
+      if (byAp[v.ap]) continue;
+      const hit = _flightCacheRead(origin, v.ap, departDate);
+      if (!hit || !fareIsShowable(hit.data && hit.data.departDate, hit.data && hit.data.returnDate)) continue;
+      byAp[v.ap] = hit.data;
+    }
+  }
+  const prices = {};
+  for (const v of VENUES) if (byAp[v.ap]) prices[v.id] = byAp[v.ap];
+  return prices;
+}
+
 function _flightCacheSet(origin, dest, data, departDate) {
   try {
     localStorage.setItem(_flightCacheKey(origin, dest, departDate), JSON.stringify({ data, ts: Date.now() }));
@@ -6392,7 +6410,7 @@ function getFlightApiStatus() { return _flightApiStatus; }
 // nothing for a 1GB box, and serializing at 3 was the single biggest
 // contributor to "prices take forever": with ~10 priority airports × up to
 // 2 home airports = ~20 requests all queuing 3-at-a-time behind each other.
-const _flightSem = { count: 0, max: 24, queue: [] };
+const _flightSem = { count: 0, max: 6, queue: [] };
 function _flightAcquire() {
   return new Promise(resolve => {
     if (_flightSem.count < _flightSem.max) { _flightSem.count++; resolve(); }
@@ -6463,53 +6481,38 @@ async function fetchTravelpayoutsPrice(origin, destination, departDate, returnDa
     : (departDate ? [departDate] : [""]);
 
   async function queryOnce(date) {
-    for (let attempt = 0; attempt < 2; attempt++) {
-      try {
-        const controller = new AbortController();
-        const timeout = setTimeout(() => controller.abort(), 4000);
-        let url = `${FLIGHT_PROXY}/api/flights`
-          + `?origin=${encodeURIComponent(origin)}`
-          + `&destination=${encodeURIComponent(destination)}`;
-        if (date) url += `&depart_date=${encodeURIComponent(date)}`;
-        if (returnDate) url += `&return_date=${encodeURIComponent(returnDate)}`;
-        const r = await fetch(url, { signal: controller.signal });
-        clearTimeout(timeout);
-        if (r.status === 429 || r.status >= 500) {
-          if (attempt < 1) {
-            await new Promise(res => setTimeout(res, 250));
-            continue;
-          }
-          _flightApiStatus = "down";
-          return null;
-        }
-        if (!r.ok) { _flightApiStatus = "down"; return null; }
-        const json = await r.json();
-        if (!json.success) { _flightApiStatus = "down"; return null; }
-        _flightApiStatus = "live";
-        const destData = json.data?.[destination];
-        if (!destData) return null;
-        const entries = Object.values(destData)
-          .filter(d => d && typeof d.price === "number" && d.price > 0)
-          .map(d => ({
-            price: Math.round(d.price),
-            foundAt: d.found_at || new Date().toISOString(),
-            departDate: d.depart_date || date || null,
-            returnDate: d.return_date || returnDate || null,
-          }))
-          .filter(d => fareIsShowable(d.departDate, d.returnDate));
-        if (entries.length === 0) return null;
-        return entries.reduce((a, b) => a.price <= b.price ? a : b);
-      } catch (err) {
-        if (attempt < 1 && err.name !== "AbortError") {
-          await new Promise(res => setTimeout(res, 250));
-          continue;
-        }
-        _flightApiStatus = "down";
-        console.warn("[Peakly] Flight API error:", err.name, err.message);
-        return null;
-      }
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 4000);
+    try {
+      let url = `${FLIGHT_PROXY}/api/flights`
+        + `?origin=${encodeURIComponent(origin)}`
+        + `&destination=${encodeURIComponent(destination)}`;
+      if (date) url += `&depart_date=${encodeURIComponent(date)}`;
+      if (returnDate) url += `&return_date=${encodeURIComponent(returnDate)}`;
+      const r = await fetch(url, { signal: controller.signal });
+      if (!r.ok) { _flightApiStatus = "down"; return null; }
+      const json = await r.json();
+      if (!json.success) { _flightApiStatus = "down"; return null; }
+      _flightApiStatus = "live";
+      const destData = json.data?.[destination];
+      if (!destData) return null;
+      const entries = Object.values(destData)
+        .filter(d => d && typeof d.price === "number" && d.price > 0)
+        .map(d => ({
+          price: Math.round(d.price),
+          foundAt: d.found_at || new Date().toISOString(),
+          departDate: d.depart_date || date || null,
+          returnDate: d.return_date || returnDate || null,
+        }))
+        .filter(d => fareIsShowable(d.departDate, d.returnDate));
+      if (entries.length === 0) return null;
+      return entries.reduce((a, b) => a.price <= b.price ? a : b);
+    } catch (err) {
+      _flightApiStatus = "down";
+      return null;
+    } finally {
+      clearTimeout(timeout);
     }
-    return null;
   }
 
   await _flightAcquire();
@@ -13447,10 +13450,14 @@ function App() {
   const [wxData,       setWxData]       = useState({});
   const [marData,      setMarData]      = useState({});
   const [loading,      setLoading]      = useState(true);
-  const [duffelPrices, setDuffelPrices] = useState({});
-  // Airport codes whose fare request has finished (or a fresh cache hit).
-  // Until then the card shows "Loading fares…", not a bare number.
-  const [faresReady, setFaresReady] = useState({});
+  const [duffelPrices, setDuffelPrices] = useState(() => {
+    try {
+      const p = JSON.parse(localStorage.getItem("peakly_profile") || "{}");
+      return readCachedFareMap(p.homeAirport || "JFK", p.homeAirport2 || "");
+    } catch { return {}; }
+  });
+  // True only while the background fare refresh is still walking the catalog.
+  // Cards do not wait on it: they already show a cached fare or the estimate.
   const [flightsLoading, setFlightsLoading] = useState(true);
   // Default ≤6hr flight: aligns "spontaneous weekend" with realistic flight
   // times. Globe-spanning results from a "this weekend" app defeat the brand
@@ -13725,17 +13732,9 @@ function App() {
     return () => clearInterval(interval);
   }, [fetchInitialWeather]);
 
-  // Fares start with the app, not after weather. Measured on the previous
-  // build: the first on-screen price was an estimate at 3.2s, and cards were
-  // still on "Loading fares…" at 11s. The fetch waited for the first weather
-  // batch, then a miss held its slot through two more date calls, and the
-  // card label waited for that airport to finish. The proxy already returns
-  // the nearest fare within 21 days on the Friday query, so those extra
-  // rounds were a second and third request for the same answer.
-  //
-  // A fare saved on this phone (fresh or up to a day old) paints immediately
-  // and refreshes behind it. At 5 seconds every card still waiting becomes
-  // the labeled estimate. A live fare that arrives later replaces it.
+  // Prices are already on the card (cache or ~$ estimate). This only upgrades
+  // them. One try, 4s abort, 6 at a time, and results are applied in batches
+  // so a slow Travelpayouts round cannot hold a spinner or flood the WebView.
   useEffect(() => {
     let alive = true;
     const apToVenues = {};
@@ -13743,55 +13742,28 @@ function App() {
       if (!apToVenues[v.ap]) apToVenues[v.ap] = [];
       apToVenues[v.ap].push(v.id);
     });
-    const uniqueAirports = Object.keys(apToVenues);
     const origins = [profile.homeAirport || "JFK"];
     if (profile.homeAirport2) origins.push(profile.homeAirport2);
     const departDate = upcomingFridayISO(new Date());
-    const apPrices = {};
-    const seeded = {};
-    const seededReady = {};
-    for (const ap of uniqueAirports) {
-      for (const origin of origins) {
-        const hit = _flightCacheRead(origin, ap, departDate);
-        if (!hit || !fareIsShowable(hit.data.departDate, hit.data.returnDate)) continue;
-        if (apPrices[ap] == null || hit.data.price < apPrices[ap].price) {
-          apPrices[ap] = hit.data;
-          (apToVenues[ap] || []).forEach(id => { seeded[id] = hit.data; });
-          seededReady[ap] = true;
-        }
-      }
-    }
-    setDuffelPrices(seeded);
-    setFaresReady(seededReady);
-    setFlightsLoading(uniqueAirports.some(ap => !seededReady[ap]));
+    setDuffelPrices(readCachedFareMap(profile.homeAirport, profile.homeAirport2));
+    setFlightsLoading(true);
 
+    const apPrices = {};
+    const buffered = {};
+    let flushHandle = null;
+    const flush = () => {
+      if (flushHandle) { clearTimeout(flushHandle); flushHandle = null; }
+      if (!alive) return;
+      const add = { ...buffered };
+      Object.keys(buffered).forEach(k => { delete buffered[k]; });
+      if (Object.keys(add).length === 0) return;
+      setDuffelPrices(prev => ({ ...prev, ...add }));
+    };
     const publish = (ap, data) => {
       if (!alive) return;
-      const venueIds = apToVenues[ap] || [];
-      if (venueIds.length === 0) return;
-      setDuffelPrices(prev => {
-        const next = { ...prev };
-        venueIds.forEach(venueId => { next[venueId] = data; });
-        return next;
-      });
+      (apToVenues[ap] || []).forEach(id => { buffered[id] = data; });
+      if (!flushHandle) flushHandle = setTimeout(flush, 400);
     };
-    const markReady = (aps) => {
-      if (!alive) return;
-      const list = Array.isArray(aps) ? aps : [aps];
-      setFaresReady(prev => {
-        let changed = false;
-        const next = { ...prev };
-        list.forEach(ap => {
-          if (!next[ap]) { next[ap] = true; changed = true; }
-        });
-        return changed ? next : prev;
-      });
-    };
-    const deadline = setTimeout(() => {
-      markReady(uniqueAirports);
-      setFlightsLoading(false);
-    }, 5000);
-
     const quote = (ap, origin) =>
       fetchTravelpayoutsPrice(origin, ap, departDate, undefined, { dates: [departDate] })
         .then(result => {
@@ -13802,36 +13774,31 @@ function App() {
           }
         })
         .catch(() => {});
-    const settleAirport = async (ap) => {
-      if (seededReady[ap]) return;
-      await Promise.all(origins.map(origin => quote(ap, origin)));
-      markReady(ap);
-    };
 
-    // First 24 airports in catalog order are the opening list before scores
-    // exist. They take the semaphore ahead of the other ~140.
     const priorityAps = [];
     const seenAp = new Set();
     for (const v of VENUES) {
       if (seenAp.has(v.ap)) continue;
       seenAp.add(v.ap);
       priorityAps.push(v.ap);
-      if (priorityAps.length >= 24) break;
+      if (priorityAps.length >= 18) break;
     }
-    const remainingAps = uniqueAirports.filter(ap => !seenAp.has(ap));
+    const remainingAps = Object.keys(apToVenues).filter(ap => !seenAp.has(ap));
+    const done = setTimeout(() => { if (alive) setFlightsLoading(false); }, 5000);
     (async () => {
-      await Promise.allSettled(priorityAps.map(settleAirport));
+      await Promise.allSettled(priorityAps.map(ap => Promise.all(origins.map(origin => quote(ap, origin)))));
       if (!alive) return;
-      await Promise.allSettled(remainingAps.map(settleAirport));
+      flush();
+      await Promise.allSettled(remainingAps.map(ap => Promise.all(origins.map(origin => quote(ap, origin)))));
       if (!alive) return;
+      flush();
       setFlightsLoading(false);
-      // Refresh prices that were already on screen. They do not go back to
-      // "Loading fares…". A newer fare replaces the cached one in place.
-      uniqueAirports.filter(ap => seededReady[ap]).forEach(ap => {
-        origins.forEach(origin => { quote(ap, origin); });
-      });
     })();
-    return () => { alive = false; clearTimeout(deadline); };
+    return () => {
+      alive = false;
+      clearTimeout(done);
+      if (flushHandle) clearTimeout(flushHandle);
+    };
   }, [profile.homeAirport, profile.homeAirport2]);
 
   // Compute day offset from selected start date (0=today, 1=tomorrow, etc.)
@@ -13909,7 +13876,11 @@ function App() {
     return {
       ...v,
       conditionScore: score, conditionLabel: label, period, flight, bestWindow, flightsLoading,
-      farePending: !faresReady[v.ap],
+      // The number is always on the card. A saved fare or the typical-price
+      // estimate renders on the first paint; a live fare replaces it later.
+      // Gating this on a timer left iPhone cards on "Loading fares…" past 10s
+      // whenever that timer was reset or the WebView was busy.
+      farePending: false,
       uv,
       weekendScore: wknd.score,
       // Confidence-discounted ranking value. The DISPLAYED score stays honest
@@ -13932,7 +13903,7 @@ function App() {
       dealPriceRatio: deal.priceRatio,
       dealIsEstimate: deal.isEstimate,
     };
-  }), [wxData, marData, duffelPrices, faresReady, profile.homeAirport, profile.homeAirport2, scoreDayIndex, flightsLoading]);
+  }), [wxData, marData, duffelPrices, profile.homeAirport, profile.homeAirport2, scoreDayIndex, flightsLoading]);
 
   const firingCount = React.useMemo(() => listings.filter(l => l.conditionScore >= 90).length, [listings]);
 
