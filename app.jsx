@@ -7127,6 +7127,56 @@ const AIRPORT_COORDS = {
   AGP:{lat:36.6749,lon:-4.4993},   // Malaga Airport (Spain)
   AKL:{lat:-37.0082,lon:174.7850}, // Auckland International (New Zealand)
   GRU:{lat:-23.4356,lon:-46.4731}, // São Paulo Guarulhos (Brazil)
+  // US secondary hubs (P1 fix 2026-12-10 — added to unblock Max Flight Hours filter for these home airports)
+  OAK:{lat:37.7213,lon:-122.2208}, MCI:{lat:39.2976,lon:-94.7139},  RSW:{lat:26.5362,lon:-81.7552},
+  SAV:{lat:32.1276,lon:-81.2021},  BUR:{lat:34.2007,lon:-118.3585}, CLT:{lat:35.2140,lon:-80.9431},
+  CVG:{lat:39.0488,lon:-84.6678},  TUS:{lat:32.1161,lon:-110.9410}, SDF:{lat:38.1744,lon:-85.7360},
+  PBI:{lat:26.6832,lon:-80.0956},  PWM:{lat:43.6462,lon:-70.3093},  GRR:{lat:42.8808,lon:-85.5228},
+  TYS:{lat:35.8138,lon:-83.9940},  CRW:{lat:38.3731,lon:-81.5932},
+  // Canada
+  YYZ:{lat:43.6777,lon:-79.6248},  YUL:{lat:45.4706,lon:-73.7408},  YEG:{lat:53.3097,lon:-113.5827},
+  YOW:{lat:45.3225,lon:-75.6692},
+  // UK & Ireland
+  LHR:{lat:51.4700,lon:-0.4543},   LGW:{lat:51.1537,lon:-0.1821},   MAN:{lat:53.3537,lon:-2.2750},
+  EDI:{lat:55.9500,lon:-3.3725},   DUB:{lat:53.4213,lon:-6.2701},   CWL:{lat:51.3967,lon:-3.3433},
+  // Continental Europe — major hubs
+  AMS:{lat:52.3086,lon:4.7639},    CDG:{lat:49.0097,lon:2.5479},    FRA:{lat:50.0379,lon:8.5622},
+  MUC:{lat:48.3537,lon:11.7750},   BER:{lat:52.3667,lon:13.5033},   FCO:{lat:41.8003,lon:12.2389},
+  MXP:{lat:45.6306,lon:8.7281},    MAD:{lat:40.4719,lon:-3.5626},   BCN:{lat:41.2971,lon:2.0785},
+  OPO:{lat:41.2481,lon:-8.6814},   VIE:{lat:48.1103,lon:16.5697},   PRG:{lat:50.1008,lon:14.2600},
+  BUD:{lat:47.4298,lon:19.2611},   WAW:{lat:52.1657,lon:20.9671},   CPH:{lat:55.6180,lon:12.6560},
+  ARN:{lat:59.6519,lon:17.9186},   HEL:{lat:60.3172,lon:24.9633},   KEF:{lat:63.9850,lon:-22.6056},
+  ATH:{lat:37.9364,lon:23.9445},   IST:{lat:41.2608,lon:28.7418},
+  // Atlantic Islands (Azores/Madeira/Corsica)
+  FAE:{lat:62.0564,lon:-7.2772},   FNC:{lat:32.6979,lon:-16.7745},  PDL:{lat:37.7412,lon:-25.6979},
+  AJA:{lat:41.9236,lon:8.8028},
+  // France — southwest
+  BOD:{lat:44.8283,lon:-0.7156},
+  // Italy / Greece islands
+  PSA:{lat:43.6839,lon:10.3927},   ZTH:{lat:37.7509,lon:20.8843},   SCQ:{lat:42.8963,lon:-8.4151},
+  // East Africa — Tanzania/Kenya safari gateways (Kilimanjaro / Fitzgerald)
+  JRO:{lat:-3.4294,lon:37.0694},   FTE:{lat:-50.2803,lon:-72.0531},
+  // Australia — Perth / Brisbane
+  BNE:{lat:-27.3842,lon:153.1175},
+  // Asia — major hubs
+  KIX:{lat:34.4272,lon:135.2440},  ICN:{lat:37.4602,lon:126.4407},  HKG:{lat:22.3080,lon:113.9185},
+  SIN:{lat:1.3644,lon:103.9915},   BKK:{lat:13.6900,lon:100.7501},  KTM:{lat:27.6966,lon:85.3591},
+  DEL:{lat:28.5562,lon:77.1000},   BOM:{lat:19.0896,lon:72.8656},
+  // Middle East
+  DXB:{lat:25.2532,lon:55.3657},   AUH:{lat:24.4330,lon:54.6511},   DOH:{lat:25.2609,lon:51.6138},
+  TLV:{lat:32.0114,lon:34.8867},   AMM:{lat:31.7226,lon:35.9932},
+  // Africa
+  JNB:{lat:-26.1392,lon:28.2460},  NBO:{lat:-1.3192,lon:36.9275},   CMN:{lat:33.3675,lon:-7.5898},
+  // South America
+  EZE:{lat:-34.8222,lon:-58.5358}, CUZ:{lat:-13.5357,lon:-71.9388}, BOG:{lat:4.7016,lon:-74.1469},
+  MEX:{lat:19.4363,lon:-99.0721},  PTY:{lat:9.0714,lon:-79.3835},   HAV:{lat:22.9892,lon:-82.4091},
+  ZIH:{lat:17.6014,lon:-101.4605}, MZT:{lat:23.1614,lon:-106.2659}, AQP:{lat:-16.3411,lon:-71.5831},
+  // Tasmania
+  LST:{lat:-41.5453,lon:147.2141},
+  // Bhutan
+  PBH:{lat:27.4030,lon:89.4660},
+  // Guatemala jungle gateway (Petén / Flores)
+  GPI:{lat:14.5833,lon:-91.5833},
 };
 
 // ─── Great-circle flight time estimate ────────────────────────────────────────
