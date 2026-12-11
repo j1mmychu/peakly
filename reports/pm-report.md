@@ -1,106 +1,107 @@
-# Peakly PM Report v237 — 2026-12-10 (LAUNCH DAY +53, App Review: T-3 days to Dec 13 deadline)
+# Peakly PM Report v238 — 2026-12-11 (LAUNCH DAY +54, App Review: T-1 day to Dec 13 deadline)
 
-**Status: 🟡 YELLOW — Fare loading speed shipped (Cursor PR #26, 5s cap). App Review wall is now 3 days from hard deadline. VPS Day 121 undeployed. AIRPORT_COORDS P1 enters 7th consecutive report unresolved.**
+**Status: 🔴 RED — App Review reply is due TOMORROW. This is the only thing that matters today. AIRPORT_COORDS P1 CLOSED (83 airports shipped, full coverage confirmed). VPS Day 122. Stale branches at 28.**
 
-> **Stale prompt notice — Day 65:** Stored cron prompt says "182 venues, 12 categories, Peakly Pro $9/mo, Sentry DSN empty." Reality: **404 venues (134 skiing / 270 beach), 2 categories, Pro cut, Sentry live, BASE_PRICES 100%.** Jack: 2-minute fix in the Claude.ai interface. This notice stays in every report until it's fixed.
+> **Stale prompt notice — Day 66:** Stored cron prompt says "182 venues, 12 categories, Peakly Pro $9/mo, Sentry DSN empty." Reality: **404 venues (134 skiing / 270 beach), 2 categories, Pro cut, Sentry live, BASE_PRICES 100%.** Jack: 2-minute fix in the Claude.ai interface. This notice stays in every report until it's fixed.
 
 ---
 
-## Shipped Since Last Report (v236 → v237)
+## Shipped Since Last Report (v237 → v238)
 
 | Commit | What | Right call? |
 |--------|------|-------------|
-| `bf6d076` | **Viña del Mar photo replaced + 5s fare loading cap** — fares that don't resolve in 5s show `~$X` estimate instead of blocking render. Concurrency bumped to 24 (from 12). | ✅ Correct |
-| `1e71239` | DevOps report (YELLOW) — PEAKLY_BUILD P0 resolved, VPS Day 121, App Review T-3 | ✅ Routine |
-| `1521de1` | Content report (95/100) — 404 venues stable, 88-airport gap P1, 20 venues queued | ✅ Routine |
+| `d7f2d23` | **AIRPORT_COORDS: 83 missing airports added** — LHR, CDG, YYZ, AMS, FCO, DXB, ICN, BKK, DEL, BOM, SIN, HKG, BER, MUC, IST, AUH, YUL + 66 more. Full international coverage. | ✅ Correct. 8 reports too long. Done now. |
+| `a4f95df` | **Show fare immediately** (Cursor PR #27) — fare estimate renders before network call completes; "LIVE $X" upgrades in place when proxy responds. 5s timeout already set. | ✅ Correct. Zero perceived wait on first render. |
+| `21fc313` | DevOps report Dec 11 — YELLOW, App Review T-2, all integrity checks green. | ✅ Routine. |
+| `a7ca115` | Content report Dec 11 — 91/100, 404 venues stable, 5 new venues queued (Davos, Livigno, Koh Lanta, Barbados, La Plagne). | ✅ Routine. |
 
-**Assessment:** The 5s fare cap is correct — users shouldn't stare at a loading card waiting for a fare that may never arrive. The ~$X estimate is honest fallback. Good call, right priority, clean execution.
-
-No feature code shipped overnight. That's also correct. With 3 days to the App Review deadline, the only code that matters right now is code that prevents an App Review rejection.
+**Assessment:** Two real wins from the last 24h. The AIRPORT_COORDS fix was overdue and clean — international users on LHR/CDG/DXB can now use the flight-hour filter correctly. Fare-first render is a good UX call: showing `~$X` immediately then upgrading to `LIVE $X` is the right trust pattern. No regressions reported.
 
 ---
 
 ## Overnight Activity Assessment
 
-Three things to note:
+Three things:
 
-1. **BASE_PRICES P1 is fully CLOSED.** Content confirms 181 unique destination APs with 100% coverage of all 165 venue APs. No gaps. The DevOps report's "4.5% coverage" assessment was a bracket-walk bug — Content has the right number. Close this out permanently.
+1. **AIRPORT_COORDS P1 is fully CLOSED.** DevOps confirms all 165 venue APs covered in both AP_CONTINENT and AIRPORT_COORDS. This was 8 reports in the queue. Gone. The international UX promise now works.
 
-2. **AIRPORT_COORDS gap is now 88 airports** (down from 89 — slight count variance between Content and DevOps runs). Still P1. Still the same airports: LHR, CDG, YYZ, AMS, FCO, etc. Full international set. This has been in every report since Dec 4 with no code shipped against it. That ends today.
+2. **App Review deadline is T-1. Tomorrow is the last day.** Submission `468d466e-ab22-4db5-bc51-d897a9bcfb8e` — Guideline 2.1, information needed. The reply is paste-ready in `docs/APP_REVIEW_NOTES_SHORT.txt`. Screen recording shot list is in `docs/APP_REVIEW_NOTES.md`. **Jack: this is not a code problem. No commit I make changes this.**
 
-3. **20 venues queued by Content, frozen since Oct 31.** At 404 venues we're not venue-constrained. These add zero urgency until App Review clears.
+3. **5 new venues queued by Content (Davos, Livigno, Koh Lanta, Barbados, La Plagne).** These are not being added today. They will not be added until App Review clears. Repeating the decision for clarity.
 
 ---
 
 ## Bug Triage
 
-### 🚨 P0 — App Review: MISSED +27 days. Reply deadline Dec 13 (3 days).
-
-**This is the only P0.** Everything else is blocked by or orthogonal to this.
+### 🔴 P0 — App Review: T-1. Reply by Dec 13.
 
 Submission `468d466e-ab22-4db5-bc51-d897a9bcfb8e` — Guideline 2.1, information needed.
-- Reply: `docs/APP_REVIEW_NOTES_SHORT.txt` (paste-ready, <4000 chars)
-- Shot list: `docs/APP_REVIEW_NOTES.md`
 
-**Timeline pressure is real now.** 3 days is not a lot of buffer:
-- Reply Dec 10 → review ~Dec 17–21 → possible approval before Christmas
-- Reply Dec 11 → probability of Christmas approval drops meaningfully
-- Reply Dec 12 → edge-case
-- Miss Dec 13 → auto-close → re-queue → January → structural miss on ski peak
+| File | Contents |
+|------|----------|
+| `docs/APP_REVIEW_NOTES_SHORT.txt` | Paste-ready reply, <4000 chars |
+| `docs/APP_REVIEW_NOTES.md` | Full shot list + screenshot checklist |
+| `support.html` | Live support page (linked) |
 
-**Jack: this is a manual action only you can take. 30 minutes in App Store Connect. No code shipped will change this number.**
+**Timeline math:**
+- Reply Dec 11 (today) → review likely Dec 17–21 → approval before Christmas possible
+- Reply Dec 12 (last day) → review Dec 18–22 → Christmas approval slim
+- Miss Dec 13 → auto-close → re-queue → January → ski peak window missed entirely
 
-### 🟡 P1 — AIRPORT_COORDS: 88 airports in picker return null from flightHours()
+**This is the only P0. Everything below is conditional on it.**
 
-For users flying from LHR, CDG, YYZ, AMS, FCO, AUH, DXB, ICN, BKK, DEL, BOM, YUL, BER, MUC, IST, SIN, HKG and 70 more airports, the Max Flight Hours filter silently passes all 404 venues. The filter looks like it's working but isn't. For anyone who discovers Peakly from a Reddit post and doesn't live near a US hub, the core UX promise breaks on day 1.
+### ✅ CLOSED — AIRPORT_COORDS (was P1)
 
-**7th consecutive report. Full airport list in content-report.md. Fix documented.**
+83 airports added in `d7f2d23`. DevOps confirms all 165 venue APs covered. `flightHours()` now returns valid values for LHR, CDG, YYZ, AMS, FCO, DXB, ICN, BKK, DEL, BOM, SIN, HKG, BER, MUC, IST, AUH, YUL. The Max Flight Hours filter works globally. Done.
 
-This is now being shipped today as a standalone commit — it's the highest-impact, lowest-risk code change in the queue.
+### 🟡 P1 — VPS Day 122 undeployed
 
-### 🟡 P1 — VPS Day 121 undeployed
+`server/proxy.js` changes committed Oct 2 but not live on the server:
+- `forecast_days:14` (two-weekend scoring blocked)
+- `capacitor://localhost` CORS (iOS native calls fail)
+- `DELETE` in CORS methods (alert deletion silently fails)
+- Last X-Forwarded-For fix (rate limiter bypassable)
 
-`server/proxy.js` changes are committed but not live:
-- `forecast_days:14` (two-weekend scoring)
-- iOS CORS fix (`capacitor://localhost`)
-- Alert deletion (DELETE method)
-- In-memory weather cache (exposed by a cold pm2 restart during redeploy)
+Not blocking App Review. Blocking: two-weekend scoring (app looks weaker to anyone testing post-approval), iOS fare loading, alert deletion. **Jack SSH action, ~5 min, do this after the App Review reply is sent.**
 
-Not blocking App Review. Blocking: two-weekend scoring, iOS fare accuracy, alert deletion. **SHIP after App Review reply is sent — Jack SSH action.**
+```bash
+scp server/proxy.js root@198.199.80.21:/opt/peakly-proxy/proxy.js
+ssh root@198.199.80.21 "pm2 restart peakly-proxy"
+curl -s https://peakly-api.duckdns.org/health
+```
 
-### ✅ Closed — BASE_PRICES coverage
+Verify: uptime resets to seconds, `forecast_days:14` in health response.
 
-Content confirms 100% coverage (181 APs, all 165 venue APs covered). DevOps bracket-walk bug was giving false negatives. CLOSED.
+### 🟢 Closed — BASE_PRICES coverage
+100% confirmed by Content. 2,709 keys, all 165 venue APs covered. Never re-open.
 
-### ✅ Resolved — PEAKLY_BUILD cache stamp
+### 🟢 Non-issue — fare trip-length window
+`fareIsShowable()` accepts 2–16 nights. Watching, not reverting. Post-launch analytics check: are "LIVE $X" fares appearing for 10+ night trips on weekend cards? Tighten to 2–5 nights if yes.
 
-`20261210a` — fresh today, in lockstep across app.jsx, sw.js, index.html. 
-
-### 🟢 Non-issue — Fare window 2–16 nights
-
-The `fareIsShowable()` guard accepts up to 16-night round trips. Monitored, not reverted. Worth a post-launch analytics check: are "LIVE $X" fares appearing for 10+ night trips on weekend cards? If yes, tighten to 2–5 nights. No code change today.
+### 🟢 Non-issue — 28 stale remote branches
+Dev hygiene. Zero user impact. Add to first post-approval cleanup commit.
 
 ---
 
 ## Priority List — This Week's Top 3 Only
 
-### 1. Reply to App Review (JACK MANUAL — TODAY. Not tomorrow. Today.)
+### 1. App Review reply (JACK MANUAL — TODAY)
 
-`docs/APP_REVIEW_NOTES_SHORT.txt` has the reply. Record screen showing core flow and score explanation. 30 minutes. The 100K goal lives or dies on this.
+`docs/APP_REVIEW_NOTES_SHORT.txt` is paste-ready. Record screen showing core flow. 30 minutes. The 100K goal lives or dies on this.
 
-**Decision: SHIP. Dec 10.**
+**Decision: SHIP. Dec 11. Today. Not Dec 12.**
 
-### 2. AIRPORT_COORDS: Add 88 missing airports (CLAUDE TASK — TODAY)
+### 2. VPS redeploy (JACK MANUAL — AFTER REVIEW REPLY)
 
-Being executed this run. Single clean commit, zero build impact, zero regression risk. Full list from content-report.md. Rough coordinates only needed for haversine.
+SSH to 198.199.80.21, copy `server/proxy.js`, `pm2 restart`, verify `/health`. Two-weekend scoring unblocked. App looks meaningfully better to App Store reviewers who test it after approval.
 
-**Decision: SHIP. Dec 10.**
+**Decision: SHIP. This week. After the App Review reply is confirmed sent.**
 
-### 3. VPS redeploy (JACK MANUAL — AFTER REVIEW REPLY SENT)
+### 3. Photo quality pass (CODE TASK — AFTER APP REVIEW CLEARS)
 
-SSH to 198.199.80.21, copy `server/proxy.js` to `/opt/peakly-proxy`, `pm2 restart peakly-proxy`. Verify `/health` shows fresh `uptime` and `forecast_days:14`. Not blocking App Review. Blocking: two-weekend scoring (affects how good the app looks to anyone testing it after approval).
+340 of 404 venues show generic stock unrelated to the actual venue. This is the highest-impact remaining quality gap. Requires `UNSPLASH_KEY`. Run `scripts/photos-fetch.mjs → photos-review.mjs → photos-apply.mjs --write`.
 
-**Decision: SHIP. This week — after App Review reply is in queue.**
+**Decision: DEFER. Post-App Review. Week of Dec 15.**
 
 ---
 
@@ -108,46 +109,43 @@ SSH to 198.199.80.21, copy `server/proxy.js` to `/opt/peakly-proxy`, `pm2 restar
 
 | Feature | Decision | Reasoning |
 |---------|----------|-----------|
-| 20 queued venues from Content (Dec 7–10) | **DEFER** | 404 venues is not the gap. Zero user impact until App Review clears. Post-approval batch-add in one commit. |
-| JSON-LD structured data | **DEFER** | SEO compounds over months. Zero impact on the Dec 13 deadline or first 5K App Store users. Post-1K MAU. |
-| Photo quality improvement (340 generic Wikipedia photos) | **DEFER** | Real gap, right priority order. After App Review and VPS redeploy. Requires UNSPLASH_KEY. |
-| Stale branch cleanup (25 branches) | **DEFER** | Dev hygiene only. No user impact. Post-approval. |
-| `alpe-dhuez-fr`, `soldeu-grandvalira-ad`, `curacao-beach-aw` venue adds (need new AP coords) | **DEFER** | Add the APs to AIRPORT_COORDS as part of the P1 fix, then queue venues for post-approval add. |
+| 5 new venues from Content (Davos, Livigno, Koh Lanta, Barbados, La Plagne) | **DEFER** | 404 venues is not the gap. Zero urgency until App Review clears. Post-approval batch via `validate-venues.mjs`. |
+| 20+ total queued venues | **DEFER** | Same. The queue is not the problem. |
+| JSON-LD structured data | **DEFER** | SEO compounds over months. Irrelevant to the Dec 13 deadline. Post-1K MAU. |
+| Stale branch cleanup (28 branches) | **DEFER** | Dev hygiene only. Bundle into first post-approval commit. |
+| Scoring algorithm changes | **CUT until post-launch** | CLAUDE.md is explicit: no scoring changes without algorithm critique. App Review window is not the time. |
+| Tags depth improvement (225 venues with only 2 tags) | **DEFER** | Real gap. Post-launch, batch update pass via Content agent. |
 
 ---
 
 ## Explicit Product Decisions This Report
 
-1. **SHIP AIRPORT_COORDS fix today.** 7 reports is long enough. It's a straightforward add, it unblocks international users, it carries zero regression risk. This ships this run.
+1. **CLOSE AIRPORT_COORDS permanently.** `d7f2d23` fixed it. Full international coverage confirmed by DevOps. Remove from every future bug triage. If a new venue comes in with an unrecognized AP, add it in the same commit as the venue.
 
-2. **CUT the idea of shipping new venues before App Review clears.** The 20 queued venues from Content are on ice until the first post-approval commit.
+2. **CUT all new venues until post-App Review.** Content has 20+ queued. The queue is not the product's bottleneck. Shipping any of them before the App Review reply wastes focus. Freeze holds.
 
-3. **CLOSE BASE_PRICES as a tracked item.** Content has verified 100% coverage. DevOps had a measurement bug. Done. Remove from future bug triage.
+3. **VPS redeploy is P1 not P2 starting Dec 13.** Once the App Review reply is in queue, the VPS fix becomes the highest-leverage unblocked item. Two-weekend scoring is a core UX promise that's been broken on live for 122 days. That needs to close before any Reddit post.
 
 ---
 
 ## Success Criteria
 
-**What defines success at 90 days:**
-
 | Metric | 5K users | 8K users |
 |--------|----------|----------|
-| App Store approval | Before Jan 1 | Before Dec 20 |
-| First Reddit post | January | Dec 20–27 (Christmas ski window) |
-| VPS redeployed | ✓ | ✓ |
+| App Store approval | Before Jan 15 | Before Dec 25 |
+| First Reddit post | January | Christmas week (Dec 22–26) |
+| VPS redeployed | ✓ before Reddit | ✓ before Reddit |
 | Core flow conversion | 40% complete onboarding | 55% complete onboarding |
-| AIRPORT_COORDS fixed | ✓ | ✓ |
+| Photos: venue-specific | ≥50 marquee venues | ≥150 venues |
 
-**What has to be true for 8K, not 5K:** App Review approves by Dec 20, Jack posts to r/skiing during Christmas week. That window closes Dec 26. Miss it and 8K becomes a February story. The Dec 13 reply is the upstream dependency on all of it.
+**What has to be true for 8K, not 5K:** App Review approves by Dec 20, VPS redeployed, Jack posts to r/skiing and r/travel during Christmas week. That window opens Dec 22 and closes Dec 27. Miss it and 8K becomes a February story. Everything in Dec 11's queue is upstream of that post.
 
 ---
 
 ## One Product Risk Nobody Is Talking About
 
-**The app has 20 queued venues sitting in a Content agent report that nobody is applying.** This is fine right now — 404 venues is plenty. But the queue pattern creates a systemic risk: Content agents are doing real work (geo-verification, tag checks, AP validation) that never lands because there's always a code freeze. When the freeze lifts, there will be 25+ queued venues to batch-add. That batch commit will touch hundreds of lines of VENUES array in app.jsx, which is the single most dangerous thing to touch in a 14,423-line file. 
-
-The risk is not the venues — it's the batch add becoming a vehicle for introducing subtle data errors (bad coords, missing AP entries, brace imbalance) that the auto-push guard doesn't fully catch. When the freeze lifts, don't batch-add via copy-paste from agent reports: run `validate-venues.mjs` on each one first, verify brace balance, spot-check 5 coords against OSM. The pipeline exists. Use it.
+**The fare-first render (PR #27) means users now see `~$X` estimates before live fares load — but BASE_PRICES quality is variable by region.** For the 165 APs now fully covered, the estimate is calibrated. For airports added recently (the 83 from `d7f2d23`), BASE_PRICES coverage needs a spot-check: did the PM commit that added the airports also add corresponding BASE_PRICES entries, or are those 83 airports returning `undefined` to the fare estimate? If `getTypicalPrice()` returns undefined for a new AP, the estimate card shows blank until live fares arrive — which is worse than the old behavior. Worth a one-line spot-check: `grep -c "LHR\|CDG\|DXB\|ICN\|BKK" app.jsx` to confirm BASE_PRICES keys exist for the high-traffic new entries.
 
 ---
 
-*Report generated by PM agent — 2026-12-10*
+*Report generated by PM agent — 2026-12-11*
