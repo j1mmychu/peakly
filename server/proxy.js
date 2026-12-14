@@ -195,25 +195,22 @@ async function _fetchMonthMatrixEntries(origin, destination, month) {
 const _fareCache = new Map();
 const FARE_TTL_MS = 30 * 60 * 1000;
 
-app.get('/api/flights', async (req, res) => {
-  const { origin, destination, depart_date, return_date } = req.query;
-
+async function lookupFare(origin, destination, depart_date, return_date) {
   if (!IATA_RE.test(origin || '') || !IATA_RE.test(destination || '')) {
-    return res.status(400).json({ success: false, error: 'origin and destination must be 3-letter IATA codes' });
+    return { status: 400, body: { success: false, error: 'origin and destination must be 3-letter IATA codes' } };
   }
   if (depart_date && !DATE_RE.test(depart_date)) {
-    return res.status(400).json({ success: false, error: 'depart_date must be YYYY-MM-DD' });
+    return { status: 400, body: { success: false, error: 'depart_date must be YYYY-MM-DD' } };
   }
   if (return_date && !DATE_RE.test(return_date)) {
-    return res.status(400).json({ success: false, error: 'return_date must be YYYY-MM-DD' });
+    return { status: 400, body: { success: false, error: 'return_date must be YYYY-MM-DD' } };
   }
 
   const month = depart_date ? depart_date.slice(0, 7) : currentMonthParam().slice(0, 7);
   const fareKey = `${origin}|${destination}|${depart_date || ""}|${return_date || ""}`;
   const fareHit = _fareCache.get(fareKey);
   if (fareHit && Date.now() - fareHit.ts < FARE_TTL_MS) {
-    res.setHeader("x-peakly-cache", "hit");
-    return res.json(fareHit.body);
+    return { status: 200, body: fareHit.body, cache: "hit" };
   }
 
   try {
@@ -232,8 +229,7 @@ app.get('/api/flights', async (req, res) => {
         }
         _fareCache.set(fareKey, { ts: Date.now(), body });
       }
-      res.setHeader("x-peakly-cache", "miss");
-      return res.json(body);
+      return { status: 200, body, cache: "miss" };
     };
 
     // Specific-date branch — round-trip only. Travelpayouts month-matrix often
@@ -371,7 +367,83 @@ app.get('/api/flights', async (req, res) => {
     });
   } catch (err) {
     console.error('[/api/flights] error:', err.message);
-    return res.status(500).json({ success: false, error: err.message });
+    return { status: 500, body: { success: false, error: err.message }, cache: "error" };
+  }
+}
+
+app.get('/api/flights', async (req, res) => {
+  const { origin, destination, depart_date, return_date } = req.query;
+  const out = await lookupFare(origin, destination, depart_date, return_date);
+  res.setHeader("x-peakly-cache", out.cache || "miss");
+  return res.status(out.status || 200).json(out.body);
+});
+
+// One round trip for the airports on screen. Cellular pays the handshake
+// once instead of once per card. Upstream calls stay capped at 6.
+app.post('/api/flights/batch', async (req, res) => {
+  const origin = req.body?.origin;
+  const depart_date = req.body?.depart_date || "";
+  const return_date = req.body?.return_date || "";
+  const destinations = Array.isArray(req.body?.destinations) ? req.body.destinations.slice(0, 12) : [];
+  if (!IATA_RE.test(origin || '') || destinations.length === 0) {
+    return res.status(400).json({ success: false, error: 'origin and destinations required' });
+  }
+  const results = {};
+  let cursor = 0;
+  async function worker() {
+    while (cursor < destinations.length) {
+      const destination = destinations[cursor++];
+      if (!IATA_RE.test(destination || '')) continue;
+      const out = await lookupFare(origin, destination, depart_date, return_date);
+      results[destination] = out.body;
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(6, destinations.length) }, () => worker()));
+  return res.json({ success: true, results });
+});
+
+// Magic-link sign-up. The iOS WebView's fetch to Supabase dies with WebKit's
+// "Load failed" (Cloudflare sets a Partitioned cookie on the auth response).
+// Node does the same POST and the phone only talks to this proxy.
+const SUPABASE_URL = process.env.SUPABASE_URL || 'https://wsoqcfwkvvemtlddcgfc.supabase.co';
+const SUPABASE_ANON_KEY = process.env.SUPABASE_ANON_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Indzb3FjZndrdnZlbXRsZGRjZ2ZjIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzc5Mjk3ODQsImV4cCI6MjA5MzUwNTc4NH0.cgmOuuuYOTSmvHThPH3V6veSUn3u64kEFphgSrbYlVA';
+const AUTH_REDIRECTS = new Set([
+  'capacitor://localhost/',
+  'capacitor://localhost/peakly/',
+  'https://j1mmychu.github.io/peakly/',
+  'https://peakly.app/',
+  'https://www.peakly.app/',
+  'http://localhost:8000/',
+  'http://127.0.0.1:8000/',
+]);
+app.post('/api/auth/otp', async (req, res) => {
+  const email = String(req.body?.email || '').trim();
+  const redirectTo = String(req.body?.redirectTo || 'capacitor://localhost/');
+  if (!email.includes('@') || email.length < 5 || email.length > 200) {
+    return res.status(400).json({ success: false, error: 'Enter a valid email' });
+  }
+  if (!AUTH_REDIRECTS.has(redirectTo)) {
+    return res.status(400).json({ success: false, error: 'That return address is not allowed' });
+  }
+  try {
+    const r = await fetch(`${SUPABASE_URL}/auth/v1/otp`, {
+      method: 'POST',
+      headers: {
+        apikey: SUPABASE_ANON_KEY,
+        Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ email, create_user: true, email_redirect_to: redirectTo }),
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!r.ok) {
+      console.error('[auth] otp upstream', r.status);
+      return res.status(502).json({ success: false, error: "Couldn't send the sign-in email. Try again in a moment." });
+    }
+    return res.json({ success: true });
+  } catch (err) {
+    console.error('[auth] otp', err.message);
+    return res.status(502).json({ success: false, error: "Couldn't reach sign-in. Check your connection and try again." });
   }
 });
 

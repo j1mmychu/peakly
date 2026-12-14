@@ -14,7 +14,7 @@ if (typeof Sentry !== "undefined" && Sentry.init) {
 
 // Build stamp — bump in lockstep with sw.js CACHE_NAME on each ship.
 // Rendered in Profile footer so "what version am I on?" takes 1 second.
-const PEAKLY_BUILD = "20261214c";
+const PEAKLY_BUILD = "20261214d";
 
 // ─── Cloud sync (Supabase) — lazy-loaded ──────────────────────────────────────
 // Sync is "configured" when both URL + anon key are set. The Supabase JS lib
@@ -7318,12 +7318,29 @@ function useCloudSync() {
     if (!email || !email.includes("@")) return { ok: false, error: "Enter a valid email" };
     setStatus("syncing");
     try {
-      // First sign-in attempt triggers the Supabase library load. After that
-      // the auth listener stays mounted for the rest of the session.
+      const redirectTo = (typeof window !== "undefined" && window.Capacitor?.isNativePlatform?.())
+        ? "capacitor://localhost/"
+        : (window.location.origin + (String(window.location.pathname || "").startsWith("/peakly") ? "/peakly/" : "/"));
+      const native = !!(typeof window !== "undefined" && window.Capacitor?.isNativePlatform?.());
+      if (native) {
+        const ctrl = new AbortController();
+        const timer = setTimeout(() => ctrl.abort(), 8000);
+        let response;
+        try {
+          response = await fetch(`${FLIGHT_PROXY}/api/auth/otp`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ email, redirectTo }),
+            signal: ctrl.signal,
+          });
+        } finally { clearTimeout(timer); }
+        const payload = await response.json().catch(() => null);
+        if (!response.ok || !payload?.success) {
+          throw new Error(payload?.error || "Couldn't send the sign-in email. Try again in a moment.");
+        }
+      } else {
       const client = await ensureSupabase();
       if (!client) throw new Error("Supabase failed to load");
-      // If we hadn't attached onAuthStateChange yet (cold-start), do it now
-      // so the magic-link callback flips the user state.
       if (!useCloudSync._authListenerAttached) {
         client.auth.onAuthStateChange((_evt, session) => {
           setUser(session?.user || null);
@@ -7331,18 +7348,23 @@ function useCloudSync() {
         });
         useCloudSync._authListenerAttached = true;
       }
-      const { error } = await client.auth.signInWithOtp({
-        email,
-        options: { emailRedirectTo: window.location.origin + "/peakly/" },
-      });
-      if (error) throw error;
+        const { error } = await client.auth.signInWithOtp({
+          email,
+          options: { emailRedirectTo: redirectTo },
+        });
+        if (error) throw error;
+      }
       setStatus("checking_email");
       logEvent("cloud_sync", { stage: "magic_link_sent" });
       return { ok: true };
     } catch (e) {
       setStatus("error");
-      logEvent("cloud_sync_error", { stage: "sign_in", message: String(e?.message || e) });
-      return { ok: false, error: String(e?.message || e) };
+      const raw = String(e?.message || e || "");
+      logEvent("cloud_sync_error", { stage: "sign_in", message: raw });
+      const friendly = /load failed|failed to fetch|networkerror|network request failed|aborted|timeout/i.test(raw)
+        ? "Couldn't reach sign-in. Check your connection and try again."
+        : (raw && raw.length < 140 && !/load failed/i.test(raw) ? raw : "Couldn't send the sign-in email. Try again in a moment.");
+      return { ok: false, error: friendly };
     }
   }, []);
 
@@ -7607,173 +7629,77 @@ function onPhotoError(e, title, category) {
 }
 
 // ─── listing card ─────────────────────────────────────────────────────────────
+function ScoreBadge({ score, ready }) {
+  const known = ready && typeof score === "number" && score > 0;
+  const v = known ? getGoVerdict(score) : { color: "#fff", bg: "rgba(0,0,0,0.45)" };
+  return (
+    <div aria-label={known ? `Score ${Math.round(score)}` : "Score unavailable"} style={{
+      position:"absolute", top:10, left:10,
+      minWidth:46, height:46, padding:"0 8px", borderRadius:14,
+      background:v.bg, color:v.color,
+      display:"flex", alignItems:"center", justifyContent:"center",
+      fontFamily:F, fontWeight:900, fontSize:20, letterSpacing:"-0.03em",
+      boxShadow:"0 2px 10px rgba(0,0,0,0.22)",
+    }}>{known ? Math.round(score) : "–"}</div>
+  );
+}
+function cardFareLine(flight) {
+  if (!flight) return "";
+  if (flight.noFly || flight.driveHours != null) {
+    const h = flight.driveHours != null ? Math.max(1, Math.round(flight.driveHours)) : null;
+    return h == null ? "No scheduled flights" : `Drive · ${h}h`;
+  }
+  if (!flight.from || flight.price == null) return "";
+  const qualifier = flight.live && !flight.weekendTrip && flight.nights
+    ? `${flight.nights}-night round trip`
+    : "round trip";
+  return flight.live ? `$${flight.price} ${qualifier}` : `~$${flight.price} ${qualifier}`;
+}
 function ListingCardImpl({ listing, wishlists, onToggle, onOpen, alertedIds, onAlertToggle, priority }) {
-  const saved = wishlists.includes(listing.id);
-  const alerted = !!(alertedIds && alertedIds.has(listing.id));
-  const [savedAnim, setSavedAnim] = useState(false);
-  const [shareCopied, setShareCopied] = React.useState(false);
+  const ready = listing.conditionLabel !== "Checking conditions…" && listing.conditionLabel !== "Conditions unavailable";
+  const fare = cardFareLine(listing.flight);
+  const bookable = listing.flight && listing.flight.from && !listing.flight.noFly && listing.flight.driveHours == null;
   return (
     <div className="card" onClick={() => onOpen && onOpen(listing)} style={{ borderRadius:16, overflow:"hidden", background:"#fff", boxShadow:"0 1px 6px rgba(0,0,0,0.08)" }}>
-      <div style={{ position:"relative", height:120, overflow:"hidden", borderRadius:16, background:listing.gradient }}>
+      <div style={{ position:"relative", height:148, overflow:"hidden", background:listing.gradient }}>
         {listing.photo ? (
           <img src={cardPhoto(listing.photo)} alt={listing.title} decoding="async" fetchPriority={priority ? "high" : "auto"}
             onError={e => onPhotoError(e, listing.title, listing.category)}
             style={{ position:"absolute", inset:0, width:"100%", height:"100%", objectFit:"cover" }} />
         ) : (
-          <div className="card-img" style={{
-            position:"absolute", inset:0, background:listing.gradient,
-            display:"flex", alignItems:"center", justifyContent:"center",
-          }}>
-            <span style={{ fontSize:72, opacity:0.22, filter:"blur(1px)" }}>{listing.icon}</span>
+          <div style={{ position:"absolute", inset:0, background:listing.gradient, display:"flex", alignItems:"center", justifyContent:"center" }}>
+            <span style={{ fontSize:72, opacity:0.22 }}>{listing.icon}</span>
           </div>
         )}
-        <div style={{ position:"absolute", inset:0, background:"linear-gradient(to top, rgba(0,0,0,0.55) 0%, transparent 52%)" }} />
-
-        {/* Share + Alert + Heart */}
-        <div style={{ position:"absolute", top:8, right:8, display:"flex", gap:4 }}>
-          <button className="heart pressable" onClick={e => { e.stopPropagation(); shareVenue(listing, () => { setShareCopied(true); setTimeout(() => setShareCopied(false), 1800); }); }} style={{
-            background: shareCopied ? "rgba(34,197,94,0.85)" : "rgba(0,0,0,0.35)", border:"none", borderRadius:"50%", fontSize:13,
-            width:32, height:32, display:"flex", alignItems:"center", justifyContent:"center", cursor:"pointer",
-            color:"white", fontWeight:700, fontFamily:F,
-          }}>
-            {shareCopied ? "✓" : "↑"}
-          </button>
-          {onAlertToggle && (
-            <button
-              className="heart pressable"
-              onClick={e => { e.stopPropagation(); onAlertToggle(listing); }}
-              aria-label={alerted ? "Alerts on — tap to remove" : "Alert me when this fires"}
-              title={alerted ? "Alerts on — we'll push you when it peaks" : "Tap to get alerted when this venue fires"}
-              style={{
-                background: alerted ? "rgba(2,132,199,0.92)" : "rgba(0,0,0,0.35)",
-                border:"none", borderRadius:"50%", fontSize:14,
-                width:32, height:32, display:"flex", alignItems:"center", justifyContent:"center",
-                cursor:"pointer", color:"white", fontFamily:F,
-                boxShadow: alerted ? "0 1px 4px rgba(2,132,199,0.4)" : "none",
-              }}>
-              🔔
-            </button>
-          )}
-          <button
-            className={"heart" + (savedAnim ? " heart-pop" : "")}
-            onClick={e => {
-              e.stopPropagation();
-              onToggle(listing.id);
-              if (!saved) { setSavedAnim(true); setTimeout(() => setSavedAnim(false), 400); }
-              haptic("medium");
-            }}
-            aria-label={saved ? "Remove from saved" : "Save venue"}
-            style={{
-              background:"none", border:"none", fontSize:20,
-              width:36, height:36, display:"flex", alignItems:"center", justifyContent:"center",
-              filter: saved ? "none" : "drop-shadow(0 1px 3px rgba(0,0,0,0.45))",
-            }}>
-            {saved ? "❤️" : "🤍"}
-          </button>
-        </div>
-
-        {/* Single-row chip overlay: verdict + flight price + condition.
-            All three pills share height 22px and gap 6px so the row reads as
-            one symmetrical bar across the top of the photo. TRENDING is no
-            longer a separate chip — when conditionScore >= 85 the verdict
-            pill itself goes warm-yellow with a 🔥 prefix. */}
-        {(() => {
-          const ready = listing.conditionLabel !== "Checking conditions…";
-          const v = ready ? getGoVerdict(listing.conditionScore) : null;
-          const hot = ready && listing.conditionScore >= 85;
-          const verdictBg = hot ? "rgba(234,179,8,0.92)" : (v ? v.bg : "rgba(255,255,255,0.18)");
-          const verdictColor = hot ? "#fff" : (v ? v.color : "#fff");
-          const verdictDot = hot ? "#fff" : (v ? v.color : "rgba(255,255,255,0.6)");
-          const verdictLabel = hot ? `🔥 ${v.label}` : (v ? v.label : "");
-          const PILL = {
-            height: 22, display: "inline-flex", alignItems: "center",
-            padding: "0 8px", borderRadius: 11, fontSize: 11, fontWeight: 700,
-            fontFamily: F, lineHeight: 1, gap: 5,
-            boxShadow: "0 1px 3px rgba(0,0,0,0.25)",
-          };
-          return (
-            <div style={{
-              position: "absolute", top: 8, left: 8, right: 116,
-              display: "flex", gap: 4, alignItems: "flex-start", flexWrap: "wrap",
-            }}>
-              {ready ? (
-                <div style={{ ...PILL, background: verdictBg, color: verdictColor, flexShrink: 0 }}>
-                  <span style={{ width: 6, height: 6, borderRadius: "50%", background: verdictDot }} />
-                  <span>{verdictLabel}</span>
-                </div>
-              ) : (
-                <div style={{ ...PILL, background: "rgba(0,0,0,0.35)", flexShrink: 0 }}>
-                  <span className="shimmer" style={{ width: 28, height: 9, borderRadius: 4, display: "inline-block" }} />
-                </div>
-              )}
-              <div style={{
-                ...PILL, background: "rgba(0,0,0,0.55)", color: "#fff",
-                backdropFilter: "blur(6px)", minWidth: 0, flex: "1 1 auto",
-                height: "auto", minHeight: 22, padding: "3px 10px",
-                lineHeight: 1.25,
-              }}>
-                <span style={{
-                  display: "block",
-                  overflow: "hidden",
-                  whiteSpace: "nowrap",
-                  textOverflow: "ellipsis",
-                }}>
-                  {(listing.conditionLabel || "").split(" · ").slice(0, 2).join(" · ")}
-                </span>
-              </div>
-            </div>
-          );
-        })()}
+        <ScoreBadge score={listing.conditionScore} ready={ready} />
       </div>
-
-      {/* Body */}
-      <div style={{ padding:"10px 12px 10px" }}>
-        <div style={{ fontWeight:700, fontSize:14, color:"#222", fontFamily:F, lineHeight:1.2 }}>
+      <div style={{ padding:"12px 14px 14px" }}>
+        <div style={{ fontWeight:800, fontSize:18, color:"#222", fontFamily:F, lineHeight:1.2, letterSpacing:"-0.02em" }}>
           {listing.title}
         </div>
-        {/* Location — own row so long names like "Kelingking Secret Beach"
-            wrap cleanly without truncation */}
-        <div style={{ color:"#717171", fontSize:12, fontFamily:F, marginTop:3, lineHeight:1.35, wordBreak:"break-word" }}>
+        <div style={{ color:"#717171", fontSize:13, fontFamily:F, marginTop:3, lineHeight:1.35 }}>
           {listing.location}
-          {listing.breakType && <span style={{ marginLeft:6, fontSize:10, fontWeight:700, color:"#0284c7", background:"#e0f2fe", borderRadius:4, padding:"1px 5px", textTransform:"capitalize", letterSpacing:0.3 }}>{listing.breakType} break</span>}
         </div>
-        {listing.weekendPeriod && (
-          <div style={{ marginTop:5 }}>
-            <span style={{ fontSize:10, color:"#0284c7", fontWeight:700, fontFamily:F, background:"#e0f2fe", borderRadius:6, padding:"2px 6px", display:"inline-block" }}>
-              {listing.scoreDates || listing.weekendPeriod || "This weekend"}
-            </span>
+        {(listing.scoreDates || listing.weekendPeriod) && (
+          <div style={{ marginTop:8, fontSize:13, fontWeight:700, color:"#0369a1", fontFamily:F }}>
+            {listing.scoreDates || listing.weekendPeriod}
           </div>
         )}
-        {listing.weekendConfidence === "medium" && (
-          <div style={{ fontSize:10, color:"#a16207", fontFamily:F, fontWeight:700, marginTop:4 }}>
-            {listing.scoreDates ? `${listing.scoreDates} · forecast can still shift` : "Forecast can still shift"}
+        <div style={{ marginTop:10, display:"flex", alignItems:"center", justifyContent:"space-between", gap:10 }}>
+          <div style={{ fontSize:16, fontWeight:800, color:"#222", fontFamily:F, lineHeight:1.2 }}>
+            {fare || "Fare unavailable"}
           </div>
-        )}
-        <div style={{ marginTop:8, display:"flex", alignItems:"center", justifyContent:"space-between" }}>
-          <div style={{ display:"flex", flexDirection:"column", gap:1, minWidth:0 }}>
-            <div style={{ display:"flex", alignItems:"baseline", gap:5 }}>
-              <FarePrice flight={listing.flight} pending={listing.farePending} size={14} />
-            </div>
-            <FareNote flight={listing.flight} />
-            {listing.flight.live && listing.flight.depDate && listing.flight.retDate && (
-              <div style={{ fontSize:10, fontWeight:600, color:"#888", fontFamily:F, lineHeight:1.35 }}>
-                {shortDate(listing.flight.depDate)} → {shortDate(listing.flight.retDate)}
+          {bookable && (
+            <a href={buildFlightUrl(listing.flight.from, listing.ap, { startDate: listing.flight.depDate, endDate: listing.flight.retDate })} target="_blank" rel="noopener noreferrer"
+              onClick={e => { e.stopPropagation(); haptic("heavy"); if (window.plausible) plausible('book_click', {props: {venue: listing.title, category: listing.category}}); }}
+              style={{ textDecoration:"none", flexShrink:0 }}>
+              <div className="pressable" style={{
+                background:"#0284c7", borderRadius:20,
+                padding:"8px 16px", minHeight:36, display:"flex", alignItems:"center",
+              }}>
+                <span style={{ fontSize:13, fontWeight:800, color:"white", fontFamily:F }}>Book</span>
               </div>
-            )}
-          </div>
-          {listing.flight.from && !listing.flight.noFly && listing.flight.driveHours == null && (
-          <a href={buildFlightUrl(listing.flight.from, listing.ap, { startDate: listing.flight.depDate, endDate: listing.flight.retDate })} target="_blank" rel="noopener noreferrer"
-            onClick={e => { e.stopPropagation(); haptic("heavy"); if (window.plausible) plausible('book_click', {props: {venue: listing.title, category: listing.category}}); }}
-            style={{ textDecoration:"none", flexShrink:0 }}>
-            <div className="pressable" style={{
-              background:"linear-gradient(135deg,#1a56db,#0ea5e9)", borderRadius:20,
-              padding:"7px 12px", minHeight:32, display:"flex", alignItems:"center", gap:4,
-              whiteSpace:"nowrap",
-            }}>
-              <span style={{ fontSize:11 }}>✈️</span>
-              <span style={{ fontSize:11, fontWeight:800, color:"white", fontFamily:F }}>Aviasales</span>
-            </div>
-          </a>
+            </a>
           )}
         </div>
       </div>
@@ -7787,7 +7713,6 @@ const ListingCard = React.memo(ListingCardImpl);
 
 // ─── featured card (horizontal scroll) ───────────────────────────────────────
 function FeaturedCardImpl({ listing, wishlists, onToggle, onOpen, priority }) {
-  const saved = wishlists.includes(listing.id);
   return (
     <div className="card" onClick={() => onOpen && onOpen(listing)} style={{ minWidth:300, borderRadius:20, overflow:"hidden", flexShrink:0, background:"#fff", boxShadow:"0 1px 6px rgba(0,0,0,0.08)" }}>
       <div style={{
@@ -7802,65 +7727,26 @@ function FeaturedCardImpl({ listing, wishlists, onToggle, onOpen, priority }) {
           <span style={{ fontSize:60, opacity:0.28 }}>{listing.icon}</span>
         )}
         <div style={{ position:"absolute", inset:0, background:"linear-gradient(to top,rgba(0,0,0,0.6) 0%,transparent 55%)" }} />
-        <button className="heart" onClick={e => { e.stopPropagation(); onToggle(listing.id); }} aria-label={saved ? "Remove from saved" : "Save venue"} style={{
-          position:"absolute", top:6, right:6, background:"none", border:"none", fontSize:18,
-          width:36, height:36, display:"flex", alignItems:"center", justifyContent:"center",
-        }}>{saved ? "❤️" : "🤍"}</button>
-        <div style={{
-          position:"absolute", top:10, left:10,
-          background:"#0284c7", borderRadius:20, padding:"3px 10px",
-          display:"flex", alignItems:"center", gap:5,
-        }}>
-          {listing.farePending && !listing.flight.live ? (
-            <FarePrice flight={listing.flight} pending size={11} tone="light" />
-          ) : listing.flight.live && listing.flight.pct >= 10 ? (
-            <span style={{ color:"white", fontSize:11, fontWeight:800, fontFamily:F }}>✈️ {listing.flight.pct}% off</span>
-          ) : listing.flight.live ? (
-            <span style={{ color:"white", fontSize:11, fontWeight:800, fontFamily:F }}>✈️ ${listing.flight.price}</span>
-          ) : (
-            <span style={{ color:"rgba(255,255,255,0.85)", fontSize:11, fontWeight:700, fontFamily:F }}>✈️ ~${listing.flight.price} estimate</span>
-          )}
-          {listing.flight.live && (
-            <span style={{
-              fontSize:10, fontWeight:800, color:"#16a34a", fontFamily:F,
-              background:"#dcfce7", borderRadius:6, padding:"1px 5px",
-            }}>LIVE</span>
-          )}
-        </div>
-        <div style={{
-          position:"absolute", bottom:10, left:12, right:12,
-          display:"flex", alignItems:"center", gap:5, flexWrap:"wrap",
-        }}>
-          <span style={{
-            background:"rgba(255,255,255,0.15)", backdropFilter:"blur(8px)",
-            borderRadius:8, padding:"3px 8px", color:"white", fontSize:11, fontWeight:600, fontFamily:F,
-            border:"1px solid rgba(255,255,255,0.2)", display:"inline-block",
-          }}>{(listing.conditionLabel || "").split(" · ").slice(0, 2).join(" · ")}</span>
-        </div>
+        <ScoreBadge score={listing.conditionScore} ready={listing.conditionLabel !== "Checking conditions…"} />
       </div>
       <div style={{ padding:"12px 14px 14px" }}>
         <div style={{ fontWeight:700, fontSize:14, color:"#222", fontFamily:F }}>{listing.title}</div>
         <div style={{ color:"#717171", fontSize:12, fontFamily:F, marginTop:2 }}>
-          {listing.location} · {listing.period}
+          {listing.location}
         </div>
+        {(listing.scoreDates || listing.weekendPeriod) && (
+          <div style={{ marginTop:6, fontSize:12, fontWeight:700, color:"#0369a1", fontFamily:F }}>{listing.scoreDates || listing.weekendPeriod}</div>
+        )}
         <div style={{ marginTop:8, display:"flex", justifyContent:"space-between", alignItems:"center" }}>
-          <div style={{ display:"flex", flexDirection:"column", gap:1, minWidth:0 }}>
-            <div>
-              <FarePrice flight={listing.flight} pending={listing.farePending} size={15} />
-              <span style={{ color:"#717171", fontSize:12, fontFamily:F }}> · {listing.flight.from}</span>
-            </div>
-            {listing.flight.live && listing.flight.depDate && listing.flight.retDate && (
-              <div style={{ fontSize:10, fontWeight:600, color:"#888", fontFamily:F, whiteSpace:"nowrap" }}>
-                {shortDate(listing.flight.depDate)} → {shortDate(listing.flight.retDate)}
-              </div>
-            )}
+          <div style={{ fontSize:15, fontWeight:800, color:"#222", fontFamily:F }}>
+            {cardFareLine(listing.flight) || "Fare unavailable"}
           </div>
           {listing.flight.from && !listing.flight.noFly && listing.flight.driveHours == null && (
           <a href={buildFlightUrl(listing.flight.from, listing.ap, { startDate: listing.flight.depDate, endDate: listing.flight.retDate })} target="_blank" rel="noopener noreferrer"
             onClick={e => { e.stopPropagation(); haptic("heavy"); if (window.plausible) plausible('book_click', {props: {venue: listing.title, category: listing.category}}); }} style={{ textDecoration:"none" }}>
             <div className="pressable" style={{ background:"linear-gradient(135deg,#1a56db,#0ea5e9)", borderRadius:20, padding:"8px 14px", minHeight:36, display:"flex", alignItems:"center", gap:4 }}>
               <span style={{ fontSize:11 }}>✈️</span>
-              <span style={{ fontSize:11, fontWeight:800, color:"white", fontFamily:F }}>Aviasales</span>
+              <span style={{ fontSize:13, fontWeight:800, color:"white", fontFamily:F }}>Book</span>
             </div>
           </a>
           )}
@@ -7893,32 +7779,7 @@ function CompactCardImpl({ listing, wishlists, onToggle, onOpen, priority }) {
         )}
         <div style={{ position:"absolute", inset:0, background:"linear-gradient(to top,rgba(0,0,0,0.58) 0%,transparent 50%)" }} />
 
-        {/* Heart */}
-        <button className="heart" onClick={e => { e.stopPropagation(); onToggle(listing.id); haptic("medium"); }} aria-label={saved ? "Remove from saved" : "Save venue"} style={{
-          position:"absolute", top:2, right:2,
-          background:"none", border:"none", fontSize:15,
-          width:36, height:36, display:"flex", alignItems:"center", justifyContent:"center",
-          filter: saved ? "none" : "drop-shadow(0 1px 3px rgba(0,0,0,0.5))",
-        }}>{saved ? "❤️" : "🤍"}</button>
-
-        {/* Go/No-Go verdict */}
-        {listing.conditionLabel !== "Checking conditions…" && (
-          <div style={{ position:"absolute", top:5, left:5 }}>
-            <GoVerdictBadge score={listing.conditionScore} />
-          </div>
-        )}
-
-        {/* Condition label */}
-        <div style={{
-          position:"absolute", bottom:5, left:5, right:5,
-        }}>
-          <span style={{
-            color:"#fff", fontSize:10, fontWeight:600, fontFamily:F, lineHeight:1.25,
-            textShadow:"0 1px 3px rgba(0,0,0,0.8)",
-            display:"block", whiteSpace:"nowrap", textOverflow:"ellipsis",
-            overflow:"hidden",
-          }}>{(listing.conditionLabel || "").split(" · ").slice(0, 2).join(" · ")}</span>
-        </div>
+        <ScoreBadge score={listing.conditionScore} ready={listing.conditionLabel !== "Checking conditions…"} />
       </div>
 
       {/* Body */}
@@ -7936,27 +7797,9 @@ function CompactCardImpl({ listing, wishlists, onToggle, onOpen, priority }) {
             Peak: {listing.bestWindow.day}
           </div>
         )}
-        <div style={{ marginTop:5, display:"flex", alignItems:"center", gap:3 }}>
-          <FarePrice flight={listing.flight} pending={listing.farePending} size={12} />
-          {listing.flight.live && !listing.farePending ? (
-            <span style={{
-              fontSize:10, fontWeight:800, color:"#16a34a", background:"#dcfce7",
-              borderRadius:5, padding:"1px 4px", fontFamily:F,
-            }}>LIVE</span>
-          ) : (
-            <span style={{ fontSize:10, color:"#888", fontFamily:F }}>est.</span>
-          )}
+        <div style={{ marginTop:5, fontSize:11, fontWeight:800, color:"#222", fontFamily:F, whiteSpace:"nowrap", overflow:"hidden", textOverflow:"ellipsis" }}>
+          {cardFareLine(listing.flight)}
         </div>
-        {listing.flight.live && listing.flight.depDate && listing.flight.retDate && (
-          <div style={{ fontSize:9, fontWeight:600, color:"#888", fontFamily:F, whiteSpace:"nowrap", marginTop:2 }}>
-            {shortDate(listing.flight.depDate)} → {shortDate(listing.flight.retDate)}
-          </div>
-        )}
-        {listing.weekendConfidence === "medium" && (
-          <div style={{ fontSize:9, color:"#a16207", fontFamily:F, fontWeight:700, marginTop:3 }}>
-            5-day fcst
-          </div>
-        )}
       </div>
     </div>
   );
@@ -9973,17 +9816,7 @@ function ExploreTab({ listings, loading, wishlists, onToggle, alertedIds, onAler
                   <img src={cardPhoto(hero.photo, 960)} alt={hero.title} decoding="async" fetchPriority="high"
                     onError={e => onPhotoError(e, hero.title, hero.category)}
                     style={{ width:"100%", height:"100%", objectFit:"cover", display:"block" }} />
-                  <div style={{ position:"absolute", inset:0, background:"linear-gradient(to top, rgba(0,0,0,0.55) 0%, transparent 55%)" }} />
-                  <div style={{ position:"absolute", bottom:10, left:14 }}>
-                    <div style={{ fontSize:11, fontWeight:700, color:"#fff", fontFamily:F, letterSpacing:"0.04em", textShadow:"0 1px 4px rgba(0,0,0,0.5)" }}>
-                      {hero.scoreDates || "This weekend"}
-                    </div>
-                  </div>
-                  {weatherLoaded && (
-                    <div style={{ position:"absolute", top:10, right:10 }}>
-                      <GoVerdictBadge score={hero.conditionScore} size="lg" />
-                    </div>
-                  )}
+                  {weatherLoaded && <ScoreBadge score={hero.conditionScore} ready={weatherLoaded} />}
                 </div>
               )}
               <div style={{ padding:14 }}>
@@ -9998,10 +9831,8 @@ function ExploreTab({ listings, loading, wishlists, onToggle, alertedIds, onAler
                       {hero.title}
                     </div>
                     <div style={{ fontSize:12, color:"#717171", fontFamily:F, marginTop:2 }}>{hero.location}</div>
-                    {hero.weekendConfidence === "medium" && (
-                      <div style={{ fontSize:10, color:"#a16207", fontFamily:F, fontWeight:700, marginTop:4, background:"#fef3c7", display:"inline-block", padding:"2px 7px", borderRadius:6 }}>
-                        {hero.scoreDates ? `${hero.scoreDates} · forecast can still shift` : "Forecast can still shift"}
-                      </div>
+                    {hero.scoreDates && (
+                      <div style={{ fontSize:13, fontWeight:700, color:"#0369a1", fontFamily:F, marginTop:6 }}>{hero.scoreDates}</div>
                     )}
                   </div>
                   {!hero.photo && weatherLoaded && <GoVerdictBadge score={hero.conditionScore} size="lg" />}
@@ -10009,46 +9840,14 @@ function ExploreTab({ listings, loading, wishlists, onToggle, alertedIds, onAler
                 {/* Inline stat strip — conditions left, flight price right, thin
                     vertical divider between them. Replaces the two boxed stat
                     cards so the hero card stays slim. */}
-                <div style={{ display:"flex", alignItems:"stretch", gap:14, padding:"6px 0" }}>
-                  <div style={{ flex:1, minWidth:0 }}>
-                    {weatherLoaded ? (
-                      <>
-                        <div style={{ display:"flex", alignItems:"baseline", gap:4 }}>
-                          <span style={{ fontSize:22, fontWeight:900, color:"#222", fontFamily:F, lineHeight:1 }}>{hero.conditionScore}</span>
-                          <span style={{ fontSize:11, color:"#bbb", fontFamily:F }}>/100</span>
-                        </div>
-                        <div style={{ fontSize:10, color:"#717171", fontFamily:F, fontWeight:600, marginTop:3, lineHeight:1.3, display:"-webkit-box", WebkitLineClamp:2, WebkitBoxOrient:"vertical", overflow:"hidden", wordBreak:"break-word" }}>{hero.conditionLabel}</div>
-                      </>
-                    ) : (
-                      <div className="shimmer" style={{ height:14, borderRadius:6, width:"60%" }} />
-                    )}
-                  </div>
-                  <div style={{ width:1, background:"#eee", flexShrink:0 }} />
-                  <div style={{ flex:1, minWidth:0, textAlign:"right" }}>
-                    <div style={{ display:"flex", alignItems:"baseline", gap:4, justifyContent:"flex-end" }}>
-                      <span style={{ fontSize:22, fontWeight:900, color:"#0284c7", fontFamily:F, lineHeight:1 }}>
-                        <FarePrice flight={hero.flight} pending={hero.farePending} size={22} />
-                      </span>
-                      {getFlightApiStatus() === "down" && (
-                        <span
-                          title="Live pricing offline — showing estimates"
-                          aria-label="Live pricing offline — showing estimates"
-                          style={{ fontSize:9, fontWeight:900, color:"#f59e0b", background:"#fef3c7", borderRadius:8, padding:"1px 5px", lineHeight:1 }}
-                        >!</span>
-                      )}
+                <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", gap:12, padding:"6px 0" }}>
+                  <div style={{ minWidth:0 }}>
+                    <div style={{ fontSize:16, fontWeight:800, color:"#222", fontFamily:F, lineHeight:1.25 }}>
+                      {cardFareLine(hero.flight) || "Fare unavailable"}
                     </div>
-                    <div style={{ fontSize:10, color:"#717171", fontFamily:F, fontWeight:600, marginTop:3, whiteSpace:"nowrap", overflow:"hidden", textOverflow:"ellipsis" }}>
-                      {hero.flight.live && hero.flight.pct >= 10
-                        ? `${hero.flight.pct}% below typical · from ${heroCity}`
-                        : `from ${heroCity}`}
+                    <div style={{ fontSize:11, color:"#717171", fontFamily:F, fontWeight:600, marginTop:3 }}>
+                      from {heroCity}
                     </div>
-                    {hero.flight.live && hero.flight.depDate && hero.flight.retDate && (
-                      <div style={{ fontSize:10, fontWeight:700, color:"#0284c7", fontFamily:F, marginTop:2, whiteSpace:"nowrap" }}>
-                        {shortDate(hero.flight.depDate)} → {shortDate(hero.flight.retDate)}
-                        {hero.flight.nights > 4 ? ` · ${hero.flight.nights} nights` : ""}
-                      </div>
-                    )}
-                    <FareNote flight={hero.flight} />
                   </div>
                 </div>
                 {/* CTA row */}
@@ -10061,11 +9860,6 @@ function ExploreTab({ listings, loading, wishlists, onToggle, alertedIds, onAler
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
                     View Details
                   </button>
-                  <button className="pressable" onClick={(e) => { e.stopPropagation(); onToggle(hero.id); haptic("medium"); }} style={{
-                    width:46, background: wishlists.includes(hero.id) ? "#fee2e2" : "#f5f5f5",
-                    border: wishlists.includes(hero.id) ? "1.5px solid #fca5a5" : "1.5px solid #e8e8e8",
-                    borderRadius:14, cursor:"pointer", fontSize:16, display:"flex", alignItems:"center", justifyContent:"center",
-                  }}>{wishlists.includes(hero.id) ? "❤️" : "🤍"}</button>
                 </div>
               </div>
             </div>
@@ -10132,38 +9926,15 @@ function ExploreTab({ listings, loading, wishlists, onToggle, alertedIds, onAler
                     <div style={{ height:90, background:l.gradient, position:"relative", display:"flex", alignItems:"flex-end", padding:8, overflow:"hidden" }}>
                       {l.photo && <img src={cardPhoto(l.photo)} alt={l.title} decoding="async" onError={e => onPhotoError(e, l.title, l.category)} style={{ position:"absolute", inset:0, width:"100%", height:"100%", objectFit:"cover" }} />}
                       <div style={{ position:"absolute", inset:0, background:"linear-gradient(to top,rgba(0,0,0,0.3) 0%,transparent 60%)" }} />
-                      <GoVerdictBadge score={l.conditionScore} />
-                      <button className="heart" onClick={e => { e.stopPropagation(); onToggle(l.id); haptic("medium"); }} style={{
-                        position:"absolute", top:2, right:2, background:"none", border:"none", fontSize:14,
-                        width:36, height:36, display:"flex", alignItems:"center", justifyContent:"center",
-                        filter: wishlists.includes(l.id) ? "none" : "drop-shadow(0 1px 3px rgba(0,0,0,0.5))",
-                      }}>{wishlists.includes(l.id) ? "❤️" : "🤍"}</button>
+                      <ScoreBadge score={l.conditionScore} ready={l.conditionLabel !== "Checking conditions…"} />
                     </div>
                     <div style={{ padding:"8px 10px" }}>
                       <div style={{ fontSize:12, fontWeight:800, color:"#222", fontFamily:F, lineHeight:1.2 }}>{l.title}</div>
                       <div style={{ fontSize:10, color:"#717171", fontFamily:F, marginTop:2 }}>{l.location}</div>
-                      <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginTop:5 }}>
-                        <span style={{ display:"flex", alignItems:"baseline", gap:2 }}>
-                          <FarePrice flight={l.flight} pending={l.farePending} size={12} />
-                          {!(l.farePending && !l.flight.live) && <span style={{ fontSize:9, color:"#aaa", fontFamily:F }}>{l.flight.live ? 'rt' : 'est'}</span>}
-                        </span>
-                        <span style={{ fontSize:10, color:"#666", fontFamily:F, fontWeight:700 }}>{l.weekendDays || ""}</span>
+                      <div style={{ marginTop:5, fontSize:11, fontWeight:800, color:"#222", fontFamily:F }}>
+                        {cardFareLine(l.flight)}
                       </div>
-                      {(() => {
-                        // Confidence pill — make uncertainty visible. medium = 5-day
-                        // horizon. wide halfWidth on high-confidence = model itself
-                        // hedging (high precip-prob with ~0mm forecast).
-                        if (l.weekendConfidence === "medium") {
-                          return <div style={{ fontSize:9, color:"#a16207", fontFamily:F, marginTop:3 }}>{l.scoreDates || "These dates"} · forecast can still shift</div>;
-                        }
-                        if (l.weekendHalfWidth >= 8) {
-                          return <div style={{ fontSize:9, color:"#a16207", fontFamily:F, marginTop:3 }}>· forecast wobble (±{l.weekendHalfWidth})</div>;
-                        }
-                        if (l.weekendHeadline && l.weekendConsistency != null && l.weekendConsistency < 70 && l.weekendHeadline.score >= l.weekendScore + 6) {
-                          return <div style={{ fontSize:9, color:"#0f766e", fontFamily:F, marginTop:3 }}>· {l.weekendHeadline.name} is the day ({l.weekendHeadline.score})</div>;
-                        }
-                        return null;
-                      })()}
+                      {l.scoreDates && <div style={{ fontSize:10, color:"#0369a1", fontFamily:F, fontWeight:700, marginTop:2 }}>{l.scoreDates}</div>}
                     </div>
                   </div>
                 );
@@ -13565,22 +13336,74 @@ function App() {
         })
         .catch(() => {});
     };
+    const applyBatchBody = (body) => {
+      if (!body || !body.results) return;
+      for (const ap of Object.keys(body.results)) {
+        const wrapped = body.results[ap];
+        const destData = wrapped?.data?.[ap];
+        if (!destData) continue;
+        const entries = Object.values(destData).filter(d => d && typeof d.price === "number" && d.price > 0);
+        if (!entries.length) continue;
+        const best = entries.reduce((a, b) => a.price <= b.price ? a : b);
+        const result = {
+          price: Math.round(best.price),
+          foundAt: best.found_at || new Date().toISOString(),
+          departDate: best.depart_date || departDate,
+          returnDate: best.return_date || returnDate,
+        };
+        if (!fareIsShowable(result.departDate, result.returnDate)) continue;
+        _flightCacheSet(origins[0], ap, result, departDate);
+        if (apPrices[ap] == null || result.price < apPrices[ap].price) {
+          apPrices[ap] = result;
+          publish(ap, result);
+        }
+      }
+      flush();
+    };
+    const quoteBatch = async (aps) => {
+      if (!aps.length) return false;
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 4500);
+      try {
+        const r = await fetch(`${FLIGHT_PROXY}/api/flights/batch`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ origin: origins[0], destinations: aps, depart_date: departDate, return_date: returnDate }),
+          signal: ctrl.signal,
+        });
+        if (r.status === 404) return false;
+        if (!r.ok) return false;
+        const json = await r.json();
+        if (!json?.success) return false;
+        _flightApiStatus = "live";
+        applyBatchBody(json);
+        return true;
+      } catch {
+        return false;
+      } finally { clearTimeout(timer); }
+    };
 
-    const priorityAps = [];
-    const seenAp = new Set();
-    for (const v of VENUES) {
-      if (seenAp.has(v.ap)) continue;
-      seenAp.add(v.ap);
-      priorityAps.push(v.ap);
-      if (priorityAps.length >= 18) break;
-    }
-    const remainingAps = Object.keys(apToVenues).filter(ap => !seenAp.has(ap));
+    const ranked = Object.keys(apToVenues)
+      .filter(ap => !NO_SCHEDULED_AIRPORTS.has(ap))
+      .sort((a, b) => (flightHours(origins[0], a) ?? 99) - (flightHours(origins[0], b) ?? 99));
+    const priorityAps = ranked.slice(0, 12);
+    const remainingAps = ranked.slice(12);
     const done = setTimeout(() => { if (alive) setFlightsLoading(false); }, 5000);
     (async () => {
-      await Promise.allSettled(priorityAps.map(ap => Promise.all(origins.map(origin => quote(ap, origin)))));
+      const batched = await quoteBatch(priorityAps);
+      if (!alive) return;
+      if (!batched) {
+        await Promise.allSettled(priorityAps.map(ap => Promise.all(origins.map(origin => quote(ap, origin)))));
+      }
       if (!alive) return;
       flush();
-      await Promise.allSettled(remainingAps.map(ap => Promise.all(origins.map(origin => quote(ap, origin)))));
+      for (let i = 0; i < remainingAps.length; i += 12) {
+        const slice = remainingAps.slice(i, i + 12);
+        const ok = await quoteBatch(slice);
+        if (!ok) await Promise.allSettled(slice.map(ap => Promise.all(origins.map(origin => quote(ap, origin)))));
+        if (!alive) return;
+        flush();
+      }
       if (!alive) return;
       flush();
       setFlightsLoading(false);
