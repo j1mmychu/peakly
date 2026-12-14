@@ -14,7 +14,7 @@ if (typeof Sentry !== "undefined" && Sentry.init) {
 
 // Build stamp — bump in lockstep with sw.js CACHE_NAME on each ship.
 // Rendered in Profile footer so "what version am I on?" takes 1 second.
-const PEAKLY_BUILD = "20261214a";
+const PEAKLY_BUILD = "20261214b";
 
 // ─── Cloud sync (Supabase) — lazy-loaded ──────────────────────────────────────
 // Sync is "configured" when both URL + anon key are set. The Supabase JS lib
@@ -112,7 +112,7 @@ const SYNCED_KEYS = ["peakly_wishlists", "peakly_named_lists", "peakly_alerts", 
 // first visit after a deploy serves OLD content from the OLD SW (classic SW
 // gotcha — skipWaiting + clients.claim help, but the page is already committed
 // before activation completes). One reload here = no manual hard-refresh.
-if (typeof navigator !== "undefined" && "serviceWorker" in navigator) {
+if (typeof navigator !== "undefined" && "serviceWorker" in navigator && !(typeof window !== "undefined" && window.Capacitor?.isNativePlatform?.())) {
   let _peaklyReloadGuard = false;
   // A page that starts UNcontrolled (first-ever visit) also fires
   // controllerchange when the new SW calls clients.claim() — reloading there
@@ -415,7 +415,7 @@ const AP_CONTINENT = {
   TPA:"na", EYW:"na", VPS:"na",
   // USA additional
   KOA:"na", OGG:"na", LIH:"na", BTV:"na", TYS:"na",
-  MHT:"na", CRW:"na", GUC:"na", GPI:"na", ALB:"na", PDX:"na", RDM:"na", MMH:"na",
+  MHT:"na", CRW:"na", GUC:"na", GPI:"na", ALB:"na", PDX:"na", RDM:"na", MMH:"na", BIH:"na",
   // S. America
   FEN:"latam", AQP:"latam", BOG:"latam",
   // Europe
@@ -583,12 +583,12 @@ const VENUES = [
   {id:"jacksonhole", category:"skiing",title:"Jackson Hole Mountain",   location:"Wyoming, USA",             lat:43.5875,lon:-110.8279,ap:"JAC",icon:"⛷️",gradient:"linear-gradient(160deg,#0d1c36,#1a3c7a,#3068c4)",accent:"#76aedf",tags:["Teton Views","Expert+"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/d/de/Jackson_hole_new_tram.jpg/1280px-Jackson_hole_new_tram.jpg", skiPass:"ikon"},
   {id:"telluride",   category:"skiing",title:"Telluride Ski Resort",    location:"Colorado, USA",            lat:37.9364,lon:-107.8123,ap:"MTJ",icon:"⛷️",gradient:"linear-gradient(160deg,#0c1a34,#1a3878,#2e64c0)",accent:"#72a8dc",tags:["Box Canyon","Ski-In/Out Town"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/0/07/Telluride_Ski_Resort%2C_Col._%288644075803%29.jpg/1280px-Telluride_Ski_Resort%2C_Col._%288644075803%29.jpg", skiPass:"epic"},
   {id:"breckenridge",category:"skiing",title:"Breckenridge",           location:"Colorado, USA",            lat:39.4817,lon:-106.0384,ap:"DEN",icon:"⛷️",gradient:"linear-gradient(160deg,#0e1c38,#1a3e7e,#2e6cbe)",accent:"#78aada",tags:["Historic Town","Epic Pass"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/e/eb/Breckenridge_Ski_Area_from_Dercum_Mountain%2C_Keystone_Ski_Area.jpg/1280px-Breckenridge_Ski_Area_from_Dercum_Mountain%2C_Keystone_Ski_Area.jpg", skiPass:"epic"},
-  {id:"mammoth",     category:"skiing",title:"Mammoth Mountain",        location:"California, USA",          lat:37.6308,lon:-119.0326,ap:"MMH",icon:"⛷️",gradient:"linear-gradient(160deg,#0c1e38,#1a4280,#3270c0)",accent:"#74a6da",tags:["Sierra Nevada","Late Season"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/b/bd/Mammoth_Mountain_aerial.jpg/1280px-Mammoth_Mountain_aerial.jpg", skiPass:"ikon", lateSeason:true},
+  {id:"mammoth",     category:"skiing",title:"Mammoth Mountain",        location:"California, USA",          lat:37.6308,lon:-119.0326,ap:"BIH",icon:"⛷️",gradient:"linear-gradient(160deg,#0c1e38,#1a4280,#3270c0)",accent:"#74a6da",tags:["Sierra Nevada","Late Season"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/b/bd/Mammoth_Mountain_aerial.jpg/1280px-Mammoth_Mountain_aerial.jpg", skiPass:"ikon", lateSeason:true, groundFirst:true},
   {id:"steamboat",   category:"skiing",title:"Steamboat Springs",       location:"Colorado, USA",            lat:40.4572,lon:-106.8045,ap:"HDN",icon:"⛷️",gradient:"linear-gradient(160deg,#0d1e38,#1a4280,#3270be)",accent:"#72a4d8",tags:["Champagne Powder","Cowboy Style"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/8/85/Steamboat_Springs_Ski_Resort_%288644074507%29.jpg/1280px-Steamboat_Springs_Ski_Resort_%288644074507%29.jpg", skiPass:"ikon"},
   {id:"sunvalley",   category:"skiing",title:"Sun Valley",              location:"Idaho, USA",               lat:43.6936,lon:-114.3536,ap:"SUN",icon:"⛷️",gradient:"linear-gradient(160deg,#0c1c38,#1a4080,#3472c0)",accent:"#74a8da",tags:["Bald Mountain","Original Resort"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/e/e7/Skier%27s_Perspective_at_Sun_Valley_Resort.jpg/1280px-Skier%27s_Perspective_at_Sun_Valley_Resort.jpg", skiPass:"ikon"},
   {id:"snowbasin",   category:"skiing",title:"Snowbasin",               location:"Utah, USA",                lat:41.2161,lon:-111.8548,ap:"SLC",icon:"⛷️",gradient:"linear-gradient(160deg,#0e1e38,#1a4280,#3272be)",accent:"#72a4d8",tags:["Olympic Venue","Uncrowded"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/1/1d/View_of_Snowbasin_Resort_from_Allen_Peak.jpg/1280px-View_of_Snowbasin_Resort_from_Allen_Peak.jpg", skiPass:"ikon"},
   {id:"taos",        category:"skiing",title:"Taos Ski Valley",         location:"New Mexico, USA",          lat:36.5953,lon:-105.4475,ap:"SAF",icon:"⛷️",gradient:"linear-gradient(160deg,#0d1c38,#1a3a78,#2e68b8)",accent:"#72a4d8",tags:["High Altitude","Southwest Vibes"], photo:"https://images.unsplash.com/photo-1620831061446-ae117a743d5b?ixid=M3wxMDA1OTY0fDB8MXxzZWFyY2h8MXx8VGFvcyUyMFNraSUyMFZhbGxleSUyMFVTQXxlbnwxfDB8fHwxNzg2NTgzOTUzfDA&ixlib=rb-4.1.0&w=1200&h=900&fit=crop&crop=entropy&auto=format&q=75", skiPass:"ikon"},
-  {id:"grandtarghee",category:"skiing",title:"Grand Targhee Resort",   location:"Wyoming, USA",             lat:43.7883,lon:-110.9426,ap:"JAC",icon:"⛷️",gradient:"linear-gradient(160deg,#0c1c36,#1a3876,#2e66b6)",accent:"#74a4d8",tags:["Teton Views","Powder Stash"], photo:"https://images.unsplash.com/photo-1694002907932-d51554f5531b?ixid=M3wxMDA1OTY0fDB8MXxzZWFyY2h8MXx8R3JhbmQlMjBUYXJnaGVlfGVufDF8MHx8fDE3ODY1ODM5NTZ8MA&ixlib=rb-4.1.0&w=1200&h=900&fit=crop&crop=entropy&auto=format&q=75", skiPass:"ikon"},
+  {id:"grandtarghee",category:"skiing",title:"Grand Targhee Resort",   location:"Wyoming, USA",             lat:43.7883,lon:-110.9426,ap:"JAC",icon:"⛷️",gradient:"linear-gradient(160deg,#0c1c36,#1a3876,#2e66b6)",accent:"#74a4d8",tags:["Teton Views","Powder Stash"], photo:"https://images.unsplash.com/photo-1694002907932-d51554f5531b?ixid=M3wxMDA1OTY0fDB8MXxzZWFyY2h8MXx8R3JhbmQlMjBUYXJnaGVlfGVufDF8MHx8fDE3ODY1ODM5NTZ8MA&ixlib=rb-4.1.0&w=1200&h=900&fit=crop&crop=entropy&auto=format&q=75", skiPass:"mc"},
   {id:"abasin",      category:"skiing",title:"Arapahoe Basin",          location:"Colorado, USA",            lat:39.6426,lon:-105.8718,ap:"DEN",icon:"⛷️",gradient:"linear-gradient(160deg,#0a1a34,#1a3876,#2e66ba)",accent:"#72a6d8",tags:["Longest Season CO","The Legend"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/9/91/Eastwall.jpg/1280px-Eastwall.jpg", skiPass:"ikon", lateSeason:true},
   {id:"sugarbush",   category:"skiing",title:"Sugarbush Resort",        location:"Vermont, USA",             lat:44.1356,lon:-72.9014,ap:"BTV",icon:"⛷️",gradient:"linear-gradient(160deg,#0d1c38,#1a3e7c,#2e6abc)",accent:"#76a8da",tags:["Mad River Valley","East Coast Best"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/0/01/Sugarbush_Ski_Trail_Signage_2015.jpg/1280px-Sugarbush_Ski_Trail_Signage_2015.jpg", skiPass:"ikon"},
   {id:"stratton",    category:"skiing",title:"Stratton Mountain",       location:"Vermont, USA",             lat:43.1134,lon:-72.9076,ap:"ALB",icon:"⛷️",gradient:"linear-gradient(160deg,#0c1a36,#1a3a78,#2e66b8)",accent:"#72a6d8",tags:["Southern VT","Snowboard Birthplace"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/e/ed/Stratton_Mountain.jpg/1280px-Stratton_Mountain.jpg", skiPass:"ikon"},
@@ -597,13 +597,13 @@ const VENUES = [
   {id:"heavenly",    category:"skiing",title:"Heavenly Mountain",       location:"California, USA",          lat:38.9332,lon:-119.9400,ap:"RNO",icon:"⛷️",gradient:"linear-gradient(160deg,#0c1c38,#1a4080,#3270c2)",accent:"#74a8dc",tags:["Lake Tahoe Views","Gondola Ride"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/f/f2/Heavenly_Gondolas%2C_Lake_Tahoe%2C_CA_9-2010_%285815984302%29.jpg/1280px-Heavenly_Gondolas%2C_Lake_Tahoe%2C_CA_9-2010_%285815984302%29.jpg", skiPass:"epic"},
   {id:"okemo",       category:"skiing",title:"Okemo Mountain Resort",   location:"Vermont, USA",             lat:43.4017,lon:-72.7174,ap:"ALB",icon:"⛷️",gradient:"linear-gradient(160deg,#0c1a36,#1a3a78,#2e66b8)",accent:"#72a6d8",tags:["Immaculate Grooming","Family Resort"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/Okemo-2005-0316a.jpg/1280px-Okemo-2005-0316a.jpg", skiPass:"epic"},
   {id:"whitefish",   category:"skiing",title:"Whitefish Mountain",      location:"Montana, USA",             lat:48.4825,lon:-114.3487,ap:"FCA",icon:"⛷️",gradient:"linear-gradient(160deg,#0c1a36,#1a3878,#2e66b8)",accent:"#72a6d8",tags:["Glacier NP Gateway","3,000 Acres"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/9/99/Facing_North-East_from_Whitefish_Mountain_Ski_Hill_-_panoramio.jpg/1280px-Facing_North-East_from_Whitefish_Mountain_Ski_Hill_-_panoramio.jpg", skiPass:"independent"},
-  {id:"mthood",      category:"skiing",title:"Mt Hood Meadows",         location:"Oregon, USA",              lat:45.3311,lon:-121.6648,ap:"PDX",icon:"⛷️",gradient:"linear-gradient(160deg,#0c1c38,#1a3c7a,#2e68bc)",accent:"#74a8da",tags:["Pacific NW","2,150 Acres"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/1/10/Disabled_skier_at_Mt_Hood_Meadows-Mt_Hood_%2825827491143%29.jpg/1280px-Disabled_skier_at_Mt_Hood_Meadows-Mt_Hood_%2825827491143%29.jpg", skiPass:"independent"},
-  {id:"alyeska",     category:"skiing",title:"Alyeska Resort",          location:"Alaska, USA",              lat:60.9697,lon:-149.0989,ap:"ANC",icon:"⛷️",gradient:"linear-gradient(160deg,#0a1a30,#1a3870,#2e66c0)",accent:"#74aadc",tags:["Alaska's Largest","Glacier Views"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/e/e9/Alyeska_Resort.JPG/1280px-Alyeska_Resort.JPG", skiPass:"independent"},
+  {id:"mthood",      category:"skiing",title:"Mt Hood Meadows",         location:"Oregon, USA",              lat:45.3311,lon:-121.6648,ap:"PDX",icon:"⛷️",gradient:"linear-gradient(160deg,#0c1c38,#1a3c7a,#2e68bc)",accent:"#74a8da",tags:["Pacific NW","2,150 Acres"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/1/10/Disabled_skier_at_Mt_Hood_Meadows-Mt_Hood_%2825827491143%29.jpg/1280px-Disabled_skier_at_Mt_Hood_Meadows-Mt_Hood_%2825827491143%29.jpg", skiPass:"indy"},
+  {id:"alyeska",     category:"skiing",title:"Alyeska Resort",          location:"Alaska, USA",              lat:60.9697,lon:-149.0989,ap:"ANC",icon:"⛷️",gradient:"linear-gradient(160deg,#0a1a30,#1a3870,#2e66c0)",accent:"#74aadc",tags:["Alaska's Largest","Glacier Views"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/e/e9/Alyeska_Resort.JPG/1280px-Alyeska_Resort.JPG", skiPass:"ikon"},
   {id:"niseko",      category:"skiing",title:"Niseko United",           location:"Hokkaido, Japan",          lat:42.8048,lon:140.6879,ap:"CTS",icon:"⛷️",gradient:"linear-gradient(160deg,#0d1c40,#1a3e88,#3a78d4)",accent:"#7ab4ec",tags:["Japow","200+ Snow Days"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/6/6b/Niseko-Annupuri.JPG/1280px-Niseko-Annupuri.JPG", skiPass:"ikon"},
-  {id:"rusutsu",     category:"skiing",title:"Rusutsu Resort",          location:"Hokkaido, Japan",          lat:42.7517,lon:140.8956,ap:"CTS",icon:"⛷️",gradient:"linear-gradient(160deg,#0c1c40,#1a3e88,#3876d0)",accent:"#76b0ea",tags:["Uncrowded Japow","Tree Runs"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/2/2c/Rusutsu_WestMt%28200703%29.jpg/1280px-Rusutsu_WestMt%28200703%29.jpg", skiPass:"ikon"},
+  {id:"rusutsu",     category:"skiing",title:"Rusutsu Resort",          location:"Hokkaido, Japan",          lat:42.7517,lon:140.8956,ap:"CTS",icon:"⛷️",gradient:"linear-gradient(160deg,#0c1c40,#1a3e88,#3876d0)",accent:"#76b0ea",tags:["Uncrowded Japow","Tree Runs"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/2/2c/Rusutsu_WestMt%28200703%29.jpg/1280px-Rusutsu_WestMt%28200703%29.jpg", skiPass:"epic"},
   {id:"nozawa",      category:"skiing",title:"Nozawa Onsen",            location:"Nagano, Japan",            lat:36.9221,lon:138.4434,ap:"NRT",icon:"⛷️",gradient:"linear-gradient(160deg,#0e2040,#1a4088,#3878d2)",accent:"#78b2ea",tags:["Onsen Après","Authentic Village"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/1/1d/Nozawa_Onsen_01.jpg/1280px-Nozawa_Onsen_01.jpg", skiPass:"independent"},
   {id:"remarkables", category:"skiing",title:"The Remarkables",         location:"Queenstown, New Zealand",  lat:-45.0400,lon:168.7862,ap:"ZQN",icon:"⛷️",gradient:"linear-gradient(160deg,#0a1c2e,#1a4070,#2e74b8)",accent:"#68aadc",tags:["Queenstown Base","Scenic Views"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/c/c1/New_zealand_remarkables.jpg/1280px-New_zealand_remarkables.jpg", skiPass:"ikon"},
-  {id:"courchevel",  category:"skiing",title:"Courchevel",              location:"Les 3 Vallées, France",    lat:45.4146,lon:6.6337,ap:"CMF",icon:"⛷️",gradient:"linear-gradient(160deg,#0c1432,#1e2e72,#3048c2)",accent:"#6e8ae4",tags:["Luxury Chalet","Linked Ski Area"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/Courchevel_1850.JPG/1280px-Courchevel_1850.JPG", skiPass:"independent"},
+  {id:"courchevel",  category:"skiing",title:"Courchevel",              location:"Les 3 Vallées, France",    lat:45.4146,lon:6.6337,ap:"CMF",icon:"⛷️",gradient:"linear-gradient(160deg,#0c1432,#1e2e72,#3048c2)",accent:"#6e8ae4",tags:["Luxury Chalet","Linked Ski Area"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/Courchevel_1850.JPG/1280px-Courchevel_1850.JPG", skiPass:"epic"},
   {id:"tignes",      category:"skiing",title:"Tignes / Val d'Isère",   location:"Espace Killy, France",     lat:45.4708,lon:6.9057,ap:"CMF",icon:"⛷️",gradient:"linear-gradient(160deg,#0c1430,#1e2c72,#3046c0)",accent:"#6c88e2",tags:["Summer Glacier","Huge Domain"], photo:"https://images.unsplash.com/photo-1740327986659-2acba8a87eb6?ixid=M3wxMDA1OTY0fDB8MXxzZWFyY2h8MXx8VGlnbmVzJTIwJTJGJTIwVmFsJTIwZCUyN0lzJUMzJUE4cmUlMjBza2klMjByZXNvcnR8ZW58MXwwfHx8MTc4NDk0NTg5OXww&ixlib=rb-4.1.0&w=1200&h=900&fit=crop&crop=entropy&auto=format&q=75", skiPass:"independent", lateSeason:true},
   {id:"andermatt",   category:"skiing",title:"Andermatt",               location:"Uri, Switzerland",         lat:46.6363,lon:8.5942,ap:"ZRH",icon:"⛷️",gradient:"linear-gradient(160deg,#0d1832,#1a3a72,#2e62b8)",accent:"#70a8da",tags:["New World-Class","High Alpine"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/4/49/00_0350_Andermatt_-_Ski-Gebiet_Gurschen_%E2%80%93_Gemsstock.jpg/1280px-00_0350_Andermatt_-_Ski-Gebiet_Gurschen_%E2%80%93_Gemsstock.jpg", skiPass:"epic"},
   {id:"hintertux-glacier", category:"skiing",title:"Hintertux Glacier",location:"Zillertal, Tyrol, Austria",lat:47.0583,lon:11.6633,ap:"INN",icon:"⛷️",gradient:"linear-gradient(160deg,#0c1634,#1a3272,#2a5ab2)",accent:"#74a2d8",tags:["Year-Round Glacier","Only 365-Day Alps Ski","Summer Skiing","Zillertal"],photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/c/cc/Hintertux_Glacier.jpg/1280px-Hintertux_Glacier.jpg", skiPass:"independent", lateSeason:true},
@@ -670,11 +670,11 @@ const VENUES = [
   {id:"zakopane",category:"skiing",title:"Zakopane",location:"Tatra Mountains, Poland",lat:49.2992,lon:19.9497,ap:"KRK",icon:"🎿",gradient:"linear-gradient(160deg,#0e3660,#1b63a9,#83b7e5)",accent:"#1b63a9",tags:["Tatras","Polish Alps","Cultural Hub","Ski Jumping"],photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/5/56/Wyci%C4%85g_na_kozi%C5%84cu_w_zakopanem.jpg/1280px-Wyci%C4%85g_na_kozi%C5%84cu_w_zakopanem.jpg",skiPass:"independent"},
   {id:"schweitzer-mtn",category:"skiing",title:"Schweitzer Mountain",location:"Idaho, USA",lat:48.3583,lon:-116.6272,ap:"GEG",icon:"🎿",gradient:"linear-gradient(160deg,#0e3b68,#1b68b5,#87bbea)",accent:"#1b68b5",tags:["Lake Pend Oreille Views","Expert","Uncrowded","Idaho Gem"],photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/e/e0/International_Selkirk_Loop_-_Mountain_Biking_on_Schweitzer_Mountain%2C_Sandpoint_-_NARA_-_7719578.jpg/1280px-International_Selkirk_Loop_-_Mountain_Biking_on_Schweitzer_Mountain%2C_Sandpoint_-_NARA_-_7719578.jpg",skiPass:"ikon"},
   {id:"beach_spain_mallorca_es",category:"beach",title:"Es Trenc Beach, Mallorca",location:"Mallorca, Spain",lat:39.3426,lon:2.9877,ap:"PMI",icon:"🏖️",gradient:"linear-gradient(160deg,#0284c7,#0ea5e9,#e0f2fe)",accent:"#0ea5e9",tags:["UV 9","Naturist Area","White Sand","Crystal Sea","Undeveloped"],photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/f/fc/Foto_al_atardecer_en_la_playa_de_Es_Trencs.jpg/1280px-Foto_al_atardecer_en_la_playa_de_Es_Trencs.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail"},
-  {id:"zell-am-see-s1",category:"skiing",title:"Zell am See",location:"Salzburg, Austria",lat:47.3333,lon:12.8,ap:"SZG",icon:"🏔️",gradient:"linear-gradient(160deg,#0d1b2a,#1565c0,#64b5f6)",accent:"#b3e5fc",tags:["Expert Terrain","Off-Piste","Deep Snow","Backcountry"],photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/b/b8/Schmitten.jpg/1280px-Schmitten.jpg", skiPass:"independent"},
-  {id:"appi-kogen-s2",category:"skiing",title:"Appi Kogen",location:"Iwate, Japan",lat:39.9711,lon:140.9317,ap:"HNA",icon:"🏔️",gradient:"linear-gradient(160deg,#1a0533,#4a0e8f,#7c43bd)",accent:"#ce93d8",tags:["Beginner Slopes","Ski School","Family Friendly","Tohoku Powder"],photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/9/9e/Appi_Kogen_Ski_Resort_from_Sailer_Gondola_Jan_2005.jpg/1280px-Appi_Kogen_Ski_Resort_from_Sailer_Gondola_Jan_2005.jpg", skiPass:"independent"},
+  {id:"zell-am-see-s1",category:"skiing",title:"Zell am See",location:"Salzburg, Austria",lat:47.3333,lon:12.8,ap:"SZG",icon:"🏔️",gradient:"linear-gradient(160deg,#0d1b2a,#1565c0,#64b5f6)",accent:"#b3e5fc",tags:["Expert Terrain","Off-Piste","Deep Snow","Backcountry"],photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/b/b8/Schmitten.jpg/1280px-Schmitten.jpg", skiPass:"epic"},
+  {id:"appi-kogen-s2",category:"skiing",title:"Appi Kogen",location:"Iwate, Japan",lat:39.9711,lon:140.9317,ap:"HNA",icon:"🏔️",gradient:"linear-gradient(160deg,#1a0533,#4a0e8f,#7c43bd)",accent:"#ce93d8",tags:["Beginner Slopes","Ski School","Family Friendly","Tohoku Powder"],photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/9/9e/Appi_Kogen_Ski_Resort_from_Sailer_Gondola_Jan_2005.jpg/1280px-Appi_Kogen_Ski_Resort_from_Sailer_Gondola_Jan_2005.jpg", skiPass:"ikon"},
   {id:"hemsedal-s3",category:"skiing",title:"Hemsedal",location:"Viken, Norway",lat:60.8631,lon:8.5647,ap:"OSL",icon:"🏔️",gradient:"linear-gradient(160deg,#002233,#004466,#006699)",accent:"#80ccff",tags:["Black Diamonds","Steep Chutes","Variable Terrain","Long Season"],photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/f/fb/Hemsedal_skisenter_IMG_1341.JPG/1280px-Hemsedal_skisenter_IMG_1341.JPG", skiPass:"independent"},
   {id:"portillo-s4",category:"skiing",title:"Portillo",location:"Valparaiso, Chile",lat:-32.8333,lon:-70.1333,ap:"SCL",icon:"🏔️",gradient:"linear-gradient(160deg,#001a00,#1b5e20,#4caf50)",accent:"#a5d6a7",tags:["Glacial Skiing","Scenic Views","Village Base","On-Piste"],photo:"https://upload.wikimedia.org/wikipedia/commons/e/ea/Laguna_del_Inca.JPG", skiPass:"independent"},
-  {id:"big-white-ski-s5",category:"skiing",title:"Big White Ski",location:"British Columbia, Canada",lat:49.7167,lon:-118.9333,ap:"YLW",icon:"🏔️",gradient:"linear-gradient(160deg,#1a3a5c,#2e6bbf,#6db3f2)",accent:"#6db3f2",tags:["Powder Day","All Levels","High Altitude","Groomed Runs"],photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/d/dc/Big_White_Ski_Resort%2C_Monashee_Mountains.jpg/1280px-Big_White_Ski_Resort%2C_Monashee_Mountains.jpg", skiPass:"ikon"},
+  {id:"big-white-ski-s5",category:"skiing",title:"Big White Ski",location:"British Columbia, Canada",lat:49.7167,lon:-118.9333,ap:"YLW",icon:"🏔️",gradient:"linear-gradient(160deg,#1a3a5c,#2e6bbf,#6db3f2)",accent:"#6db3f2",tags:["Powder Day","All Levels","High Altitude","Groomed Runs"],photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/d/dc/Big_White_Ski_Resort%2C_Monashee_Mountains.jpg/1280px-Big_White_Ski_Resort%2C_Monashee_Mountains.jpg", skiPass:"independent"},
   {id:"idre-fjall-s6",category:"skiing",title:"Idre Fjall",location:"Dalarna, Sweden",lat:61.8833,lon:12.6667,ap:"OSL",icon:"🏔️",gradient:"linear-gradient(160deg,#0d1b2a,#1565c0,#64b5f6)",accent:"#b3e5fc",tags:["Expert Terrain","Off-Piste","Deep Snow","Backcountry"],photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/2/24/Idre_Fj%C3%A4ll_-_panoramio.jpg/1280px-Idre_Fj%C3%A4ll_-_panoramio.jpg", skiPass:"independent"},
   {id:"kicking-horse-s10",category:"skiing",title:"Kicking Horse",location:"British Columbia, Canada",lat:51.2979,lon:-117.0447,ap:"YYC",icon:"🏔️",gradient:"linear-gradient(160deg,#1a3a5c,#2e6bbf,#6db3f2)",accent:"#6db3f2",tags:["Powder Day","Expert Terrain","High Altitude","Steep Chutes"],photo:"https://images.unsplash.com/photo-1785970014400-ff8549877a8a?ixid=M3wxMDA1OTY0fDB8MXxzZWFyY2h8Mnx8S2lja2luZyUyMEhvcnNlJTIwQ2FuYWRhfGVufDF8MHx8fDE3ODY5Mjc0Mjd8MA&ixlib=rb-4.1.0&w=1200&h=900&fit=crop&crop=entropy&auto=format&q=75", skiPass:"epic"},
   {id:"kiroro-snow-world-s11",category:"skiing",title:"Kiroro Snow World",location:"Hokkaido, Japan",lat:43.0558,lon:140.9656,ap:"CTS",icon:"🏔️",gradient:"linear-gradient(160deg,#0d1b2a,#1565c0,#64b5f6)",accent:"#b3e5fc",tags:["Expert Terrain","Off-Piste","Deep Snow","Backcountry"],photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/d/d0/Kiroro_snow_world_Kiroro_gondola_near_9_of_30.JPG/1280px-Kiroro_snow_world_Kiroro_gondola_near_9_of_30.JPG", skiPass:"independent"},
@@ -686,12 +686,12 @@ const VENUES = [
   {id:"pucon-ski-center-s19",category:"skiing",title:"Pucon Ski Center",location:"Araucania, Chile",lat:-39.2667,lon:-71.95,ap:"ZCO",icon:"🏔️",gradient:"linear-gradient(160deg,#001a00,#1b5e20,#4caf50)",accent:"#a5d6a7",tags:["Glacial Skiing","Scenic Views","Village Base","On-Piste"],photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/0/08/Centro_de_esqu%C3%AD_Puc%C3%B3n_2013-02_1.JPG/1280px-Centro_de_esqu%C3%AD_Puc%C3%B3n_2013-02_1.JPG", skiPass:"independent"},
   {id:"les-arcs-s20",category:"skiing",title:"Les Arcs",location:"Savoie, France",lat:45.5,lon:6.8333,ap:"GVA",icon:"🏔️",gradient:"linear-gradient(160deg,#1a3a5c,#2e6bbf,#6db3f2)",accent:"#6db3f2",tags:["Powder Day","All Levels","High Altitude","Groomed Runs"],photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/5/52/Roc_du_Grand_Renard_and_Aiguille_Grive%2C_with_TSF_Charmettoger_and_ski_slopes_in_the_foreground%2C_Les_Arcs%2C_2018.jpg/1280px-Roc_du_Grand_Renard_and_Aiguille_Grive%2C_with_TSF_Charmettoger_and_ski_slopes_in_the_foreground%2C_Les_Arcs%2C_2018.jpg", skiPass:"independent"},
   {id:"powder-mountain-s21",category:"skiing",title:"Powder Mountain",location:"Weber County, Utah",lat:41.3833,lon:-111.7833,ap:"SLC",icon:"🏔️",gradient:"linear-gradient(160deg,#0d1b2a,#1565c0,#64b5f6)",accent:"#b3e5fc",tags:["Expert Terrain","Off-Piste","Deep Snow","Backcountry"],photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/3/30/Powder_Mountain_-_panoramio.jpg/1280px-Powder_Mountain_-_panoramio.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail", skiPass:"independent"},
-  {id:"madarao-mountain-s22",category:"skiing",title:"Madarao Mountain",location:"Nagano, Japan",lat:36.9847,lon:138.3381,ap:"NRT",icon:"🏔️",gradient:"linear-gradient(160deg,#1a0533,#4a0e8f,#7c43bd)",accent:"#ce93d8",tags:["Deep Powder","Tree Skiing","Uncrowded Runs","Nagano Backcountry"],photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/3/3c/Madarao_Mountain_Resort_%2851846003746%29.jpg/1280px-Madarao_Mountain_Resort_%2851846003746%29.jpg", skiPass:"independent"},
-  {id:"thredbo-village-s23",category:"skiing",title:"Thredbo Village",location:"New South Wales, Australia",lat:-36.5,lon:148.3,ap:"SYD",icon:"🏔️",gradient:"linear-gradient(160deg,#002233,#004466,#006699)",accent:"#80ccff",tags:["Black Diamonds","Steep Chutes","Variable Terrain","Long Season"],photo:"https://upload.wikimedia.org/wikipedia/commons/e/eb/Thredbo_July_2011.jpg", skiPass:"independent"},
+  {id:"madarao-mountain-s22",category:"skiing",title:"Madarao Mountain",location:"Nagano, Japan",lat:36.9847,lon:138.3381,ap:"NRT",icon:"🏔️",gradient:"linear-gradient(160deg,#1a0533,#4a0e8f,#7c43bd)",accent:"#ce93d8",tags:["Deep Powder","Tree Skiing","Uncrowded Runs","Nagano Backcountry"],photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/3/3c/Madarao_Mountain_Resort_%2851846003746%29.jpg/1280px-Madarao_Mountain_Resort_%2851846003746%29.jpg", skiPass:"ikon"},
+  {id:"thredbo-village-s23",category:"skiing",title:"Thredbo Village",location:"New South Wales, Australia",lat:-36.5,lon:148.3,ap:"SYD",icon:"🏔️",gradient:"linear-gradient(160deg,#002233,#004466,#006699)",accent:"#80ccff",tags:["Black Diamonds","Steep Chutes","Variable Terrain","Long Season"],photo:"https://upload.wikimedia.org/wikipedia/commons/e/eb/Thredbo_July_2011.jpg", skiPass:"ikon"},
   {id:"nevis-range-s24",category:"skiing",title:"Nevis Range",location:"Highlands, Scotland",lat:56.8333,lon:-5.0,ap:"INV",icon:"🏔️",gradient:"linear-gradient(160deg,#001a00,#1b5e20,#4caf50)",accent:"#a5d6a7",tags:["Glacial Skiing","Scenic Views","Village Base","On-Piste"],photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/e/ec/Nevis_Range_Ski_Centre_-_geograph.org.uk_-_5355999.jpg/1280px-Nevis_Range_Ski_Centre_-_geograph.org.uk_-_5355999.jpg", skiPass:"independent"},
   {id:"tsugaike-kogen-s25",category:"skiing",title:"Tsugaike Kogen",location:"Nagano, Japan",lat:36.7697,lon:137.8158,ap:"NRT",icon:"🏔️",gradient:"linear-gradient(160deg,#1a3a5c,#2e6bbf,#6db3f2)",accent:"#6db3f2",tags:["Powder Day","All Levels","High Altitude","Groomed Runs"],photo:"https://upload.wikimedia.org/wikipedia/commons/9/93/%E6%A0%82%E6%B1%A0%E8%87%AA%E7%84%B6%E5%9C%92%EF%BC%88http-www.tsugaike.gr.jp-%EF%BC%89_-_panoramio.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled", skiPass:"independent"},
-  {id:"mount-shasta-ski-s26",category:"skiing",title:"Mount Shasta Ski",location:"Siskiyou County, California",lat:41.35,lon:-122.1833,ap:"RDD",icon:"🏔️",gradient:"linear-gradient(160deg,#0d1b2a,#1565c0,#64b5f6)",accent:"#b3e5fc",tags:["Expert Terrain","Off-Piste","Deep Snow","Backcountry"],photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/b/bb/Mt_shasta_ski_park.jpg/1280px-Mt_shasta_ski_park.jpg", skiPass:"independent"},
-  {id:"lech-zurs-s27",category:"skiing",title:"Lech Zürs",location:"Vorarlberg, Austria",lat:47.2083,lon:10.1444,ap:"INN",icon:"🏔️",gradient:"linear-gradient(160deg,#1a0533,#4a0e8f,#7c43bd)",accent:"#ce93d8",tags:["Expert Terrain","Off-Piste Powder","Arlberg Region","Luxury"],photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/6/68/Lech-Zuers-Trittkopfbahn-Flexenarena-02ASD.jpg/1280px-Lech-Zuers-Trittkopfbahn-Flexenarena-02ASD.jpg", skiPass:"independent"},
+  {id:"mount-shasta-ski-s26",category:"skiing",title:"Mount Shasta Ski",location:"Siskiyou County, California",lat:41.35,lon:-122.1833,ap:"RDD",icon:"🏔️",gradient:"linear-gradient(160deg,#0d1b2a,#1565c0,#64b5f6)",accent:"#b3e5fc",tags:["Expert Terrain","Off-Piste","Deep Snow","Backcountry"],photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/b/bb/Mt_shasta_ski_park.jpg/1280px-Mt_shasta_ski_park.jpg", skiPass:"indy"},
+  {id:"lech-zurs-s27",category:"skiing",title:"Lech Zürs",location:"Vorarlberg, Austria",lat:47.2083,lon:10.1444,ap:"INN",icon:"🏔️",gradient:"linear-gradient(160deg,#1a0533,#4a0e8f,#7c43bd)",accent:"#ce93d8",tags:["Expert Terrain","Off-Piste Powder","Arlberg Region","Luxury"],photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/6/68/Lech-Zuers-Trittkopfbahn-Flexenarena-02ASD.jpg/1280px-Lech-Zuers-Trittkopfbahn-Flexenarena-02ASD.jpg", skiPass:"epic"},
   {id:"cerro-castor-s28",category:"skiing",title:"Cerro Castor",location:"Tierra del Fuego, Argentina",lat:-54.7833,lon:-68.1167,ap:"USH",icon:"🏔️",gradient:"linear-gradient(160deg,#002233,#004466,#006699)",accent:"#80ccff",tags:["Black Diamonds","Steep Chutes","Variable Terrain","Long Season"],photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/e/e8/Cerro_Castor.jpg/1280px-Cerro_Castor.jpg", skiPass:"independent"},
   {id:"treble-cone-s29",category:"skiing",title:"Treble Cone",location:"Wanaka, New Zealand",lat:-44.6167,lon:168.95,ap:"ZQN",icon:"🏔️",gradient:"linear-gradient(160deg,#001a00,#1b5e20,#4caf50)",accent:"#a5d6a7",tags:["Glacial Skiing","Scenic Views","Village Base","On-Piste"],photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/b/bb/Treble_Cone%2C_Wanaka_NZ_-_Summit_Slopes.jpg/1280px-Treble_Cone%2C_Wanaka_NZ_-_Summit_Slopes.jpg", skiPass:"independent"},
   {id:"agios-prokopios-t2",category:"beach",title:"Agios Prokopios",location:"Naxos, Greece",lat:37.0667,lon:25.4167,ap:"JNX",icon:"🏝️",gradient:"linear-gradient(160deg,#003322,#006644,#00a86b)",accent:"#80d4b0",tags:["Quiet & Pristine","Family Friendly","Shallow Clear Water","Naxos Old Town"],photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/3/31/Agios_Prokopios_Beach_at_sunset%2C_Naxos%2C_Greece_julesvernex2.jpg/1280px-Agios_Prokopios_Beach_at_sunset%2C_Naxos%2C_Greece_julesvernex2.jpg"},
@@ -991,7 +991,7 @@ const VENUES = [
         "Old School Cal"
       ],
       "photo": "https://upload.wikimedia.org/wikipedia/commons/thumb/a/aa/Donner_Pass_%2812136346995%29.jpg/1280px-Donner_Pass_%2812136346995%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
-      "skiPass": "ikon"
+      "skiPass": "mc"
     },
     {
       "id": "killington",
@@ -1170,7 +1170,7 @@ const VENUES = [
         "Glacial Skiing"
       ],
       "photo": "https://upload.wikimedia.org/wikipedia/commons/thumb/5/55/Engelberg.jpg/1280px-Engelberg.jpg",
-      "skiPass": "ikon",
+      "skiPass": "independent",
       "lateSeason": true,
     },
     {
@@ -1191,7 +1191,7 @@ const VENUES = [
         "Scenic Views"
       ],
       "photo": "https://upload.wikimedia.org/wikipedia/commons/thumb/3/3f/Crans-Montana_-_Ski_track_-_Cry_d%27Er.jpg/1280px-Crans-Montana_-_Ski_track_-_Cry_d%27Er.jpg",
-      "skiPass": "ikon",
+      "skiPass": "epic",
     },
     {
       "id": "st-anton-am-arlberg",
@@ -1211,7 +1211,7 @@ const VENUES = [
         "Expert"
       ],
       "photo": "https://images.unsplash.com/photo-1495214401470-30a1fbcc783c?ixid=M3wxMDA1OTY0fDB8MXxzZWFyY2h8MXx8U3QuJTIwQW50b24lMjBhbSUyMEFybGJlcmclMjBza2klMjByZXNvcnR8ZW58MXwwfHx8MTc4NDk0NTkwOXww&ixlib=rb-4.1.0&w=1200&h=900&fit=crop&crop=entropy&auto=format&q=75",
-      "skiPass": "ikon"
+      "skiPass": "epic"
     },
     {
       "id": "saalbach-hinterglemm",
@@ -1231,7 +1231,7 @@ const VENUES = [
         "Ski Circus"
       ],
       "photo": "https://upload.wikimedia.org/wikipedia/commons/thumb/0/02/Saalbach_Ski_Center_%28AUT%29_2010.jpg/1280px-Saalbach_Ski_Center_%28AUT%29_2010.jpg",
-      "skiPass": "ikon"
+      "skiPass": "epic"
     },
     {
       "id": "hakuba-happo-one",
@@ -1251,7 +1251,7 @@ const VENUES = [
         "Nagano Backcountry"
       ],
       "photo": "https://upload.wikimedia.org/wikipedia/commons/thumb/9/99/Hakuba_Happo-one_Winter_Resort.JPG/1280px-Hakuba_Happo-one_Winter_Resort.JPG",
-      "skiPass": "ikon"
+      "skiPass": "epic"
     },
     {
       "id": "furano",
@@ -4055,7 +4055,7 @@ const VENUES = [
       "Long Season"
     ],
     "photo": "https://upload.wikimedia.org/wikipedia/commons/thumb/2/20/Mt_Hutt%2C_NZ1.jpg/1280px-Mt_Hutt%2C_NZ1.jpg",
-    "skiPass": "independent",
+    "skiPass": "ikon",
   },
   {
     "id": "falls-creek-au",
@@ -4074,7 +4074,7 @@ const VENUES = [
       "Groomed Runs"
     ],
     "photo": "https://upload.wikimedia.org/wikipedia/commons/thumb/3/38/Cloud_9_at_dusk%2C_Falls_Creek.jpg/1280px-Cloud_9_at_dusk%2C_Falls_Creek.jpg",
-    "skiPass": "independent",
+    "skiPass": "epic",
   },
   {
     "id": "mt-buller-au",
@@ -4093,7 +4093,7 @@ const VENUES = [
       "Village Base"
     ],
     "photo": "https://upload.wikimedia.org/wikipedia/commons/thumb/3/37/Mt._Buller_Village_Entrance.jpg/1280px-Mt._Buller_Village_Entrance.jpg",
-    "skiPass": "independent",
+    "skiPass": "ikon",
   },
   {
     "id": "mt-hotham-au",
@@ -4112,7 +4112,7 @@ const VENUES = [
       "Scenic Views"
     ],
     "photo": "https://upload.wikimedia.org/wikipedia/commons/thumb/1/14/Mt_hotham.jpg/1280px-Mt_hotham.jpg",
-    "skiPass": "independent",
+    "skiPass": "epic",
   },
   {
     "id": "charlotte-pass-au",
@@ -4474,7 +4474,7 @@ const VENUES = [
     accent:"#b0bec5",
     tags:["Luxury Alpine Resort","Corvatsch Summer Glacier","2 Olympics Host","3303m Peak"],
     photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/f/f9/St_Moritz_Muottas.jpg/1280px-St_Moritz_Muottas.jpg",
-    skiPass:"independent", lateSeason:true},
+    skiPass:"ikon", lateSeason:true},
 
   // ── 2026-07-09 content sprint: PM v82 Decision 2 — TFS + CHQ new venues ─────
   {id:"las-teresitas-tfe", category:"beach",
@@ -5528,9 +5528,14 @@ function scoreVenue(venue, wx, marine, dayIndex) {
       // A washed-out or rainy hill cannot read as a powder day. Base under
       // a foot, or rain on the forecast, caps the score so the badge matches
       // what the conditions line says.
-      if ((isRain || isFreezingRain) && dIn < 12) score = Math.min(score, 40);
-      else if (dIn < 12) score = Math.min(score, 48);
-      else if (isRain || isFreezingRain) score = Math.min(score, 55);
+      // Rain is a forecast fact. Base depth from the weather model is not a
+      // resort snow report, so it must not cap the score. A reported base,
+      // when one exists, is applied by the caller.
+      if (isRain || isFreezingRain) score = Math.min(score, 55);
+      if (typeof venue.reportedBaseIn === "number" && venue.reportedBaseIn < 12) score = Math.min(score, 48);
+      if (typeof venue.liftsOpen === "number" && typeof venue.liftsTotal === "number" && venue.liftsTotal > 0) {
+        if (venue.liftsOpen / venue.liftsTotal < 0.4) score = Math.min(score, 50);
+      }
 
       const conditionTag = (isFreezingRain ? " · FREEZING RAIN"
                          : isThunder ? " · ⚡ thunder"
@@ -5540,9 +5545,12 @@ function scoreVenue(venue, wx, marine, dayIndex) {
                          : isSnow ? " · snowing"
                          : "")
                          + (inLateSeason ? " · late season" : "");
+      const baseBit = typeof venue.reportedBaseIn === "number"
+        ? `${venue.reportedBaseIn}" reported base`
+        : "Base: no report";
       label = snow > 0
-        ? `${sIn}" fresh · ${dIn}" base · ${tempMax}°F${conditionTag}`
-        : `${dIn}" base · ${tempMax}°F${gusts > 45 ? " · high wind" : conditionTag}`;
+        ? `Forecast ${sIn}" new snow · ${baseBit} · ${tempMax}°F${conditionTag}`
+        : `${baseBit} · ${tempMax}°F${gusts > 45 ? " · high wind" : conditionTag}`;
       const stormFading = ySnow > snow + 8 && snow < 10;
       const bluebird = snow >= 10 && tempMax < 30 && wCode <= 1 && wind < 25;
       // Bluebird = post-storm clear cold day. +5 nudge (was +10 — too large
@@ -5710,6 +5718,18 @@ function upcomingFridayISO(today) {
   const fri = new Date(today);
   fri.setDate(fri.getDate() + daysToFri);
   return localISODate(fri);
+}
+// The trip the user actually picked. "Next weekend" is the Friday after the
+// coming one, not whatever day the forecast array happened to start on.
+function selectedWindow(which, tripStart, tripEnd, today = new Date()) {
+  if (tripStart) {
+    const end = tripEnd || addDaysISO(tripStart, 3);
+    return { start: tripStart, end, label: `${shortDate(tripStart)} – ${shortDate(end)}` };
+  }
+  let start = upcomingFridayISO(today);
+  if (which === "next") start = addDaysISO(start, 7);
+  const end = addDaysISO(start, 3);
+  return { start, end, label: `${shortDate(start)} – ${shortDate(end)}` };
 }
 
 // "2026-06-19" → "Fri Jun 19". Renders the actual TP-returned round-trip
@@ -5903,15 +5923,22 @@ function candidateWeekends(today) {
 }
 
 // Front-page entry: score the next ~2 weekends and recommend the best one.
-function scoreWeekend(venue, wx, marine, todayDate) {
+function scoreWeekend(venue, wx, marine, todayDate, which) {
   // Only consider weekends the forecast actually covers — a stale 7-day cache
   // drops the 2nd weekend until it refreshes (graceful; behaves like before).
   const horizon = wx?.daily?.time?.length ?? 0;
   // Carry wkIdx explicitly: if the first weekend drops out (dates outside the
   // venue's forecast), positional indexing would relabel weekend 2 as "this".
-  const weekends = candidateWeekends(todayDate)
+  let weekends = candidateWeekends(todayDate)
     .map((idxs, wkIdx) => ({ wkIdx, indices: remapToVenueDays(idxs, todayDate, wx) }))
     .filter(w => w.indices.length >= 1 && Math.max(...w.indices) < horizon);
+  if (which === "next") {
+    const later = weekends.filter(w => w.wkIdx === 1);
+    if (later.length) weekends = later;
+  } else if (which === "this" || which === "custom") {
+    const soon = weekends.filter(w => w.wkIdx === 0);
+    if (soon.length) weekends = soon;
+  }
   if (!wx?.daily || weekends.length === 0) {
     return { score:50, label:"Loading…", period:"", days:"", confidence:"low", weekendWhich:"this", weekendFriISO:null };
   }
@@ -5938,8 +5965,8 @@ function scoreWeekend(venue, wx, marine, todayDate) {
 // prices only — estimates surface an "estimate" badge instead of a deal claim,
 // and "low" forecast confidence never produces a unified score (don't sell
 // certainty we don't have). Returns {score, conditions, priceRatio, isEstimate, label}.
-function scoreWeekendDeal(venue, wx, marine, today, homeAirport, flight) {
-  const conditions = scoreWeekend(venue, wx, marine, today);
+function scoreWeekendDeal(venue, wx, marine, today, homeAirport, flight, which) {
+  const conditions = scoreWeekend(venue, wx, marine, today, which);
   // The only fare we fetch is for THIS weekend's Friday. If the recommended
   // weekend is next weekend, fusing conditions with this-weekend's price would
   // claim a "deal" priced for the wrong trip. Surface conditions only (no deal
@@ -6274,6 +6301,7 @@ const BASE_PRICES = {
   PDX:{ JFK:320, LAX:160, SFO:140, ORD:280, MIA:380, SEA:120, BOS:360, ATL:380, DEN:200, DFW:280, LAS:180, PHX:200, MSP:300, DTW:310 },
   RDM:{ JFK:420, LAX:180, SFO:160, ORD:340, MIA:420, SEA:140, BOS:440, ATL:400, DEN:220, DFW:300, LAS:160, PHX:180, MSP:340, DTW:350 },
   MMH:{ JFK:480, LAX:140, SFO:160, ORD:380, MIA:460, SEA:220, BOS:500, ATL:440, DEN:240, DFW:320, LAS:180, PHX:200, MSP:380, DTW:390 },
+  BIH:{ JFK:520, LAX:220, SFO:180, ORD:400, MIA:500, SEA:240, BOS:540, ATL:460, DEN:200, DFW:340, LAS:200, PHX:220, MSP:400, DTW:410 },
   TPA:{ JFK:180, LAX:360, SFO:380, ORD:180, MIA:120, SEA:400, BOS:200, ATL:100, DEN:240, DFW:220, LAS:320, PHX:280, MSP:240, DTW:220 },
   // ── EU/Asia/Indian Ocean batch — 2026-08-14 (PM v119 Decision 1) ──
   GOI:{ JFK:900, LAX:740, SFO:700, ORD:860, MIA:1000,SEA:760, BOS:960, ATL:960, DEN:860, DFW:900, LAS:820, PHX:840, MSP:900, DTW:890 },
@@ -6409,7 +6437,8 @@ const getSeasonalMultiplier = (venue, today = new Date()) => {
       if ([5, 9].includes(m))    return 1.00;       // Jun, Oct shoulder
       return 0.78;
     }
-    if ([11, 0, 1, 2].includes(m)) return 1.18;    // Dec–Mar peak (N hemi)
+    if (m === 11) return 2.6;                      // December holiday demand
+    if ([0, 1, 2].includes(m)) return 1.7;         // Jan–Mar peak (N hemi)
     if ([3, 10].includes(m))       return 1.00;    // Apr, Nov shoulder
     return 0.78;                                    // May–Oct off
   }
@@ -6634,9 +6663,10 @@ async function fetchSharedList(slug) {
 // Returns the TYPICAL price, not a fake "X% off" number. Users see honest
 // baseline data that the live fetch can then undercut if there's a real deal.
 // No more fabricated 28-75% discounts passed off as real prices.
-function getFlightDeal(ap, homeAirport = "JFK") {
+function getFlightDeal(venueOrAp, homeAirport = "JFK") {
   if (!homeAirport || typeof homeAirport !== "string" || homeAirport.trim().length < 3) homeAirport = "JFK";
-  const base = getTypicalPrice({ ap }, homeAirport);
+  const venue = typeof venueOrAp === "string" ? { ap: venueOrAp } : (venueOrAp || {});
+  const base = getTypicalPrice(venue, homeAirport, new Date());
   return {
     price: base,        // honest: the typical price
     normal: base,       // typical == price when no live data
@@ -6652,7 +6682,7 @@ const AIRPORT_COORDS = {
   ORD:{lat:41.9742,lon:-87.9073},  MIA:{lat:25.7959,lon:-80.2870},  SEA:{lat:47.4502,lon:-122.3088},
   BOS:{lat:42.3656,lon:-71.0096},  ATL:{lat:33.6407,lon:-84.4277},  DEN:{lat:39.8561,lon:-104.6737},
   DFW:{lat:32.8998,lon:-97.0403},  LAS:{lat:36.0840,lon:-115.1537}, PHX:{lat:33.4373,lon:-112.0078},
-  PDX:{lat:45.5898,lon:-122.5951}, RDM:{lat:44.2541,lon:-121.1500}, MMH:{lat:37.6241,lon:-118.8378}, SLC:{lat:40.7899,lon:-111.9791}, HNL:{lat:21.3245,lon:-157.9251},
+  PDX:{lat:45.5898,lon:-122.5951}, RDM:{lat:44.2541,lon:-121.1500}, MMH:{lat:37.6241,lon:-118.8378}, BIH:{lat:37.3731,lon:-118.3636}, SLC:{lat:40.7899,lon:-111.9791}, HNL:{lat:21.3245,lon:-157.9251},
   ANC:{lat:61.1743,lon:-149.9963}, IAD:{lat:38.9531,lon:-77.4565},  DCA:{lat:38.8512,lon:-77.0402},
   EWR:{lat:40.6895,lon:-74.1745},  PHL:{lat:39.8744,lon:-75.2424},  IAH:{lat:29.9844,lon:-95.3414},
   DTW:{lat:42.2124,lon:-83.3534},  MSP:{lat:44.8848,lon:-93.2223},  MCO:{lat:28.4312,lon:-81.3081},
@@ -6806,6 +6836,42 @@ const AIRPORT_COORDS = {
 // add 0.5h for taxi+climb+descend buffer. Returns null if either airport
 // has no coords on file (e.g. tiny regional in our coord table — let it
 // pass the filter rather than hide it). Same-airport returns 0.
+// Airports with no scheduled airline service a shopper can book. Mammoth's
+// MMH field is charter-only; Bishop (BIH) is the named field and United only
+// flies it from SFO and DEN, not as a general weekend route. Never price these.
+const NO_SCHEDULED_AIRPORTS = new Set(["MMH", "BIH"]);
+// Resorts that are also on a second pass. Primary skiPass stays the one a
+// shopper filters first (Ikon, when the resort is on Ikon). Checked against
+// the 2026-27 Ikon, Epic, Indy, and Mountain Collective lists.
+const ALSO_ON_PASS = {
+  alta:["mc"], jacksonhole:["mc"], snowbasin:["mc"], sunvalley:["mc"], taos:["mc"],
+  aspen:["mc"], snowbird:["mc"], "big-sky-montana":["mc"], chamonix:["mc"], niseko:["mc"],
+  revelstoke:["mc"], "sunday-river":["mc"], sugarloaf:["mc"], "sun-peaks-resort-s17":["mc"],
+  "lake-louise":["mc"], "valle-nevado":["mc"], remarkables:["mc"], "coronet-peak":["mc"],
+  "mt-buller-au":["mc"], grandtarghee:["mc"], "sugar-bowl":["mc"],
+};
+function venueOnPass(v, pass) {
+  if (!pass) return true;
+  if (!v) return false;
+  if (v.skiPass === pass) return true;
+  return (ALSO_ON_PASS[v.id] || []).includes(pass);
+}
+// Ikon Base and Ikon Session blackouts for 2026-27 (ikonpass.com compare page).
+// The full Ikon Pass is not blacked out at most mountains. Do not present these
+// as full-pass blackouts.
+const IKON_BASE_BLACKOUTS = [
+  ["2026-12-26", "2026-12-30"],
+  ["2027-01-16", "2027-01-17"],
+  ["2027-02-13", "2027-02-14"],
+];
+function ikonBaseBlackout(startISO, endISO) {
+  if (!startISO) return null;
+  const end = endISO || startISO;
+  for (const [a, b] of IKON_BASE_BLACKOUTS) {
+    if (startISO <= b && end >= a) return `${a} – ${b}`;
+  }
+  return null;
+}
 function driveHoursTo(originAp, lat, lon) {
   const a = AIRPORT_COORDS[originAp];
   if (!a || typeof lat !== "number" || typeof lon !== "number") return null;
@@ -6881,7 +6947,7 @@ const AIRPORT_CITY = {
   CMH:"Columbus",RSW:"Fort Myers",CHS:"Charleston",SAV:"Savannah",JAX:"Jacksonville",
   BUR:"Burbank",CLT:"Charlotte",IND:"Indianapolis",CVG:"Cincinnati",TUS:"Tucson",
   OKC:"Oklahoma City",MEM:"Memphis",SDF:"Louisville",PBI:"West Palm Beach",
-  BOI:"Boise",GEG:"Spokane",BHM:"Birmingham",RIC:"Richmond",PDX:"Portland",RDM:"Bend / Redmond",MMH:"Mammoth Lakes",
+  BOI:"Boise",GEG:"Spokane",BHM:"Birmingham",RIC:"Richmond",PDX:"Portland",RDM:"Bend / Redmond",MMH:"Mammoth Lakes",BIH:"Bishop",
   YYZ:"Toronto",YUL:"Montreal",YEG:"Edmonton",YOW:"Ottawa",
   MHT:"Manchester",CRW:"Charleston",GUC:"Gunnison",GPI:"Kalispell",BTV:"Burlington",ALB:"Albany",
 
@@ -7466,9 +7532,10 @@ function SkeletonCard() {
 function FarePrice({ flight, pending, size = 14, tone = "dark" }) {
   const cLive = tone === "light" ? "#fff" : "#222";
   const cEst = tone === "light" ? "rgba(255,255,255,0.9)" : "#717171";
-  if (flight?.driveHours != null && flight.driveHours <= 6) {
-    const h = Math.max(1, Math.round(flight.driveHours));
-    return <span style={{ fontSize:size, fontWeight:800, color:cLive, fontFamily:F }}>Drive · {h}h</span>;
+  if (flight?.noFly || flight?.driveHours != null) {
+    const h = flight.driveHours != null ? Math.max(1, Math.round(flight.driveHours)) : null;
+    const text = h == null ? "No scheduled flights" : (h > 16 ? `No scheduled flights · ${h}h drive` : `Drive · ${h}h`);
+    return <span style={{ fontSize:size, fontWeight:800, color:cLive, fontFamily:F }}>{text}</span>;
   }
   if (!flight?.from) {
     return <span style={{ fontSize:Math.max(10, size - 2), fontWeight:700, color:cEst, fontFamily:F }}>Set airport</span>;
@@ -7496,11 +7563,20 @@ function FarePrice({ flight, pending, size = 14, tone = "dark" }) {
   );
 }
 function FareNote({ flight }) {
-  if (!flight || (flight.driveHours != null && flight.driveHours <= 6) || !flight.from) return null;
+  if (!flight || flight.noFly || flight.driveHours != null || !flight.from) return null;
   const style = { fontSize:10, fontWeight:700, color:"#888", fontFamily:F, lineHeight:1.3 };
-  if (flight.live && flight.nights > 4) return <div style={style}>cheapest trip · {flight.nights} nights</div>;
-  if (flight.live) return <div style={style}>round trip · 1 adult</div>;
-  return <div style={style}>typical fare · round trip</div>;
+  const wd = iso => {
+    if (!iso) return "";
+    try { return new Date(iso + "T12:00:00Z").toLocaleDateString("en-US", { weekday:"short", timeZone:"UTC" }); }
+    catch { return ""; }
+  };
+  if (flight.live && !flight.weekendTrip) {
+    const a = wd(flight.depDate), b = wd(flight.retDate);
+    const span = a && b ? `${a}–${b} ` : "";
+    return <div style={style}>{span}round trip · {flight.nights || "?"} nights</div>;
+  }
+  if (flight.live) return <div style={style}>round trip · 1 adult · Fri–Mon</div>;
+  return <div style={style}>typical fare · round trip · estimate</div>;
 }
 function onPhotoError(e, title, category) {
   const img = e.target;
@@ -7598,8 +7674,8 @@ function ListingCardImpl({ listing, wishlists, onToggle, onOpen, alertedIds, onA
           };
           return (
             <div style={{
-              position: "absolute", top: 12, left: 12, right: 48,
-              display: "flex", gap: 6, alignItems: "center", flexWrap: "nowrap",
+              position: "absolute", top: 8, left: 8, right: 116,
+              display: "flex", gap: 4, alignItems: "flex-start", flexWrap: "wrap",
             }}>
               {ready ? (
                 <div style={{ ...PILL, background: verdictBg, color: verdictColor, flexShrink: 0 }}>
@@ -7645,13 +7721,13 @@ function ListingCardImpl({ listing, wishlists, onToggle, onOpen, alertedIds, onA
         {listing.weekendPeriod && (
           <div style={{ marginTop:5 }}>
             <span style={{ fontSize:10, color:"#0284c7", fontWeight:700, fontFamily:F, background:"#e0f2fe", borderRadius:6, padding:"2px 6px", display:"inline-block" }}>
-              This weekend · {listing.weekendPeriod}
+              {listing.scoreDates || listing.weekendPeriod || "This weekend"}
             </span>
           </div>
         )}
         {listing.weekendConfidence === "medium" && (
           <div style={{ fontSize:10, color:"#a16207", fontFamily:F, fontWeight:700, marginTop:4 }}>
-            5-day forecast — may shift
+            {listing.scoreDates ? `${listing.scoreDates} · forecast can still shift` : "Forecast can still shift"}
           </div>
         )}
         <div style={{ marginTop:8, display:"flex", alignItems:"center", justifyContent:"space-between" }}>
@@ -7666,7 +7742,8 @@ function ListingCardImpl({ listing, wishlists, onToggle, onOpen, alertedIds, onA
               </div>
             )}
           </div>
-          <a href={buildFlightUrl(listing.flight.from || "JFK", listing.ap, { startDate: listing.flight.depDate, endDate: listing.flight.retDate })} target="_blank" rel="noopener noreferrer"
+          {listing.flight.from && !listing.flight.noFly && listing.flight.driveHours == null && (
+          <a href={buildFlightUrl(listing.flight.from, listing.ap, { startDate: listing.flight.depDate, endDate: listing.flight.retDate })} target="_blank" rel="noopener noreferrer"
             onClick={e => { e.stopPropagation(); haptic("heavy"); if (window.plausible) plausible('book_click', {props: {venue: listing.title, category: listing.category}}); }}
             style={{ textDecoration:"none", flexShrink:0 }}>
             <div className="pressable" style={{
@@ -7678,6 +7755,7 @@ function ListingCardImpl({ listing, wishlists, onToggle, onOpen, alertedIds, onA
               <span style={{ fontSize:11, fontWeight:800, color:"white", fontFamily:F }}>Aviasales</span>
             </div>
           </a>
+          )}
         </div>
       </div>
     </div>
@@ -7758,13 +7836,15 @@ function FeaturedCardImpl({ listing, wishlists, onToggle, onOpen, priority }) {
               </div>
             )}
           </div>
-          <a href={buildFlightUrl(listing.flight.from || "JFK", listing.ap, { startDate: listing.flight.depDate, endDate: listing.flight.retDate })} target="_blank" rel="noopener noreferrer"
+          {listing.flight.from && !listing.flight.noFly && listing.flight.driveHours == null && (
+          <a href={buildFlightUrl(listing.flight.from, listing.ap, { startDate: listing.flight.depDate, endDate: listing.flight.retDate })} target="_blank" rel="noopener noreferrer"
             onClick={e => { e.stopPropagation(); haptic("heavy"); if (window.plausible) plausible('book_click', {props: {venue: listing.title, category: listing.category}}); }} style={{ textDecoration:"none" }}>
             <div className="pressable" style={{ background:"linear-gradient(135deg,#1a56db,#0ea5e9)", borderRadius:20, padding:"8px 14px", minHeight:36, display:"flex", alignItems:"center", gap:4 }}>
               <span style={{ fontSize:11 }}>✈️</span>
               <span style={{ fontSize:11, fontWeight:800, color:"white", fontFamily:F }}>Aviasales</span>
             </div>
           </a>
+          )}
         </div>
       </div>
     </div>
@@ -7890,6 +7970,8 @@ function SearchSheet({ search, setSearch, onApply, onClose, listings, filters, s
   const [apFocus, setApFocus] = useState(false);
   const [apQuery2, setApQuery2] = useState("");
   const [apFocus2, setApFocus2] = useState(false);
+  const [vibeQ, setVibeQ] = useState("");
+  const vibeHits = vibeQ.trim().length > 2 ? (scoreVibeMatch(listings, vibeQ).venues || []).slice(0, 5) : [];
 
   // Toggle an activity in/out of the multi-select array
   const toggleActivity = (id) => {
@@ -8175,7 +8257,22 @@ function SearchSheet({ search, setSearch, onApply, onClose, listings, filters, s
           )}
         </div>
 
-        {/* ── Budget (date picker removed — pricing always for upcoming Friday) ── */}
+        <div style={{ padding:"12px 20px 0" }}>
+          <SectionLabel>Vibe</SectionLabel>
+          <input aria-label="Vibe" value={vibeQ} onChange={e => setVibeQ(e.target.value)} placeholder="powder, quiet lodge, warm water" style={{ width:"100%", boxSizing:"border-box", padding:"9px 12px", borderRadius:8, border:"1.5px solid #e8e8e8", fontSize:13, fontFamily:F }} />
+          {vibeHits.length > 0 && (
+            <div style={{ marginTop:8, display:"flex", flexDirection:"column", gap:6 }}>
+              {vibeHits.map(v => (
+                <button key={v.id} type="button" onClick={() => onOpenDetail && onOpenDetail(v)} style={{ textAlign:"left", background:"#f8fafc", border:"1px solid #e5e7eb", borderRadius:10, padding:"8px 10px", fontFamily:F, cursor:"pointer" }}>
+                  <div style={{ fontSize:13, fontWeight:800, color:"#222" }}>{v.title}</div>
+                  <div style={{ fontSize:11, color:"#717171" }}>{v.location}</div>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* ── Budget ── */}
         <div style={{ padding:"14px 20px 0" }}>
           <div style={{ display:"flex", gap:10 }}>
             <div style={{ flex:1 }}>
@@ -8556,7 +8653,7 @@ function applyFilters(listings, activeCat, filters, search = {}, homeAirport = n
   }
   // Ski pass filter
   if (search.skiPass) {
-    out = out.filter(l => l.skiPass === search.skiPass);
+    out = out.filter(l => venueOnPass(l, search.skiPass));
   }
   if (filters.maxPrice  < 2000) out = out.filter(l => l.flight.price   <= filters.maxPrice);
   // Within-N-hours flight filter (spontaneous weekend mode). Exceptional
@@ -8565,6 +8662,11 @@ function applyFilters(listings, activeCat, filters, search = {}, homeAirport = n
   // pass through (flightHours returns null) — better to show than hide.
   if (filters.maxFlightHrs && homeAirport) {
     out = out.filter(l => {
+      if (l.groundFirst || NO_SCHEDULED_AIRPORTS.has(l.ap)) {
+        const d = driveHoursTo(homeAirport, l.lat, l.lon);
+        if (d == null) return true;
+        return d <= filters.maxFlightHrs || (l.weekendScore ?? 0) >= 95;
+      }
       const hrs = flightHours(homeAirport, l.ap);
       if (hrs == null) return true;
       return hrs <= filters.maxFlightHrs || (l.weekendScore || 0) >= 95;
@@ -9434,7 +9536,7 @@ function ScoringExplainer() {
   );
 }
 
-function ExploreTab({ listings, loading, wishlists, onToggle, alertedIds, onAlertToggle, onViewAlerts, onViewProfile, activeCat, setActiveCat, filters, setFilters, search, setSearch, onOpenDetail, namedLists, setNamedLists, wxLastUpdated, profile, onRefresh, cloudSync }) {
+function ExploreTab({ listings, loading, wishlists, onToggle, alertedIds, onAlertToggle, onViewAlerts, onViewProfile, activeCat, setActiveCat, filters, setFilters, search, setSearch, onOpenDetail, namedLists, setNamedLists, wxLastUpdated, profile, onRefresh, cloudSync, tripWindow, setTripWindow, tripStart, setTripStart, tripEnd, setTripEnd }) {
   const [viewMode, setViewMode] = useState("list"); // "list" | "map" — toggled in the weekend strip header
   const [showAllCats, setShowAllCats] = useState(false);
   const [pullDist, setPullDist] = useState(0);
@@ -9495,7 +9597,7 @@ function ExploreTab({ listings, loading, wishlists, onToggle, alertedIds, onAler
   // conditions…" forever — the grid still renders (spots + estimate fares).
   const weatherDown = !loading && activeListings.length > 0 &&
     activeListings.every(l => l.conditionLabel === "Checking conditions…");
-  const bestPool = activeCat === "all" ? activeListings : activeListings.filter(l => l.category === activeCat);
+  const bestPool = applyFilters(activeListings, activeCat, filters, search, profile?.homeAirport);
   // Exact-fares-only mode: prefer live-priced venues for the hero; fall back
   // to estimate-priced venues only when no live ones are available (cold load
   // / proxy down / TP coverage gap) so the front page never goes blank.
@@ -9629,7 +9731,15 @@ function ExploreTab({ listings, loading, wishlists, onToggle, alertedIds, onAler
   // Weekend window label — anchors the time-sensitivity at the top of Explore
   // so users see "this weekend" framed every scroll session.
   const weekendLabel = (() => {
+    if (tripStart) {
+      const fmt = iso => {
+        try { return new Date(iso + "T12:00:00").toLocaleDateString(undefined, { weekday:"short", month:"short", day:"numeric" }); }
+        catch { return iso; }
+      };
+      return tripEnd ? `${fmt(tripStart)} → ${fmt(tripEnd)}` : fmt(tripStart);
+    }
     const today = new Date();
+    if (tripWindow === "next") today.setDate(today.getDate() + 7);
     const indices = weekendDayIndices(today);
     if (!indices.length) return null;
     const fri = new Date(today); fri.setDate(today.getDate() + indices[0]);
@@ -9650,30 +9760,42 @@ function ExploreTab({ listings, loading, wishlists, onToggle, alertedIds, onAler
           this strip can shrink to a single tighter row. */}
       {weekendLabel && (
         <div style={{
-          display:"flex", alignItems:"center", gap:8,
+          display:"flex", flexDirection:"column", gap:6,
           background:"#fff", borderBottom:"1px solid #f0f0f0",
           padding:"6px 12px", flexShrink:0, fontFamily:F, minWidth:0,
         }}>
+          <div style={{ display:"flex", alignItems:"center", gap:6, minWidth:0 }}>
           <button
             onClick={() => { if (!loading && onRefresh) { onRefresh(); haptic(); } }}
             disabled={loading}
             aria-label="Refresh weekend conditions"
             style={{
-              display:"flex", alignItems:"center", gap:6, flexShrink:0,
+              display:"flex", alignItems:"center", gap:6, flex:"1 1 auto", minWidth:0,
               background:"#f0f9ff", border:"1px solid #e0f2fe",
               borderRadius:14, padding:"4px 10px",
               cursor: loading ? "default" : "pointer",
               fontFamily:F,
             }}
           >
-            <span style={{ fontSize:11, fontWeight:800, color:"#0c4a6e", whiteSpace:"nowrap" }}>{weekendLabel}</span>
+            <span style={{ fontSize:11, fontWeight:800, color:"#0c4a6e", whiteSpace:"nowrap", overflow:"hidden", textOverflow:"ellipsis" }}>{tripStart ? "Your dates" : (tripWindow === "next" ? "Next weekend" : "This weekend")} · {selectedWindow(tripWindow, tripStart, tripEnd).label}</span>
             <span style={{
-              fontSize:12, color:"#0284c7", fontWeight:800,
+              fontSize:12, color:"#0284c7", fontWeight:800, flexShrink:0,
               transform: pullRefreshing ? "rotate(360deg)" : "none",
               transition:"transform 0.6s ease",
             }}>⟲</span>
           </button>
-          <div style={{ display:"flex", gap:8, flex:"1 1 auto", minWidth:0, overflowX:"auto", scrollbarWidth:"none", WebkitOverflowScrolling:"touch" }}>
+          <button type="button" onClick={() => { setTripStart && setTripStart(""); setTripEnd && setTripEnd(""); setTripWindow && setTripWindow(w => w === "next" ? "this" : "next"); }} style={{
+            flex:"0 0 auto", border:"1.5px solid #bae6fd", background:"#f0f9ff", color:"#0369a1",
+            borderRadius:10, padding:"4px 8px", fontSize:10, fontWeight:800, fontFamily:F, cursor:"pointer",
+          }}>{tripWindow === "next" && !tripStart ? "This weekend" : "Next weekend"}</button>
+          </div>
+          <div style={{ display:"flex", gap:6, alignItems:"center" }}>
+            <label style={{ fontSize:10, fontWeight:800, color:"#888", fontFamily:F }}>Depart</label>
+            <input type="date" aria-label="Depart date" value={tripStart || ""} onChange={e => { setTripStart && setTripStart(e.target.value); if (e.target.value) setTripWindow && setTripWindow("custom"); }} style={{ flex:1, minWidth:0, fontSize:12, fontFamily:F, padding:"4px 6px", borderRadius:8, border:"1px solid #e5e5e5" }} />
+            <label style={{ fontSize:10, fontWeight:800, color:"#888", fontFamily:F }}>Return</label>
+            <input type="date" aria-label="Return date" value={tripEnd || ""} onChange={e => setTripEnd && setTripEnd(e.target.value)} style={{ flex:1, minWidth:0, fontSize:12, fontFamily:F, padding:"4px 6px", borderRadius:8, border:"1px solid #e5e5e5" }} />
+          </div>
+          <div style={{ display:"flex", gap:8, minWidth:0, overflowX:"auto", scrollbarWidth:"none", WebkitOverflowScrolling:"touch" }}>
             {visibleCats.map(c => (
               <button key={c.id} className={"pill" + (activeCat === c.id ? " pill-selected" : "")}
                 onClick={() => { setActiveCat(c.id); setVisibleCount(30); setInlineQuery(""); if (c.id !== "skiing") setSearch(s => ({...s, skiPass:""})); haptic(); }}
@@ -9699,7 +9821,7 @@ function ExploreTab({ listings, loading, wishlists, onToggle, alertedIds, onAler
       {activeCat === "skiing" && (
         <div style={{ display:"flex", gap:6, padding:"6px 14px", overflowX:"auto", scrollbarWidth:"none", WebkitOverflowScrolling:"touch", background:"#fff", borderBottom:"1px solid #f0f0f0", flexShrink:0, alignItems:"center", touchAction:"pan-x", overscrollBehavior:"contain" }}>
           <span style={{ fontSize:10, fontWeight:700, color:"#999", fontFamily:F, whiteSpace:"nowrap", textTransform:"uppercase", letterSpacing:0.5 }}>Pass</span>
-          {[{id:"",label:"All"},{id:"ikon",label:"Ikon"},{id:"epic",label:"Epic"},{id:"independent",label:"Independent"}].map(p => (
+          {[{id:"",label:"All"},{id:"ikon",label:"Ikon"},{id:"epic",label:"Epic"},{id:"indy",label:"Indy"},{id:"mc",label:"Collective"},{id:"independent",label:"None"}].map(p => (
             <button key={p.id}
               onClick={() => { setSearch(s => ({...s, skiPass: s.skiPass === p.id ? "" : p.id})); haptic(); }}
               style={{
@@ -9710,7 +9832,7 @@ function ExploreTab({ listings, loading, wishlists, onToggle, alertedIds, onAler
                 fontSize:11, fontWeight:700, fontFamily:F,
               }}>
               {p.label}
-              {p.id && !loading && (() => { const c = listings.filter(l => l.category === "skiing" && l.skiPass === p.id).length; return c > 0 ? <span style={{ fontSize:9, fontWeight:600, opacity:0.8, marginLeft:3 }}>{c}</span> : null; })()}
+              {p.id && !loading && (() => { const c = listings.filter(l => l.category === "skiing" && venueOnPass(l, p.id)).length; return c > 0 ? <span style={{ fontSize:9, fontWeight:600, opacity:0.8, marginLeft:3 }}>{c}</span> : null; })()}
             </button>
           ))}
         </div>
@@ -9834,8 +9956,8 @@ function ExploreTab({ listings, loading, wishlists, onToggle, alertedIds, onAler
                     style={{ width:"100%", height:"100%", objectFit:"cover", display:"block" }} />
                   <div style={{ position:"absolute", inset:0, background:"linear-gradient(to top, rgba(0,0,0,0.55) 0%, transparent 55%)" }} />
                   <div style={{ position:"absolute", bottom:10, left:14 }}>
-                    <div style={{ fontSize:11, fontWeight:700, color:"#fff", fontFamily:F, textTransform:"uppercase", letterSpacing:"0.06em", textShadow:"0 1px 4px rgba(0,0,0,0.5)" }}>
-                      This weekend
+                    <div style={{ fontSize:11, fontWeight:700, color:"#fff", fontFamily:F, letterSpacing:"0.04em", textShadow:"0 1px 4px rgba(0,0,0,0.5)" }}>
+                      {hero.scoreDates || "This weekend"}
                     </div>
                   </div>
                   {weatherLoaded && (
@@ -9850,7 +9972,7 @@ function ExploreTab({ listings, loading, wishlists, onToggle, alertedIds, onAler
                   <div style={{ minWidth:0, flex:1 }}>
                     {!hero.photo && (
                       <div style={{ fontSize:11, fontWeight:700, color: weatherLoaded ? verdict.color : "#aaa", fontFamily:F, textTransform:"uppercase", letterSpacing:"0.06em" }}>
-                        This weekend
+                        {hero.scoreDates || "This weekend"}
                       </div>
                     )}
                     <div style={{ fontSize:20, fontWeight:900, color:"#222", fontFamily:F, marginTop:hero.photo ? 0 : 4, lineHeight:1.2 }}>
@@ -9859,7 +9981,7 @@ function ExploreTab({ listings, loading, wishlists, onToggle, alertedIds, onAler
                     <div style={{ fontSize:12, color:"#717171", fontFamily:F, marginTop:2 }}>{hero.location}</div>
                     {hero.weekendConfidence === "medium" && (
                       <div style={{ fontSize:10, color:"#a16207", fontFamily:F, fontWeight:700, marginTop:4, background:"#fef3c7", display:"inline-block", padding:"2px 7px", borderRadius:6 }}>
-                        Forecast still firming up
+                        {hero.scoreDates ? `${hero.scoreDates} · forecast can still shift` : "Forecast can still shift"}
                       </div>
                     )}
                   </div>
@@ -10013,7 +10135,7 @@ function ExploreTab({ listings, loading, wishlists, onToggle, alertedIds, onAler
                         // horizon. wide halfWidth on high-confidence = model itself
                         // hedging (high precip-prob with ~0mm forecast).
                         if (l.weekendConfidence === "medium") {
-                          return <div style={{ fontSize:9, color:"#a16207", fontFamily:F, marginTop:3 }}>· 5-day forecast — may shift</div>;
+                          return <div style={{ fontSize:9, color:"#a16207", fontFamily:F, marginTop:3 }}>{l.scoreDates || "These dates"} · forecast can still shift</div>;
                         }
                         if (l.weekendHalfWidth >= 8) {
                           return <div style={{ fontSize:9, color:"#a16207", fontFamily:F, marginTop:3 }}>· forecast wobble (±{l.weekendHalfWidth})</div>;
@@ -10095,7 +10217,7 @@ function ExploreTab({ listings, loading, wishlists, onToggle, alertedIds, onAler
             {isAll ? "All experiences" : catLabel}
           </div>
           <div style={{ fontSize:13, color:"#717171", marginTop:2, fontFamily:F }}>
-            {loading ? "Fetching live conditions…" : `${gridListings.length} spots`}
+            {loading ? "Fetching live conditions…" : `${filtered.length} spot${filtered.length === 1 ? "" : "s"}`}
           </div>
         </div>
 
@@ -10123,10 +10245,15 @@ function ExploreTab({ listings, loading, wishlists, onToggle, alertedIds, onAler
                   const hasFlightCap = !!filters.maxFlightHrs;
                   const hasPriceCap = filters.maxPrice < 2000;
                   const onSpecificCat = activeCat !== "all";
-                  const heading = (hasFlightCap || hasPriceCap || onSpecificCat || search.skiPass)
+                  const onlyHero = heroPick && filtered.length > 0;
+                  const heading = onlyHero
+                    ? "Only one match"
+                    : (hasFlightCap || hasPriceCap || onSpecificCat || search.skiPass)
                     ? "No matches with these filters"
                     : "Nothing great this weekend";
-                  const sub = hasFlightCap
+                  const sub = onlyHero
+                    ? `${heroPick.title} matches these filters. Nothing else does.`
+                    : hasFlightCap
                     ? `Nothing within ${filters.maxFlightHrs} hours from ${profile?.homeAirport || "your airport"}. Try expanding your range.`
                     : onSpecificCat
                       ? `Quiet for ${catLabel.toLowerCase()} this weekend. Other categories may be firing.`
@@ -10255,7 +10382,7 @@ function ExploreTab({ listings, loading, wishlists, onToggle, alertedIds, onAler
         onClick={() => { const next = viewMode === "map" ? "list" : "map"; setViewMode(next); haptic(); window.plausible && window.plausible('View Mode', { props: { mode: next } }); }}
         aria-label={viewMode === "map" ? "Switch to list view" : "Switch to map view"}
         style={{
-          position:"absolute", bottom:18, right:14, zIndex:6,
+          position:"absolute", bottom:18, left:14, zIndex:6,
           display:"flex", alignItems:"center", gap:6,
           background:"#222", color:"#fff",
           border:"none", borderRadius:24, padding:"10px 16px",
@@ -11530,6 +11657,7 @@ const AVATAR_COLORS = [
 
 function OnboardingSheet({ profile, setProfile, cloudSync, setImportToast, onClose }) {
   const [airport,     setAirport]    = useState(profile.homeAirport || "");
+  const [pass, setPass] = useState(profile.skiPass || "");
   const [apQuery,     setApQuery]    = useState("");
   const [apFocus,     setApFocus]    = useState(false);
   // idle | detecting | done — drives the one-line status under the headline
@@ -11594,7 +11722,7 @@ function OnboardingSheet({ profile, setProfile, cloudSync, setImportToast, onClo
     // Email is collected in the account-creation flow (Alerts tab / nudge banner),
     // not in onboarding. Onboarding stays friction-free: airport + done.
     // onboarded_at lets the account-nudge banner know when to first prompt.
-    setProfile(p => ({ ...p, homeAirport: airport, hasAccount:true, onboarded_at: Date.now() }));
+    setProfile(p => ({ ...p, homeAirport: airport, skiPass: pass || "", hasAccount:true, onboarded_at: Date.now() }));
     window.plausible && window.plausible('Onboarding Complete', {props: {airport: airport || 'none'}});
     onClose();
   };
@@ -11734,6 +11862,17 @@ function OnboardingSheet({ profile, setProfile, cloudSync, setImportToast, onClo
 
         {/* Nav — single button now that onboarding is one screen. */}
         <div style={{ padding:"28px 24px 8px" }}>
+          <div style={{ display:"flex", gap:6, flexWrap:"wrap", marginBottom:12 }}>
+            {[["", "No pass"], ["ikon", "Ikon"], ["epic", "Epic"], ["indy", "Indy"], ["mc", "Mtn Collective"]].map(([id, label]) => (
+              <button key={label} type="button" onClick={() => setPass(id)} style={{
+                padding:"6px 10px", borderRadius:12, border:"1.5px solid",
+                borderColor: pass === id ? "#0284c7" : "#e5e5e5",
+                background: pass === id ? "#e0f2fe" : "#fff",
+                fontSize:12, fontWeight:800, fontFamily:F, color:"#222", cursor:"pointer",
+              }}>{label}</button>
+            ))}
+          </div>
+          <div style={{ fontSize:11, color:"#888", fontFamily:F, marginBottom:8 }}>Ski pass is optional. Blackout dates are not listed unless a resort publishes them.</div>
           <button onClick={complete} disabled={!airport} className="pressable" style={{
             width:"100%", background: airport ? "linear-gradient(135deg,#0284c7,#38bdf8)" : "#d4d4d4", border:"none", borderRadius:16, padding:"18px 0",
             color:"white", fontSize:16, fontWeight:900, fontFamily:F, cursor: airport ? "pointer" : "default",
@@ -11797,7 +11936,10 @@ function ScoreBreakdown({ listing }) {
   const conditionsExplain = listing.weekendLabel || listing.conditionLabel || "Conditions checked";
 
   const priceExplain = (() => {
-    if (ratio == null) return "Flight pricing not live yet";
+    if (listing.flight?.live === true && ratio == null) {
+      return `Live fare $${listing.flight.price} is on the card. The dates are not this weekend, so it is not mixed into the score.`;
+    }
+    if (ratio == null) return "No live fare for these dates — the score is conditions only.";
     const pct = Math.round((1 - ratio) * 100);
     const cur = listing.flight?.price;
     const typ = listing.flight?.normal;
@@ -11915,7 +12057,7 @@ function BookingConfirmSheet({ partner, url, label, kind, isEstimate, onConfirm,
           Peakly earns a small commission if you book through this link, at no extra cost to you. It does not affect search results or rankings.
         </div>
 
-        <button onClick={onConfirm} className="pressable" style={{
+        <button onClick={onConfirm} data-url={url} className="pressable" style={{
           width:"100%", background:"#222", border:"none", borderRadius:14,
           padding:"15px 0", color:"white", fontSize:14, fontWeight:900,
           fontFamily:F, cursor:"pointer", marginBottom:8,
@@ -12036,9 +12178,13 @@ function VenueDetailSheet({ listing, rawWx, rawMar, wishlists, onToggle, onClose
     uv:    d.uv_index_max?.[i]        ?? null,
   })) : [];
 
-  const flightUrl  = buildFlightUrl(listing.flight.from || "JFK", listing.ap, {
+  const groundOnly = !!(listing.flight?.noFly || listing.flight?.driveHours != null);
+  const flightUrl  = !groundOnly && listing.flight.from ? buildFlightUrl(listing.flight.from, listing.ap, {
     startDate: listing.flight.depDate, endDate: listing.flight.retDate, whenId: search?.when,
-  });
+  }) : "";
+  const hotelIn = listing.flight?.depDate || listing.tripDepart || "";
+  const hotelOut = listing.flight?.retDate || listing.tripReturn || "";
+  const blackout = venueOnPass(listing, "ikon") ? ikonBaseBlackout(hotelIn || listing.tripDepart, hotelOut || listing.tripReturn) : null;
 
   // Similar venues: same category, excluding current, sorted by score
   const similarVenues = listings
@@ -12147,14 +12293,14 @@ function VenueDetailSheet({ listing, rawWx, rawMar, wishlists, onToggle, onClose
           {/* Score + flight */}
           <div style={{ display:"flex", gap:10, marginBottom:14 }}>
             <div style={{ flex:1, background: listing.conditionScore >= 85 ? "#f0f9ff" : listing.conditionScore >= 70 ? "#fff7ed" : "#f7f7f7", borderRadius:14, padding:"12px 14px" }}>
-              <div style={{ fontSize:10, fontWeight:700, color:"#aaa", fontFamily:F, textTransform:"uppercase", letterSpacing:"0.06em", marginBottom:3 }}>This weekend</div>
+              <div style={{ fontSize:10, fontWeight:700, color:"#aaa", fontFamily:F, letterSpacing:"0.04em", marginBottom:3 }}>{listing.scoreDates || "This weekend"}</div>
               <div>
                 <div style={{ fontSize:22, fontWeight:900, color: listing.conditionScore >= 85 ? "#ff385c" : listing.conditionScore >= 70 ? "#ea580c" : "#555", fontFamily:F }}>{listing.conditionScore}</div>
                 <div style={{ fontSize:11, color:"#888", fontFamily:F, marginTop:2, lineHeight:1.4 }}>{listing.conditionLabel}</div>
               </div>
             </div>
             <div style={{ flex:1, background:"#f0fff4", borderRadius:14, padding:"12px 14px" }}>
-              <div style={{ fontSize:10, fontWeight:700, color:"#aaa", fontFamily:F, textTransform:"uppercase", letterSpacing:"0.06em", marginBottom:3 }}>Flight from {listing.flight.from}</div>
+              <div style={{ fontSize:10, fontWeight:700, color:"#aaa", fontFamily:F, textTransform:"uppercase", letterSpacing:"0.06em", marginBottom:3 }}>{groundOnly ? "Getting there" : `Flight from ${listing.flight.from || "—"}`}</div>
               <div style={{ fontSize:22, fontWeight:900, color:"#16a34a", fontFamily:F }}>
                 <FarePrice flight={listing.flight} pending={listing.farePending} size={22} />
                 <FareNote flight={listing.flight} />
@@ -12164,14 +12310,22 @@ function VenueDetailSheet({ listing, rawWx, rawMar, wishlists, onToggle, onClose
                   {shortDate(listing.flight.depDate)} → {shortDate(listing.flight.retDate)}
                 </div>
               )}
+              {!groundOnly && (
               <div style={{ fontSize:11, color:"#888", fontFamily:F, marginTop:2 }}>
                 {listing.flight.live
                   ? (listing.flight.pct >= 10 ? `typical $${listing.flight.normal} · ${listing.flight.pct}% below` : "current price")
                   : (getFlightApiStatus() === "unknown" ? "typical — checking live fares" : "typical price · no live fare for these dates")}
               </div>
+              )}
+              {groundOnly && <div style={{ fontSize:11, color:"#888", fontFamily:F, marginTop:2 }}>No scheduled flights on this route.</div>}
               {listing.flight.foundAt && <div style={{ fontSize:10, color:"#aaa", fontFamily:F, marginTop:1 }}>seen {relTime(listing.flight.foundAt)}</div>}
             </div>
           </div>
+          {blackout && (
+            <div style={{ fontSize:12, color:"#9a3412", background:"#fff7ed", border:"1px solid #fed7aa", borderRadius:10, padding:"8px 10px", marginBottom:12, fontFamily:F, lineHeight:1.4 }}>
+              Ikon Base and Session blackout {blackout}. The full Ikon Pass is not blacked out at most mountains.
+            </div>
+          )}
 
           {/* 7-day forecast — promoted above the expander so conditions read at a glance */}
           {forecast.length > 0 && (
@@ -12279,21 +12433,24 @@ function VenueDetailSheet({ listing, rawWx, rawMar, wishlists, onToggle, onClose
           flexShrink:0,
         }}>
           <button onClick={() => {
+            if (!flightUrl) return;
             logEvent('flight_click', {venue: listing.title, origin: listing.flight.from});
             try { window.open(flightUrl, "_blank", "noopener,noreferrer"); } catch (_) {}
           }} className="pressable" style={{
-            flex:2, background:"#222", borderRadius:14, padding:"15px 0", border:"none",
-            display:"flex", alignItems:"center", justifyContent:"center", gap:7, cursor:"pointer",
+            flex:2, background: flightUrl ? "#222" : "#444", borderRadius:14, padding:"15px 0", border:"none",
+            display:"flex", alignItems:"center", justifyContent:"center", gap:7, cursor: flightUrl ? "pointer" : "default",
           }}>
-            <span style={{ fontSize:16 }}>✈️</span>
+            <span style={{ fontSize:16 }}>{groundOnly ? "🚗" : "✈️"}</span>
             <span style={{ fontSize:14, fontWeight:900, color:"white", fontFamily:F }}>
-              {listing.farePending && !listing.flight.live ? "Loading fares…" : listing.flight.live ? `Flights · from $${listing.flight.price}` : `Flights · ~$${listing.flight.price} estimate`}
+              {groundOnly
+                ? (listing.flight.driveHours != null ? `Drive · ${Math.max(1, Math.round(listing.flight.driveHours))}h` : "No scheduled flights")
+                : (listing.farePending && !listing.flight.live ? "Loading fares…" : listing.flight.live ? `Flights · from $${listing.flight.price}` : `Flights · ~$${listing.flight.price} estimate`)}
             </span>
-            {listing.flight.foundAt && <span style={{ fontSize:10, color:"rgba(255,255,255,0.65)", fontFamily:F }}> · {relTime(listing.flight.foundAt)}</span>}
+            {!groundOnly && listing.flight.foundAt && <span style={{ fontSize:10, color:"rgba(255,255,255,0.65)", fontFamily:F }}> · {relTime(listing.flight.foundAt)}</span>}
           </button>
           <button onClick={() => {
             logEvent('hotel_click', {venue: listing.title});
-            setBookConfirm({ partner: "Booking.com", url: `https://www.booking.com/searchresults.html?ss=${encodeURIComponent(listing.location)}&aid=2311236`, label: "Hotels in " + listing.location, kind: "hotel" });
+            setBookConfirm({ partner: "Booking.com", url: `https://www.booking.com/searchresults.html?ss=${encodeURIComponent(listing.location)}&aid=2311236${hotelIn ? `&checkin=${hotelIn}` : ""}${hotelOut ? `&checkout=${hotelOut}` : ""}`, label: "Hotels in " + listing.location, kind: "hotel" });
           }} className="pressable" style={{
             flex:1, background:"#f0f0f0", borderRadius:14, padding:"15px 0", border:"none",
             display:"flex", alignItems:"center", justifyContent:"center", gap:7, cursor:"pointer",
@@ -13034,6 +13191,14 @@ function App() {
   const [wxData,       setWxData]       = useState({});
   const [marData,      setMarData]      = useState({});
   const [loading,      setLoading]      = useState(true);
+  const [wxGaveUp, setWxGaveUp] = useState(false);
+  const [tripWindow, setTripWindow] = useState("this");
+  const [tripStart, setTripStart] = useState("");
+  const [tripEnd, setTripEnd] = useState("");
+  useEffect(() => {
+    const t = setTimeout(() => setWxGaveUp(true), 8000);
+    return () => clearTimeout(t);
+  }, []);
   const [duffelPrices, setDuffelPrices] = useState(() => {
     try {
       const p = JSON.parse(localStorage.getItem("peakly_profile") || "{}");
@@ -13096,6 +13261,12 @@ function App() {
   });
 
   // Auto-show onboarding for first-time visitors (slight delay so Explore tab renders first)
+  const passApplied = useRef(false);
+  useEffect(() => {
+    if (passApplied.current || !profile.skiPass) return;
+    passApplied.current = true;
+    setSearch(s => ({ ...s, skiPass: profile.skiPass }));
+  }, [profile.skiPass]);
   useEffect(() => {
     if (!profile.hasAccount) {
       const t = setTimeout(() => setShowOnboarding(true), 900);
@@ -13142,7 +13313,7 @@ function App() {
       })();
     } else if ("serviceWorker" in navigator && "PushManager" in window && !window.Capacitor?.isNativePlatform?.()) {
       // Web only. The iOS bundle has no /peakly/sw.js, so registering it 404s on every launch.
-      navigator.serviceWorker.register("/peakly/sw.js").then((reg) => {
+      navigator.serviceWorker.register("./sw.js").then((reg) => {
         // Token will be obtained when backend calls pushManager.subscribe() with VAPID public key
         try { localStorage.setItem("peakly_push_token", "web-sw-registered"); } catch {}
       }).catch(() => {});
@@ -13171,7 +13342,7 @@ function App() {
         const p = JSON.parse(localStorage.getItem("peakly_profile") || "{}");
         const airports = p.homeAirports?.length ? p.homeAirports : (p.homeAirport ? [p.homeAirport] : []);
         return airports[0] || "";
-      } catch { return "JFK"; }
+      } catch { return ""; }
     })(),
     fromAirport2: (() => {
       try {
@@ -13180,6 +13351,10 @@ function App() {
       } catch { return ""; }
     })(),
   }));
+  useEffect(() => {
+    if (!profile.homeAirport) return;
+    setSearch(s => s.fromAirport ? s : { ...s, fromAirport: profile.homeAirport });
+  }, [profile.homeAirport]);
 
   // Fetch weather in batches to avoid API rate limits
   // First batch (50) loads immediately for visible venues, rest load in background
@@ -13336,7 +13511,9 @@ function App() {
     });
     const origins = [profile.homeAirport || "JFK"];
     if (profile.homeAirport2) origins.push(profile.homeAirport2);
-    const departDate = upcomingFridayISO(new Date());
+    const win = selectedWindow(tripWindow, tripStart, tripEnd);
+    const departDate = win.start;
+    const returnDate = win.end;
     setDuffelPrices(readCachedFareMap(profile.homeAirport, profile.homeAirport2));
     setFlightsLoading(true);
 
@@ -13356,8 +13533,9 @@ function App() {
       (apToVenues[ap] || []).forEach(id => { buffered[id] = data; });
       if (!flushHandle) flushHandle = setTimeout(flush, 400);
     };
-    const quote = (ap, origin) =>
-      fetchTravelpayoutsPrice(origin, ap, departDate, addDaysISO(departDate, 3), { dates: [departDate] })
+    const quote = (ap, origin) => {
+      if (NO_SCHEDULED_AIRPORTS.has(ap)) return Promise.resolve();
+      return fetchTravelpayoutsPrice(origin, ap, departDate, returnDate, { dates: [departDate] })
         .then(result => {
           if (!alive || result == null) return;
           if (apPrices[ap] == null || result.price < apPrices[ap].price) {
@@ -13366,6 +13544,7 @@ function App() {
           }
         })
         .catch(() => {});
+    };
 
     const priorityAps = [];
     const seenAp = new Set();
@@ -13391,7 +13570,7 @@ function App() {
       clearTimeout(done);
       if (flushHandle) clearTimeout(flushHandle);
     };
-  }, [profile.homeAirport, profile.homeAirport2]);
+  }, [profile.homeAirport, profile.homeAirport2, tripWindow, tripStart, tripEnd]);
 
   // Compute day offset from selected start date (0=today, 1=tomorrow, etc.)
   const scoreDayIndex = 0;
@@ -13401,10 +13580,16 @@ function App() {
   // recompute scoreVenue O(n) times. Recomputes only when an actual input
   // changes — weather lands, prices land, home airport changes.
   const listings = React.useMemo(() => VENUES.map(v => {
-    const { score, label, period } = scoreVenue(v, wxData[v.id], marData[v.id], scoreDayIndex);
+    let score, label, period;
+    if (!wxData[v.id] && wxGaveUp) {
+      score = 0; label = "Conditions unavailable"; period = "No forecast";
+    } else {
+      const scored = scoreVenue(v, wxData[v.id], marData[v.id], scoreDayIndex);
+      score = scored.score; label = scored.label; period = scored.period;
+    }
     const homeAp = profile.homeAirport || "";
-    const estimate1  = homeAp ? getFlightDeal(v.ap, homeAp) : { price: null, normal: null, pct: 0, from: "", isEstimate: true };
-    const estimate2  = profile.homeAirport2 ? getFlightDeal(v.ap, profile.homeAirport2) : null;
+    const estimate1  = homeAp ? getFlightDeal(v, homeAp) : { price: null, normal: null, pct: 0, from: "", isEstimate: true };
+    const estimate2  = profile.homeAirport2 ? getFlightDeal(v, profile.homeAirport2) : null;
     const estimate   = estimate2 && estimate2.price < estimate1.price ? estimate2 : estimate1;
     const duffelData = duffelPrices[v.id];
     // A "live" fare we last saw >14 days ago is no longer a real-time signal —
@@ -13431,7 +13616,9 @@ function App() {
     // never load." The card prints the fare's actual dates.
     const duffelWrongLength = duffelTripDays != null && (duffelTripDays < 2 || duffelTripDays > 16);
     const driveH = homeAp ? driveHoursTo(homeAp, v.lat, v.lon) : null;
-    const flight     = duffelData != null && !duffelStale && !duffelWrongLength
+    const noFly = NO_SCHEDULED_AIRPORTS.has(v.ap);
+    const showDrive = noFly || (driveH != null && (driveH <= 6 || (v.groundFirst && driveH <= 8)));
+    const flight     = !noFly && duffelData != null && !duffelStale && !duffelWrongLength
       ? {
           price:   duffelData.price,
           normal:  estimate.normal,
@@ -13442,10 +13629,11 @@ function App() {
           depDate: duffelData.departDate || null,
           retDate: duffelData.returnDate || null,
           nights:  duffelTripDays,
-          weekendTrip: duffelTripDays != null && duffelTripDays >= 2 && duffelTripDays <= 4,
-          driveHours: driveH,
+          weekendTrip: duffelTripDays != null && duffelTripDays >= 2 && duffelTripDays <= 4 && new Date((duffelData.departDate || "") + "T12:00:00Z").getUTCDay() === 5,
+          driveHours: showDrive ? driveH : null,
+          noFly: false,
         }
-      : { ...estimate, from: homeAp, live: false, foundAt: null, depDate: null, retDate: null, nights: null, weekendTrip: false, driveHours: driveH };
+      : { ...estimate, price: noFly ? null : estimate.price, from: homeAp, live: false, foundAt: null, depDate: null, retDate: null, nights: null, weekendTrip: false, driveHours: showDrive ? driveH : null, noFly };
     // Find best window in the 7-day forecast
     let bestDay = 0, bestScore = score;
     const vWx = wxData[v.id], vMar = marData[v.id];
@@ -13464,7 +13652,9 @@ function App() {
 
     // The number on the card is the Fri–Mon weekend score, not a different
     // day's score and not a day outside that window.
-    const deal = scoreWeekendDeal(v, vWx, vMar, new Date(), homeAp || "JFK", flight);
+    const win = selectedWindow(tripWindow, tripStart, tripEnd);
+    const scoreDate = new Date((win.start || "") + "T12:00:00");
+    const deal = scoreWeekendDeal(v, vWx, vMar, scoreDate, homeAp || "JFK", flight, tripStart ? "custom" : "this");
     const wknd = deal.conditions;
     const weekendReady = !!(vWx && typeof wknd.score === "number" && wknd.label && wknd.label !== "Loading…");
     const shownScore = weekendReady ? Math.round(wknd.score) : score;
@@ -13488,6 +13678,9 @@ function App() {
       weekendRank: wknd.pick ?? wknd.score,
       weekendLabel: wknd.label,
       weekendPeriod: wknd.period,
+      scoreDates: win.label,
+      tripDepart: win.start || null,
+      tripReturn: win.end || null,
       weekendDays: wknd.days,
       weekendConfidence: wknd.confidence,
       weekendWhich: wknd.weekendWhich,
@@ -13501,7 +13694,7 @@ function App() {
       dealPriceRatio: deal.priceRatio,
       dealIsEstimate: deal.isEstimate,
     };
-  }), [wxData, marData, duffelPrices, profile.homeAirport, profile.homeAirport2, scoreDayIndex, flightsLoading]);
+  }), [wxData, marData, duffelPrices, profile.homeAirport, profile.homeAirport2, scoreDayIndex, flightsLoading, wxGaveUp, tripWindow, tripStart, tripEnd]);
 
   const firingCount = React.useMemo(() => listings.filter(l => l.conditionScore >= 90).length, [listings]);
 
@@ -13933,6 +14126,9 @@ function App() {
               wxLastUpdated={wxLastUpdated} profile={profile}
               onRefresh={() => fetchInitialWeather(true)}
               cloudSync={cloudSync}
+              tripWindow={tripWindow} setTripWindow={setTripWindow}
+              tripStart={tripStart} setTripStart={setTripStart}
+              tripEnd={tripEnd} setTripEnd={setTripEnd}
             />
           )}
           {activeTab === "alerts" && (
@@ -13966,7 +14162,11 @@ function App() {
               // If exactly one activity selected, switch the tab pill to it; otherwise stay on "all"
               if (s.activities?.length === 1) setActiveCat(s.activities[0]);
               else setActiveCat("all");
-              setProfile(p => ({ ...p, homeAirport: s.fromAirport, homeAirport2: s.fromAirport2 || "" }));
+              setProfile(p => ({
+                ...p,
+                homeAirport: s.fromAirport || p.homeAirport,
+                homeAirport2: s.fromAirport2 || p.homeAirport2 || "",
+              }));
             }}
             onClose={() => setShowSearch(false)}
             listings={listings}
