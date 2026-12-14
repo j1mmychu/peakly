@@ -499,6 +499,20 @@ function _wxCacheSet(key, data) {
 // In-flight request dedupe: 1000 simultaneous users hitting the same uncached
 // (lat,lon) shouldn't trigger 1000 upstream calls. Coalesce to one.
 const _wxInflight = new Map(); // key → Promise
+// Open-Meteo 429s when too many requests are in flight. Four at a time.
+let _omSlots = 0;
+const _omMax = 4;
+const _omWait = [];
+function _omAcquire() {
+  return new Promise(resolve => {
+    if (_omSlots < _omMax) { _omSlots++; resolve(); }
+    else _omWait.push(resolve);
+  });
+}
+function _omRelease() {
+  if (_omWait.length) _omWait.shift()();
+  else _omSlots = Math.max(0, _omSlots - 1);
+}
 
 function _round2(s) {
   const n = Number(s);
@@ -535,7 +549,17 @@ async function _proxyWeather(req, res, kind) {
           + `&temperature_unit=fahrenheit&wind_speed_unit=mph&forecast_days=14&timezone=auto`
         : `https://marine-api.open-meteo.com/v1/marine?latitude=${latR}&longitude=${lonR}`
           + `&daily=sea_surface_temperature_max&forecast_days=10&timezone=auto`;
-      const { status, json } = await fetchJson(url);
+      await _omAcquire();
+      let status, json;
+      try {
+        ({ status, json } = await fetchJson(url));
+        if (status === 429) {
+          await new Promise(r => setTimeout(r, 1200));
+          ({ status, json } = await fetchJson(url));
+        }
+      } finally {
+        _omRelease();
+      }
       if (status === 429 || status >= 500 || (json && json.error)) {
         throw new Error(`upstream ${status} ${json?.reason || ''}`);
       }

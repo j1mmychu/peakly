@@ -14,7 +14,7 @@ if (typeof Sentry !== "undefined" && Sentry.init) {
 
 // Build stamp — bump in lockstep with sw.js CACHE_NAME on each ship.
 // Rendered in Profile footer so "what version am I on?" takes 1 second.
-const PEAKLY_BUILD = "20261210b";
+const PEAKLY_BUILD = "20261214a";
 
 // ─── Cloud sync (Supabase) — lazy-loaded ──────────────────────────────────────
 // Sync is "configured" when both URL + anon key are set. The Supabase JS lib
@@ -415,7 +415,7 @@ const AP_CONTINENT = {
   TPA:"na", EYW:"na", VPS:"na",
   // USA additional
   KOA:"na", OGG:"na", LIH:"na", BTV:"na", TYS:"na",
-  MHT:"na", CRW:"na", GUC:"na", GPI:"na", ALB:"na", PDX:"na",
+  MHT:"na", CRW:"na", GUC:"na", GPI:"na", ALB:"na", PDX:"na", RDM:"na", MMH:"na",
   // S. America
   FEN:"latam", AQP:"latam", BOG:"latam",
   // Europe
@@ -557,7 +557,7 @@ const VENUES = [
     id:"whistler",  category:"skiing",
     title:"Whistler Blackcomb", location:"British Columbia, Canada",
     lat:50.1163, lon:-122.9574, ap:"YVR",
-    icon:"🏔️", rating:4.97, reviews:2840,
+    icon:"🏔️",
     gradient:"linear-gradient(160deg,#1a3a5c,#2e6bbf,#6db3f2)",
     accent:"#6db3f2", tags:["Deep Powder","Blackcomb Glacier","Village Nightlife","World Cup Racing"], photo:"https://images.unsplash.com/photo-1677164859770-9b971dd523df?ixid=M3wxMDA1OTY0fDB8MXxzZWFyY2h8Nnx8V2hpc3RsZXIlMjBCbGFja2NvbWIlMjBza2klMjByZXNvcnR8ZW58MXwwfHx8MTc4NDk0NTg5MXww&ixlib=rb-4.1.0&w=1200&h=900&fit=crop&crop=entropy&auto=format&q=75", skiPass:"epic", lateSeason:true,
   },
@@ -565,7 +565,7 @@ const VENUES = [
     id:"borabora",  category:"beach",
     title:"Bora Bora Lagoon", location:"French Polynesia",
     lat:-16.5004, lon:-151.7415, ap:"BOB",
-    icon:"🏝️", rating:4.96, reviews:988,
+    icon:"🏝️",
     gradient:"linear-gradient(160deg,#1a3a00,#2e7d32,#66bb6a)",
     accent:"#a5d6a7", tags:["UV 11","Crystal Water"], photo:"https://images.unsplash.com/photo-1738762932370-468a90e0ff68?ixid=M3wxMDA1OTY0fDB8MXxzZWFyY2h8MXx8Qm9yYSUyMEJvcmElMjBMYWdvb24lMjBiZWFjaHxlbnwxfDB8fHwxNzg0OTQ1ODkxfDA&ixlib=rb-4.1.0&w=1200&h=900&fit=crop&crop=entropy&auto=format&q=75",
   },
@@ -573,178 +573,178 @@ const VENUES = [
     id:"chamonix",  category:"skiing",
     title:"Chamonix-Mont-Blanc", location:"Haute-Savoie, France",
     lat:45.9237, lon:6.8694, ap:"GVA",
-    icon:"🎿", rating:4.94, reviews:3405,
+    icon:"🎿",
     gradient:"linear-gradient(160deg,#0a1a3a,#1a3a6e,#3a6ebf)",
     accent:"#90caf9", tags:["Off-Piste","Mont Blanc Views"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/1/1f/Chamonix_valley_from_la_Fl%C3%A9g%C3%A8re%2C2010_07.JPG/1280px-Chamonix_valley_from_la_Fl%C3%A9g%C3%A8re%2C2010_07.JPG", skiPass:"ikon", lateSeason:true,
   },
-  {id:"aspen",       category:"skiing",title:"Aspen Snowmass",          location:"Colorado, USA",            lat:39.1911,lon:-106.8175,ap:"ASE",icon:"⛷️",rating:4.97,reviews:3210,gradient:"linear-gradient(160deg,#0d1b35,#1a3a7a,#3a6ac4)",accent:"#7eb3e8",tags:["Expert Terrain","Luxury Village"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/b/bd/Snowmass_Village.JPG/1280px-Snowmass_Village.JPG", skiPass:"ikon"},
-  {id:"vail",        category:"skiing",title:"Vail Mountain",           location:"Colorado, USA",            lat:39.6433,lon:-106.3722,ap:"EGE",icon:"⛷️",rating:4.96,reviews:4120,gradient:"linear-gradient(160deg,#0d1b35,#1a3c7c,#2e68c2)",accent:"#82b4e8",tags:["Back Bowls","All Levels"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/5/59/Vail_front_side.jpg/1280px-Vail_front_side.jpg", skiPass:"epic"},
-  {id:"alta",        category:"skiing",title:"Alta",              location:"Utah, USA",                lat:40.5883,lon:-111.6358,ap:"SLC",icon:"⛷️",rating:4.96,reviews:2960,gradient:"linear-gradient(160deg,#0a1828,#1a3870,#2e66be)",accent:"#78ace4",tags:["Ski Only","Deep Powder"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/b/b7/Alta_Baldy_Chutes.JPG/1280px-Alta_Baldy_Chutes.JPG", skiPass:"ikon"},
-  {id:"jacksonhole", category:"skiing",title:"Jackson Hole Mountain",   location:"Wyoming, USA",             lat:43.5875,lon:-110.8279,ap:"JAC",icon:"⛷️",rating:4.97,reviews:3440,gradient:"linear-gradient(160deg,#0d1c36,#1a3c7a,#3068c4)",accent:"#76aedf",tags:["Teton Views","Expert+"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/d/de/Jackson_hole_new_tram.jpg/1280px-Jackson_hole_new_tram.jpg", skiPass:"ikon"},
-  {id:"telluride",   category:"skiing",title:"Telluride Ski Resort",    location:"Colorado, USA",            lat:37.9364,lon:-107.8123,ap:"MTJ",icon:"⛷️",rating:4.96,reviews:2100,gradient:"linear-gradient(160deg,#0c1a34,#1a3878,#2e64c0)",accent:"#72a8dc",tags:["Box Canyon","Ski-In/Out Town"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/0/07/Telluride_Ski_Resort%2C_Col._%288644075803%29.jpg/1280px-Telluride_Ski_Resort%2C_Col._%288644075803%29.jpg", skiPass:"epic"},
-  {id:"breckenridge",category:"skiing",title:"Breckenridge",           location:"Colorado, USA",            lat:39.4817,lon:-106.0384,ap:"DEN",icon:"⛷️",rating:4.93,reviews:4820,gradient:"linear-gradient(160deg,#0e1c38,#1a3e7e,#2e6cbe)",accent:"#78aada",tags:["Historic Town","Epic Pass"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/e/eb/Breckenridge_Ski_Area_from_Dercum_Mountain%2C_Keystone_Ski_Area.jpg/1280px-Breckenridge_Ski_Area_from_Dercum_Mountain%2C_Keystone_Ski_Area.jpg", skiPass:"epic"},
-  {id:"mammoth",     category:"skiing",title:"Mammoth Mountain",        location:"California, USA",          lat:37.6308,lon:-119.0326,ap:"RNO",icon:"⛷️",rating:4.94,reviews:3780,gradient:"linear-gradient(160deg,#0c1e38,#1a4280,#3270c0)",accent:"#74a6da",tags:["Sierra Nevada","Late Season"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/b/bd/Mammoth_Mountain_aerial.jpg/1280px-Mammoth_Mountain_aerial.jpg", skiPass:"ikon", lateSeason:true},
-  {id:"steamboat",   category:"skiing",title:"Steamboat Springs",       location:"Colorado, USA",            lat:40.4572,lon:-106.8045,ap:"HDN",icon:"⛷️",rating:4.91,reviews:2860,gradient:"linear-gradient(160deg,#0d1e38,#1a4280,#3270be)",accent:"#72a4d8",tags:["Champagne Powder","Cowboy Style"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/8/85/Steamboat_Springs_Ski_Resort_%288644074507%29.jpg/1280px-Steamboat_Springs_Ski_Resort_%288644074507%29.jpg", skiPass:"ikon"},
-  {id:"sunvalley",   category:"skiing",title:"Sun Valley",              location:"Idaho, USA",               lat:43.6936,lon:-114.3536,ap:"SUN",icon:"⛷️",rating:4.94,reviews:2420,gradient:"linear-gradient(160deg,#0c1c38,#1a4080,#3472c0)",accent:"#74a8da",tags:["Bald Mountain","Original Resort"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/e/e7/Skier%27s_Perspective_at_Sun_Valley_Resort.jpg/1280px-Skier%27s_Perspective_at_Sun_Valley_Resort.jpg", skiPass:"ikon"},
-  {id:"snowbasin",   category:"skiing",title:"Snowbasin",               location:"Utah, USA",                lat:41.2161,lon:-111.8548,ap:"SLC",icon:"⛷️",rating:4.91,reviews:1980,gradient:"linear-gradient(160deg,#0e1e38,#1a4280,#3272be)",accent:"#72a4d8",tags:["Olympic Venue","Uncrowded"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/1/1d/View_of_Snowbasin_Resort_from_Allen_Peak.jpg/1280px-View_of_Snowbasin_Resort_from_Allen_Peak.jpg", skiPass:"ikon"},
-  {id:"taos",        category:"skiing",title:"Taos Ski Valley",         location:"New Mexico, USA",          lat:36.5953,lon:-105.4475,ap:"SAF",icon:"⛷️",rating:4.92,reviews:1640,gradient:"linear-gradient(160deg,#0d1c38,#1a3a78,#2e68b8)",accent:"#72a4d8",tags:["High Altitude","Southwest Vibes"], photo:"https://images.unsplash.com/photo-1620831061446-ae117a743d5b?ixid=M3wxMDA1OTY0fDB8MXxzZWFyY2h8MXx8VGFvcyUyMFNraSUyMFZhbGxleSUyMFVTQXxlbnwxfDB8fHwxNzg2NTgzOTUzfDA&ixlib=rb-4.1.0&w=1200&h=900&fit=crop&crop=entropy&auto=format&q=75", skiPass:"ikon"},
-  {id:"grandtarghee",category:"skiing",title:"Grand Targhee Resort",   location:"Wyoming, USA",             lat:43.7883,lon:-110.9426,ap:"JAC",icon:"⛷️",rating:4.90,reviews:1340,gradient:"linear-gradient(160deg,#0c1c36,#1a3876,#2e66b6)",accent:"#74a4d8",tags:["Teton Views","Powder Stash"], photo:"https://images.unsplash.com/photo-1694002907932-d51554f5531b?ixid=M3wxMDA1OTY0fDB8MXxzZWFyY2h8MXx8R3JhbmQlMjBUYXJnaGVlfGVufDF8MHx8fDE3ODY1ODM5NTZ8MA&ixlib=rb-4.1.0&w=1200&h=900&fit=crop&crop=entropy&auto=format&q=75", skiPass:"ikon"},
-  {id:"abasin",      category:"skiing",title:"Arapahoe Basin",          location:"Colorado, USA",            lat:39.6426,lon:-105.8718,ap:"DEN",icon:"⛷️",rating:4.89,reviews:2180,gradient:"linear-gradient(160deg,#0a1a34,#1a3876,#2e66ba)",accent:"#72a6d8",tags:["Longest Season CO","The Legend"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/9/91/Eastwall.jpg/1280px-Eastwall.jpg", skiPass:"ikon", lateSeason:true},
-  {id:"sugarbush",   category:"skiing",title:"Sugarbush Resort",        location:"Vermont, USA",             lat:44.1356,lon:-72.9014,ap:"BTV",icon:"⛷️",rating:4.90,reviews:1940,gradient:"linear-gradient(160deg,#0d1c38,#1a3e7c,#2e6abc)",accent:"#76a8da",tags:["Mad River Valley","East Coast Best"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/0/01/Sugarbush_Ski_Trail_Signage_2015.jpg/1280px-Sugarbush_Ski_Trail_Signage_2015.jpg", skiPass:"ikon"},
-  {id:"stratton",    category:"skiing",title:"Stratton Mountain",       location:"Vermont, USA",             lat:43.1134,lon:-72.9076,ap:"ALB",icon:"⛷️",rating:4.89,reviews:2060,gradient:"linear-gradient(160deg,#0c1a36,#1a3a78,#2e66b8)",accent:"#72a6d8",tags:["Southern VT","Snowboard Birthplace"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/e/ed/Stratton_Mountain.jpg/1280px-Stratton_Mountain.jpg", skiPass:"ikon"},
-  {id:"keystone",    category:"skiing",title:"Keystone Resort",         location:"Colorado, USA",            lat:39.6045,lon:-105.9516,ap:"DEN",icon:"⛷️",rating:4.92,reviews:3480,gradient:"linear-gradient(160deg,#0d1c38,#1a3e7e,#2e6cc0)",accent:"#76aada",tags:["Night Skiing","3 Peaks"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/9/95/Snow_covered_mountains_in_Keystone_Ski_Resort_%28Unsplash%29.jpg/1280px-Snow_covered_mountains_in_Keystone_Ski_Resort_%28Unsplash%29.jpg", skiPass:"epic"},
-  {id:"crestedbutte",category:"skiing",title:"Crested Butte Mountain",  location:"Colorado, USA",            lat:38.8992,lon:-106.9655,ap:"GUC",icon:"⛷️",rating:4.94,reviews:2060,gradient:"linear-gradient(160deg,#0c1a36,#1a3a7a,#2e68be)",accent:"#74a8dc",tags:["Extreme Terrain","Last Great Ski Town"], photo:"https://images.unsplash.com/photo-1772814587985-c663fdce9533?ixid=M3wxMDA1OTY0fDB8MXxzZWFyY2h8MXx8Q3Jlc3RlZCUyMEJ1dHRlJTIwVVNBfGVufDF8MHx8fDE3ODY1ODc0OTl8MA&ixlib=rb-4.1.0&w=1200&h=900&fit=crop&crop=entropy&auto=format&q=75", skiPass:"epic"},
-  {id:"heavenly",    category:"skiing",title:"Heavenly Mountain",       location:"California, USA",          lat:38.9332,lon:-119.9400,ap:"RNO",icon:"⛷️",rating:4.93,reviews:3580,gradient:"linear-gradient(160deg,#0c1c38,#1a4080,#3270c2)",accent:"#74a8dc",tags:["Lake Tahoe Views","Gondola Ride"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/f/f2/Heavenly_Gondolas%2C_Lake_Tahoe%2C_CA_9-2010_%285815984302%29.jpg/1280px-Heavenly_Gondolas%2C_Lake_Tahoe%2C_CA_9-2010_%285815984302%29.jpg", skiPass:"epic"},
-  {id:"okemo",       category:"skiing",title:"Okemo Mountain Resort",   location:"Vermont, USA",             lat:43.4017,lon:-72.7174,ap:"ALB",icon:"⛷️",rating:4.89,reviews:2180,gradient:"linear-gradient(160deg,#0c1a36,#1a3a78,#2e66b8)",accent:"#72a6d8",tags:["Immaculate Grooming","Family Resort"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/Okemo-2005-0316a.jpg/1280px-Okemo-2005-0316a.jpg", skiPass:"epic"},
-  {id:"whitefish",   category:"skiing",title:"Whitefish Mountain",      location:"Montana, USA",             lat:48.4825,lon:-114.3487,ap:"FCA",icon:"⛷️",rating:4.92,reviews:1840,gradient:"linear-gradient(160deg,#0c1a36,#1a3878,#2e66b8)",accent:"#72a6d8",tags:["Glacier NP Gateway","3,000 Acres"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/9/99/Facing_North-East_from_Whitefish_Mountain_Ski_Hill_-_panoramio.jpg/1280px-Facing_North-East_from_Whitefish_Mountain_Ski_Hill_-_panoramio.jpg", skiPass:"independent"},
-  {id:"mthood",      category:"skiing",title:"Mt Hood Meadows",         location:"Oregon, USA",              lat:45.3311,lon:-121.6648,ap:"PDX",icon:"⛷️",rating:4.90,reviews:2060,gradient:"linear-gradient(160deg,#0c1c38,#1a3c7a,#2e68bc)",accent:"#74a8da",tags:["Pacific NW","2,150 Acres"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/1/10/Disabled_skier_at_Mt_Hood_Meadows-Mt_Hood_%2825827491143%29.jpg/1280px-Disabled_skier_at_Mt_Hood_Meadows-Mt_Hood_%2825827491143%29.jpg", skiPass:"independent"},
-  {id:"alyeska",     category:"skiing",title:"Alyeska Resort",          location:"Alaska, USA",              lat:60.9697,lon:-149.0989,ap:"ANC",icon:"⛷️",rating:4.93,reviews:1320,gradient:"linear-gradient(160deg,#0a1a30,#1a3870,#2e66c0)",accent:"#74aadc",tags:["Alaska's Largest","Glacier Views"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/e/e9/Alyeska_Resort.JPG/1280px-Alyeska_Resort.JPG", skiPass:"independent"},
-  {id:"niseko",      category:"skiing",title:"Niseko United",           location:"Hokkaido, Japan",          lat:42.8048,lon:140.6879,ap:"CTS",icon:"⛷️",rating:4.97,reviews:3180,gradient:"linear-gradient(160deg,#0d1c40,#1a3e88,#3a78d4)",accent:"#7ab4ec",tags:["Japow","200+ Snow Days"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/6/6b/Niseko-Annupuri.JPG/1280px-Niseko-Annupuri.JPG", skiPass:"ikon"},
-  {id:"rusutsu",     category:"skiing",title:"Rusutsu Resort",          location:"Hokkaido, Japan",          lat:42.7517,lon:140.8956,ap:"CTS",icon:"⛷️",rating:4.92,reviews:1580,gradient:"linear-gradient(160deg,#0c1c40,#1a3e88,#3876d0)",accent:"#76b0ea",tags:["Uncrowded Japow","Tree Runs"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/2/2c/Rusutsu_WestMt%28200703%29.jpg/1280px-Rusutsu_WestMt%28200703%29.jpg", skiPass:"ikon"},
-  {id:"nozawa",      category:"skiing",title:"Nozawa Onsen",            location:"Nagano, Japan",            lat:36.9221,lon:138.4434,ap:"NRT",icon:"⛷️",rating:4.91,reviews:1260,gradient:"linear-gradient(160deg,#0e2040,#1a4088,#3878d2)",accent:"#78b2ea",tags:["Onsen Après","Authentic Village"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/1/1d/Nozawa_Onsen_01.jpg/1280px-Nozawa_Onsen_01.jpg", skiPass:"independent"},
-  {id:"remarkables", category:"skiing",title:"The Remarkables",         location:"Queenstown, New Zealand",  lat:-45.0400,lon:168.7862,ap:"ZQN",icon:"⛷️",rating:4.92,reviews:1880,gradient:"linear-gradient(160deg,#0a1c2e,#1a4070,#2e74b8)",accent:"#68aadc",tags:["Queenstown Base","Scenic Views"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/c/c1/New_zealand_remarkables.jpg/1280px-New_zealand_remarkables.jpg", skiPass:"ikon"},
-  {id:"courchevel",  category:"skiing",title:"Courchevel",              location:"Les 3 Vallées, France",    lat:45.4146,lon:6.6337,ap:"CMF",icon:"⛷️",rating:4.96,reviews:3240,gradient:"linear-gradient(160deg,#0c1432,#1e2e72,#3048c2)",accent:"#6e8ae4",tags:["Luxury Chalet","Linked Ski Area"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/Courchevel_1850.JPG/1280px-Courchevel_1850.JPG", skiPass:"independent"},
-  {id:"tignes",      category:"skiing",title:"Tignes / Val d'Isère",   location:"Espace Killy, France",     lat:45.4708,lon:6.9057,ap:"CMF",icon:"⛷️",rating:4.94,reviews:2960,gradient:"linear-gradient(160deg,#0c1430,#1e2c72,#3046c0)",accent:"#6c88e2",tags:["Summer Glacier","Huge Domain"], photo:"https://images.unsplash.com/photo-1740327986659-2acba8a87eb6?ixid=M3wxMDA1OTY0fDB8MXxzZWFyY2h8MXx8VGlnbmVzJTIwJTJGJTIwVmFsJTIwZCUyN0lzJUMzJUE4cmUlMjBza2klMjByZXNvcnR8ZW58MXwwfHx8MTc4NDk0NTg5OXww&ixlib=rb-4.1.0&w=1200&h=900&fit=crop&crop=entropy&auto=format&q=75", skiPass:"independent", lateSeason:true},
-  {id:"andermatt",   category:"skiing",title:"Andermatt",               location:"Uri, Switzerland",         lat:46.6363,lon:8.5942,ap:"ZRH",icon:"⛷️",rating:4.92,reviews:1820,gradient:"linear-gradient(160deg,#0d1832,#1a3a72,#2e62b8)",accent:"#70a8da",tags:["New World-Class","High Alpine"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/4/49/00_0350_Andermatt_-_Ski-Gebiet_Gurschen_%E2%80%93_Gemsstock.jpg/1280px-00_0350_Andermatt_-_Ski-Gebiet_Gurschen_%E2%80%93_Gemsstock.jpg", skiPass:"epic"},
-  {id:"hintertux-glacier", category:"skiing",title:"Hintertux Glacier",location:"Zillertal, Tyrol, Austria",lat:47.0583,lon:11.6633,ap:"INN",icon:"⛷️",rating:4.88,reviews:1620,gradient:"linear-gradient(160deg,#0c1634,#1a3272,#2a5ab2)",accent:"#74a2d8",tags:["Year-Round Glacier","Only 365-Day Alps Ski","Summer Skiing","Zillertal"],photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/c/cc/Hintertux_Glacier.jpg/1280px-Hintertux_Glacier.jpg", skiPass:"independent", lateSeason:true},
-  {id:"ischgl",      category:"skiing",title:"Ischgl",                  location:"Silvretta Arena, Austria", lat:47.0127,lon:10.2928,ap:"INN",icon:"⛷️",rating:4.94,reviews:3120,gradient:"linear-gradient(160deg,#0d1630,#1e3070,#2c5ab2)",accent:"#6c9ed2",tags:["Nightlife","Tax-Free Shopping"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/5/52/Ischgl_01.jpg/1280px-Ischgl_01.jpg", skiPass:"ikon"},
-  {id:"kitzbuehel",  category:"skiing",title:"Kitzbühel",               location:"Tyrol, Austria",           lat:47.4467,lon:12.3922,ap:"SZG",icon:"⛷️",rating:4.94,reviews:3840,gradient:"linear-gradient(160deg,#0e1630,#1e3272,#2e5eb4)",accent:"#6ea0d4",tags:["Hahnenkamm Races","Historic Town"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/0/08/Kitzb%C3%BChel-Hahnenkamm_Spar.JPG/1280px-Kitzb%C3%BChel-Hahnenkamm_Spar.JPG", skiPass:"ikon"},
-  {id:"cervinia",    category:"skiing",title:"Cervinia",                location:"Aosta Valley, Italy",      lat:45.9373,lon:7.6271,ap:"TRN",icon:"⛷️",rating:4.91,reviews:2120,gradient:"linear-gradient(160deg,#101832,#203872,#3462b2)",accent:"#6ea0d4",tags:["Matterhorn Italy","High Altitude"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/9/92/CervinoAug252023_03.jpg/1280px-CervinoAug252023_03.jpg", skiPass:"independent", lateSeason:true},
-  {id:"beach_gcm",      category:"beach",title:"Seven Mile Beach",       location:"Grand Cayman, Cayman Islands",  lat:19.3180,lon:-81.3902,ap:"GCM",icon:"🏖️",rating:4.97,reviews:14200,gradient:"linear-gradient(160deg,#003344,#006688,#00aabb)",accent:"#00ddee",tags:["World's Best Beach","Crystal Caribbean"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/9/98/Seven_Mile_Beach_Facing_North.jpg/1280px-Seven_Mile_Beach_Facing_North.jpg"},
-  {id:"beach_grace",    category:"beach",title:"Grace Bay",              location:"Providenciales, Turks & Caicos",lat:21.7918,lon:-72.2598,ap:"PLS",icon:"🏖️",rating:4.98,reviews:11900,gradient:"linear-gradient(160deg,#002233,#004466,#0077aa)",accent:"#00bbee",tags:["#1 Ranked Beach","Swim-Through Reef"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/0/08/Sunset_in_Grace_Bay%2C_Turks_and_Caicos_Islands.jpg/1280px-Sunset_in_Grace_Bay%2C_Turks_and_Caicos_Islands.jpg"},
-  {id:"beach_shoal",    category:"beach",title:"Shoal Bay East",         location:"Anguilla",                      lat:18.2130,lon:-63.0420,ap:"AXA",icon:"🏖️",rating:4.96,reviews:4800,gradient:"linear-gradient(160deg,#003355,#0055aa,#0088dd)",accent:"#33bbff",tags:["Powdery White Sand","Quiet & Exclusive"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/8/8d/Anguilla_Shoal_Bay_is_the_BEST_beach_in_the_Caribbean._-_panoramio.jpg/1280px-Anguilla_Shoal_Bay_is_the_BEST_beach_in_the_Caribbean._-_panoramio.jpg"},
-  {id:"beach_eagle",    category:"beach",title:"Eagle Beach",            location:"Aruba",                         lat:12.5600,lon:-70.0850,ap:"AUA",icon:"🏖️",rating:4.95,reviews:13400,gradient:"linear-gradient(160deg,#003355,#00558a,#0088bb)",accent:"#22aadd",tags:["Iconic Divi Tree","Year-Round Sun"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/8/82/Eagle_Beach%2C_Aruba_1.jpg/1280px-Eagle_Beach%2C_Aruba_1.jpg"},
-  {id:"beach_magens",   category:"beach",title:"Magens Bay",             location:"St. Thomas, USVI",              lat:18.3700,lon:-64.9330,ap:"STT",icon:"🏖️",rating:4.93,reviews:9200,gradient:"linear-gradient(160deg,#002244,#004488,#0077cc)",accent:"#33aaff",tags:["Protected Horseshoe","Palm-Lined Shore"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/b/b0/Magens_Bay%2C_St._Thomas%2C_USVI.jpg/1280px-Magens_Bay%2C_St._Thomas%2C_USVI.jpg"},
-  {id:"beach_stlucia",  category:"beach",title:"Anse Chastanet",         location:"St. Lucia",                     lat:13.8630,lon:-61.0750,ap:"UVF",icon:"🏖️",rating:4.96,reviews:6200,gradient:"linear-gradient(160deg,#001a22,#003844,#006677)",accent:"#00aabb",tags:["Piton Views","Volcano Backdrop"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/0/0d/Anse_Chastanet%2C_Saint_Lucia_April_2007.jpg/1280px-Anse_Chastanet%2C_Saint_Lucia_April_2007.jpg"},
-  {id:"beach_barbados", category:"beach",title:"Bottom Bay",             location:"Barbados",                      lat:13.0700,lon:-59.4450,ap:"BGI",icon:"🏖️",rating:4.94,reviews:7800,gradient:"linear-gradient(160deg,#003344,#006688,#0099aa)",accent:"#00ccdd",tags:["Atlantic Wonder","Coral Cliffs"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/b/b4/Bottom_Bay_%28375362563%29.jpg/1280px-Bottom_Bay_%28375362563%29.jpg"},
-  {id:"beach_orient",   category:"beach",title:"Orient Bay",             location:"Saint-Martin, French Antilles",  lat:18.1000,lon:-63.0300,ap:"SXM",icon:"🏖️",rating:4.91,reviews:8600,gradient:"linear-gradient(160deg,#003355,#0055aa,#0088cc)",accent:"#33aadd",tags:["St-Barths Vibes","Water Sports Hub"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/9/9d/Orient_Bay%2C_SXM_island_in_the_Caribbean.JPG/1280px-Orient_Bay%2C_SXM_island_in_the_Caribbean.JPG"},
-  {id:"beach_tobago",   category:"beach",title:"Pigeon Point",           location:"Tobago",                        lat:11.1650,lon:-60.8400,ap:"TAB",icon:"🏖️",rating:4.90,reviews:5400,gradient:"linear-gradient(160deg,#002233,#004466,#0077aa)",accent:"#00bbdd",tags:["Caribbean Soul","Offshore Coral"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/3/30/Pigeon_Point_beach.jpg/1280px-Pigeon_Point_beach.jpg"},
-  {id:"beach_negril",   category:"beach",title:"Seven Mile Beach Negril", location:"Jamaica",                      lat:18.3630,lon:-78.3440,ap:"MBJ",icon:"🏖️",rating:4.92,reviews:16800,gradient:"linear-gradient(160deg,#002200,#004400,#007700)",accent:"#44cc44",tags:["Legendary Sunsets","Cliff Diving"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/2/20/Jamaica%2C_Negril_-_Flickr_-_VV_Nincic.jpg/1280px-Jamaica%2C_Negril_-_Flickr_-_VV_Nincic.jpg"},
-  {id:"beach_holbox",   category:"beach",title:"Holbox Island",          location:"Quintana Roo, Mexico",          lat:21.5245,lon:-87.3690,ap:"CUN",icon:"🏖️",rating:4.96,reviews:9300,gradient:"linear-gradient(160deg,#002233,#005566,#0088aa)",accent:"#33bbcc",tags:["No Cars","Whale Shark Season"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/0/01/The_beach_of_Holbox_Island%2C_Mexico_%2851007646833%29.jpg/1280px-The_beach_of_Holbox_Island%2C_Mexico_%2851007646833%29.jpg"},
-  {id:"beach_tulum",    category:"beach",title:"Tulum Beach",            location:"Tulum, Mexico",                 lat:20.1500,lon:-87.4630,ap:"CUN",icon:"🏖️",rating:4.93,reviews:21400,gradient:"linear-gradient(160deg,#003322,#006644,#009966)",accent:"#22ccaa",tags:["Mayan Ruins Backdrop","Crystal Cenotes"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/8/85/Tulum_2.jpg/1280px-Tulum_2.jpg"},
-  {id:"beach_cozumel",  category:"beach",title:"Playa Palancar",         location:"Cozumel, Mexico",               lat:20.3500,lon:-87.0250,ap:"CZM",icon:"🏖️",rating:4.94,reviews:8900,gradient:"linear-gradient(160deg,#002244,#004488,#0077cc)",accent:"#33aaff",tags:["2nd Largest Reef","Crystal Visibility"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/e/e2/Palancar_beach_Cozumel_Mexico_%2821202413478%29.jpg/1280px-Palancar_beach_Cozumel_Mexico_%2821202413478%29.jpg"},
-  {id:"beach_rivmaya",  category:"beach",title:"Riviera Maya",           location:"Quintana Roo, Mexico",          lat:20.6300,lon:-87.0790,ap:"CUN",icon:"🏖️",rating:4.88,reviews:38400,gradient:"linear-gradient(160deg,#002233,#004466,#0077aa)",accent:"#22aacc",tags:["Resorts + Cenotes","Mesoamerican Reef"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/d/dc/Riviera_Maya_Mexico_-_panoramio.jpg/1280px-Riviera_Maya_Mexico_-_panoramio.jpg"},
-  {id:"beach_sayulita",category:"beach",title:"Sayulita",                location:"Nayarit, Mexico",               lat:20.8689,lon:-105.3977,ap:"PVR",icon:"🏖️",rating:4.91,reviews:11200,gradient:"linear-gradient(160deg,#332200,#665500,#998800)",accent:"#ddbb22",tags:["Bohemian Beach Town","Taco Heaven"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/9/95/Beach_at_Sayulita_%2817268510126%29.jpg/1280px-Beach_at_Sayulita_%2817268510126%29.jpg"},
-  {id:"beach_loscabos",category:"beach",title:"Playa del Amor",          location:"Los Cabos, Mexico",             lat:22.9325,lon:-109.9100,ap:"SJD",icon:"🏖️",rating:4.94,reviews:14600,gradient:"linear-gradient(160deg,#1a0d00,#4d2600,#804000)",accent:"#cc8833",tags:["El Arco Rock Arch","Sea of Cortez"], photo:"https://images.unsplash.com/photo-1566931603656-96071f3f69a6?ixid=M3wxMDA1OTY0fDB8MXxzZWFyY2h8MXx8UGxheWElMjBkZWwlMjBBbW9yJTIwYmVhY2h8ZW58MXwwfHx8MTc4NjU4NzUwNXww&ixlib=rb-4.1.0&w=1200&h=900&fit=crop&crop=entropy&auto=format&q=75"},
-  {id:"beach_manuelant",category:"beach",title:"Manuel Antonio",         location:"Puntarenas, Costa Rica",        lat:9.3850,lon:-84.1420,ap:"SJO",icon:"🏖️",rating:4.93,reviews:12400,gradient:"linear-gradient(160deg,#001e00,#003d00,#006600)",accent:"#44cc44",tags:["Wildlife Everywhere","Rainforest Meets Sand"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/3/3e/Manuel_Antonio_beach%2C_Costa_Rica_-_55078432582.jpg/1280px-Manuel_Antonio_beach%2C_Costa_Rica_-_55078432582.jpg"},
-  {id:"beach_bocas",    category:"beach",title:"Bocas del Toro",         location:"Panama",                        lat:9.3500,lon:-82.2420,ap:"BOC",icon:"🏖️",rating:4.90,reviews:7800,gradient:"linear-gradient(160deg,#002233,#004466,#007799)",accent:"#33bbcc",tags:["Caribbean Jungle","Bioluminescent Bay"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/6/65/Bocas_del_Toro.jpg/1280px-Bocas_del_Toro.jpg"},
-  {id:"beach_noronha",  category:"beach",title:"Fernando de Noronha",    location:"Pernambuco, Brazil",            lat:-3.8550,lon:-32.4270,ap:"FEN",icon:"🏖️",rating:4.99,reviews:5600,gradient:"linear-gradient(160deg,#001428,#002855,#004491)",accent:"#3366dd",tags:["Most Pristine Atlantic","Limited Visitors"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/f/f7/Morro_do_Pico_and_Concei%C3%A7%C3%A3o_Beach_in_Fernando_de_Noronha.jpg/1280px-Morro_do_Pico_and_Concei%C3%A7%C3%A3o_Beach_in_Fernando_de_Noronha.jpg"},
-  {id:"beach_floripa",  category:"beach",title:"Praia Mole",             location:"Florianópolis, Brazil",         lat:-27.6050,lon:-48.4420,ap:"FLN",icon:"🏖️",rating:4.88,reviews:9200,gradient:"linear-gradient(160deg,#002244,#004488,#0066cc)",accent:"#3388ee",tags:["Brazil's Most Beautiful","Beach + Lagoon"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/3/3d/Florianopolis_praia_mole.JPG/1280px-Florianopolis_praia_mole.JPG"},
-  {id:"beach_ob",       category:"beach",title:"Outer Banks OBX",        location:"North Carolina, USA",           lat:35.5582,lon:-75.4665,ap:"ORF",icon:"🏖️",rating:4.89,reviews:18600,gradient:"linear-gradient(160deg,#001a28,#003350,#005580)",accent:"#3388bb",tags:["Wild Horses","Barrier Island Drive"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/5/5c/Beach_outer_banks_north_carolina.jpg/1280px-Beach_outer_banks_north_carolina.jpg"},
-  {id:"beach_siestakey",category:"beach",title:"Siesta Key Beach",       location:"Sarasota, Florida",             lat:27.2671,lon:-82.5471,ap:"SRQ",icon:"🏖️",rating:4.94,reviews:16800,gradient:"linear-gradient(160deg,#002244,#004488,#0077cc)",accent:"#33aaff",tags:["World's Finest Sand","Gulf Sunset Views"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/9/94/Red_Lifeguard_Stand_at_Siesta_Key_Beach.jpg/1280px-Red_Lifeguard_Stand_at_Siesta_Key_Beach.jpg"},
-  {id:"beach_clearwater",category:"beach",title:"Clearwater Beach",      location:"Florida, USA",                  lat:27.9783,lon:-82.8279,ap:"TPA",icon:"🏖️",rating:4.91,reviews:22400,gradient:"linear-gradient(160deg,#002244,#004488,#0077cc)",accent:"#22aaff",tags:["Voted #1 USA Beach","Pier 60 Sunsets"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/4/45/Clearwater_Beach%2C_Florida_%2835188097760%29.jpg/1280px-Clearwater_Beach%2C_Florida_%2835188097760%29.jpg"},
-  {id:"beach_keywest",  category:"beach",title:"Key West Beaches",       location:"Florida Keys, USA",             lat:24.5551,lon:-81.7800,ap:"EYW",icon:"🏖️",rating:4.87,reviews:14200,gradient:"linear-gradient(160deg,#001a22,#003344,#005566)",accent:"#22aacc",tags:["Southernmost Point","Duval Street"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/b/bc/Early_morning_Smathers_Beach_Key_West.JPG/1280px-Early_morning_Smathers_Beach_Key_West.JPG"},
-  {id:"beach_destin",   category:"beach",title:"Emerald Coast Destin",   location:"Florida, USA",                  lat:30.3935,lon:-86.4958,ap:"VPS",icon:"🏖️",rating:4.92,reviews:19800,gradient:"linear-gradient(160deg,#003344,#005577,#007faa)",accent:"#33bbcc",tags:["Emerald Water","Sugar-White Sand"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/f/ff/Destin_Beach_Florida_100_1103.jpg/1280px-Destin_Beach_Florida_100_1103.jpg"},
-  {id:"beach_myrtle",   category:"beach",title:"Myrtle Beach",           location:"South Carolina, USA",           lat:33.6891,lon:-78.8867,ap:"MYR",icon:"🏖️",rating:4.82,reviews:28600,gradient:"linear-gradient(160deg,#002244,#004477,#0066aa)",accent:"#2288cc",tags:["60 Miles of Coast","Golf & Boardwalk"], photo:"https://images.unsplash.com/photo-1530878955558-a6c31b9c97db?w=800&h=600&fit=crop"},
-  {id:"beach_lanikai",  category:"beach",title:"Lanikai Beach",          location:"Oahu, Hawaii",                  lat:21.3900,lon:-157.7200,ap:"HNL",icon:"🏖️",rating:4.98,reviews:12400,gradient:"linear-gradient(160deg,#002244,#004488,#0077cc)",accent:"#33aaff",tags:["Mokulua Islands View","Powdery White Sand"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/3/31/Lanikai_beach%2C_Oahu_Hawaii.JPG/1280px-Lanikai_beach%2C_Oahu_Hawaii.JPG"},
-  {id:"beach_hapuna",   category:"beach",title:"Hapuna Beach",           location:"Big Island, Hawaii",            lat:20.0040,lon:-155.8270,ap:"KOA",icon:"🏖️",rating:4.96,reviews:8600,gradient:"linear-gradient(160deg,#002244,#004488,#0077cc)",accent:"#33bbff",tags:["Hawaii's Best Beach","Snorkeling Coves"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/f/f7/Hapuna_Beach_Hawaii_2021.jpg/1280px-Hapuna_Beach_Hawaii_2021.jpg"},
-  {id:"beach_kapalua",  category:"beach",title:"Kapalua Bay",            location:"Maui, Hawaii",                  lat:20.9990,lon:-156.6750,ap:"OGG",icon:"🏖️",rating:4.95,reviews:7800,gradient:"linear-gradient(160deg,#003344,#006688,#0099bb)",accent:"#22bbdd",tags:["Crescent Bay","Spinner Dolphins"], photo:"https://images.unsplash.com/photo-1666427342335-65e2854803f9?ixid=M3wxMDA1OTY0fDB8MXxzZWFyY2h8MXx8S2FwYWx1YSUyMEJheSUyMGJlYWNofGVufDF8MHx8fDE3ODY1ODc1MTF8MA&ixlib=rb-4.1.0&w=1200&h=900&fit=crop&crop=entropy&auto=format&q=75"},
-  {id:"beach_positano", category:"beach",title:"Positano Beach",         location:"Amalfi Coast, Italy",           lat:40.6280,lon:14.4850,ap:"NAP",icon:"🏖️",rating:4.92,reviews:22800,gradient:"linear-gradient(160deg,#001a33,#003366,#004d99)",accent:"#3377dd",tags:["Cliffside Pastel Town","Amalfi Drive"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/9/9b/Positano_Sunset.JPG/1280px-Positano_Sunset.JPG"},
-  {id:"beach_sardinia", category:"beach",title:"Cala Mariolu",           location:"Sardinia, Italy",               lat:40.0980,lon:9.5600,ap:"CAG",icon:"🏖️",rating:4.98,reviews:8400,gradient:"linear-gradient(160deg,#002244,#004488,#0077cc)",accent:"#33aaff",tags:["Caribbean-Clear Water","Boulders + Coves"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/7/7b/Cala_Mariolu_-_Sardinia.jpg/1280px-Cala_Mariolu_-_Sardinia.jpg"},
-  {id:"beach_algarve",  category:"beach",title:"Praia da Marinha",       location:"Algarve, Portugal",             lat:37.0870,lon:-8.4110,ap:"FAO",icon:"🏖️",rating:4.96,reviews:14600,gradient:"linear-gradient(160deg,#002244,#004488,#0077cc)",accent:"#3399ff",tags:["Rock Arch + Sea Caves","Top10 Europe"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/9/97/Praia_da_Marinha-Algarve-Portugal.jpg/1280px-Praia_da_Marinha-Algarve-Portugal.jpg"},
-  {id:"beach_santorini",category:"beach",title:"Santorini Red Beach",    location:"Santorini, Greece",             lat:36.3470,lon:25.3960,ap:"JTR",icon:"🏖️",rating:4.91,reviews:19400,gradient:"linear-gradient(160deg,#330000,#660000,#990000)",accent:"#dd4444",tags:["Volcanic Red Cliffs","Caldera Views"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/0/0e/Red_Beach%2C_Greece_Oct_29%2C_2018_07-12-47.jpeg/1280px-Red_Beach%2C_Greece_Oct_29%2C_2018_07-12-47.jpeg"},
-  {id:"beach_mykonos",  category:"beach",title:"Paradise Beach Mykonos", location:"Mykonos, Greece",               lat:37.4218,lon:25.3472,ap:"JMK",icon:"🏖️",rating:4.89,reviews:21600,gradient:"linear-gradient(160deg,#003355,#0055aa,#0088dd)",accent:"#33bbff",tags:["Non-Stop Party Beach","Crystal Aegean"], photo:"https://images.unsplash.com/photo-1627243014832-c1c8bbbafff5?ixid=M3wxMDA1OTY0fDB8MXxzZWFyY2h8MXx8UGFyYWRpc2UlMjBCZWFjaCUyME15a29ub3MlMjBiZWFjaHxlbnwxfDB8fHwxNzg0OTQ1OTAxfDA&ixlib=rb-4.1.0&w=1200&h=900&fit=crop&crop=entropy&auto=format&q=75"},
-  {id:"beach_hvar",     category:"beach",title:"Hvar Hula Hula Beach",   location:"Hvar Island, Croatia",          lat:43.1730,lon:16.4410,ap:"SPU",icon:"🏖️",rating:4.90,reviews:12200,gradient:"linear-gradient(160deg,#002244,#004488,#0077cc)",accent:"#3399ff",tags:["Lavender Island","Adriatic Glamour"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/3/3f/Hvar_Croatia_beach_%2827961916426%29.jpg/1280px-Hvar_Croatia_beach_%2827961916426%29.jpg"},
-  {id:"beach_dubrovnik",category:"beach",title:"Banje Beach Dubrovnik",  location:"Dubrovnik, Croatia",            lat:42.6340,lon:18.1250,ap:"DBV",icon:"🏖️",rating:4.88,reviews:14600,gradient:"linear-gradient(160deg,#001a33,#003366,#0055aa)",accent:"#3377cc",tags:["Old City Backdrop","Adriatic Clear"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/0/0e/Banje_Beach.jpg/1280px-Banje_Beach.jpg"},
-  {id:"beach_milos",    category:"beach",title:"Sarakiniko Moon Beach",  location:"Milos Island, Greece",          lat:36.7570,lon:24.3900,ap:"MLO",icon:"🏖️",rating:4.97,reviews:8900,gradient:"linear-gradient(160deg,#e8e8e8,#cccccc,#aaaaaa)",accent:"#888888",tags:["White Volcanic Pumice","Lunar Landscape"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/c/cd/Sarakiniko_Beach_on_Milos_Island%2C_Greece_with_a_view_of_the_Aegean_Sea.jpg/1280px-Sarakiniko_Beach_on_Milos_Island%2C_Greece_with_a_view_of_the_Aegean_Sea.jpg"},
-  {id:"beach_ibiza",    category:"beach",title:"Ses Salines Ibiza",      location:"Ibiza, Spain",                  lat:38.8720,lon:1.3960,ap:"IBZ",icon:"🏖️",rating:4.92,reviews:18400,gradient:"linear-gradient(160deg,#002244,#004488,#0077cc)",accent:"#3399ff",tags:["Natural Park Beach","White Island Vibes"], photo:"https://images.unsplash.com/photo-1661887561486-1f771e7b2cab?ixid=M3wxMDA1OTY0fDB8MXxzZWFyY2h8MXx8U2VzJTIwU2FsaW5lcyUyMEliaXphJTIwU3BhaW58ZW58MXwwfHx8MTc4NDk0NTkwMnww&ixlib=rb-4.1.0&w=1200&h=900&fit=crop&crop=entropy&auto=format&q=75"},
-  {id:"beach_formentera",category:"beach",title:"Formentera Illetes",    location:"Formentera, Spain",             lat:38.7310,lon:1.3820,ap:"IBZ",icon:"🏖️",rating:4.97,reviews:11800,gradient:"linear-gradient(160deg,#003355,#005588,#0088bb)",accent:"#33aadd",tags:["Caribbean of Europe","Car-Free Island"], photo:"https://images.unsplash.com/photo-1663145492026-da93fb19a5f7?ixid=M3wxMDA1OTY0fDB8MXxzZWFyY2h8M3x8Rm9ybWVudGVyYSUyMElsbGV0ZXMlMjBiZWFjaHxlbnwxfDB8fHwxNzg2NTg3NTE0fDA&ixlib=rb-4.1.0&w=1200&h=900&fit=crop&crop=entropy&auto=format&q=75"},
-  {id:"beach_menorca",  category:"beach",title:"Cala Macarella",         location:"Menorca, Spain",                lat:39.9010,lon:3.8080,ap:"MAH",icon:"🏖️",rating:4.96,reviews:9400,gradient:"linear-gradient(160deg,#002244,#004488,#0077cc)",accent:"#3399ff",tags:["Emerald Cove","Untouched Pine Forest"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/2/24/Cala_Macarella.jpg/1280px-Cala_Macarella.jpg"},
-  {id:"beach_cotedazur",category:"beach",title:"Côte d'Azur Antibes",   location:"French Riviera, France",        lat:43.5806,lon:7.1287,ap:"NCE",icon:"🏖️",rating:4.88,reviews:22800,gradient:"linear-gradient(160deg,#00133d,#00266e,#0044b3)",accent:"#3366ee",tags:["French Riviera","Billionaire Yachts"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/9/92/Antibes_-_beach.jpg/1280px-Antibes_-_beach.jpg"},
-  {id:"beach_diani",    category:"beach",title:"Diani Beach",            location:"Mombasa, Kenya",                lat:-4.2720,lon:39.5930,ap:"MBA",icon:"🏖️",rating:4.93,reviews:8800,gradient:"linear-gradient(160deg,#003322,#006644,#009966)",accent:"#22cc88",tags:["White Coral Sand","Colobus Monkeys"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/9/93/Diani_beach.JPG/1280px-Diani_beach.JPG"},
-  {id:"beach_zanzibar", category:"beach",title:"Nungwi Beach",           location:"Zanzibar, Tanzania",            lat:-5.7215,lon:39.2978,ap:"ZNZ",icon:"🏖️",rating:4.95,reviews:12400,gradient:"linear-gradient(160deg,#003344,#006688,#0099bb)",accent:"#22bbdd",tags:["Spice Island","Dhow Sunset Cruises"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/0/04/White_sandy_beach_at_Nungwi%2C_Zanzibar.jpg/1280px-White_sandy_beach_at_Nungwi%2C_Zanzibar.jpg"},
-  {id:"beach_seychelles",category:"beach",title:"Anse Source d'Argent",  location:"La Digue, Seychelles",          lat:-4.3636,lon:55.8381,ap:"SEZ",icon:"🏖️",rating:4.99,reviews:10200,gradient:"linear-gradient(160deg,#003344,#006688,#0099bb)",accent:"#33ccdd",tags:["Most Photographed Beach","Granite Boulders"], photo:"https://images.unsplash.com/photo-1648647956216-47b74d1f6517?ixid=M3wxMDA1OTY0fDB8MXxzZWFyY2h8Nnx8QW5zZSUyMFNvdXJjZSUyMGQlMjdBcmdlbnQlMjBiZWFjaHxlbnwxfDB8fHwxNzg2NTg3NTE1fDA&ixlib=rb-4.1.0&w=1200&h=900&fit=crop&crop=entropy&auto=format&q=75"},
-  {id:"beach_praslin",  category:"beach",title:"Anse Lazio",             location:"Praslin, Seychelles",           lat:-4.2836,lon:55.7133,ap:"PRI",icon:"🏖️",rating:4.98,reviews:8600,gradient:"linear-gradient(160deg,#003344,#006688,#0099cc)",accent:"#22bbee",tags:["Verdure d'Eau Clear","World Top10"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/b/bb/Anse_Lazio_Praslin_Seychelles_1.jpg/1280px-Anse_Lazio_Praslin_Seychelles_1.jpg"},
-  {id:"beach_mauritius",category:"beach",title:"Belle Mare Plage",       location:"Mauritius",                     lat:-20.2700,lon:57.7700,ap:"MRU",icon:"🏖️",rating:4.95,reviews:11200,gradient:"linear-gradient(160deg,#002244,#004488,#0077cc)",accent:"#3399ff",tags:["Turquoise Lagoon","Indian Ocean Luxury"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/d/dd/Mauritius_belle_mare_beach.jpg/1280px-Mauritius_belle_mare_beach.jpg"},
-  {id:"beach_railay",   category:"beach",title:"Railay Beach",           location:"Krabi, Thailand",               lat:8.0107,lon:98.8382,ap:"KBV",icon:"🏖️",rating:4.97,reviews:18400,gradient:"linear-gradient(160deg,#002233,#005566,#009999)",accent:"#22ddcc",tags:["Limestone Cliffs","Accessible by Boat Only"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/4/40/Railay_Beach_5.jpg/1280px-Railay_Beach_5.jpg"},
-  {id:"beach_kohsamui", category:"beach",title:"Chaweng Beach",          location:"Koh Samui, Thailand",           lat:9.5317,lon:100.0672,ap:"USM",icon:"🏖️",rating:4.88,reviews:24600,gradient:"linear-gradient(160deg,#002233,#004466,#0077aa)",accent:"#22aacc",tags:["Gulf of Thailand","Full Moon Parties"], photo:"https://images.unsplash.com/photo-1733470252664-ce515758631d?ixid=M3wxMDA1OTY0fDB8MXxzZWFyY2h8M3x8S29oJTIwU2FtdWklMjBUaGFpbGFuZCUyMGJlYWNofGVufDF8MHx8fDE3ODY1ODc1MTl8MA&ixlib=rb-4.1.0&w=1200&h=900&fit=crop&crop=entropy&auto=format&q=75"},
-  {id:"beach_phiphi",   category:"beach",title:"Maya Bay Phi Phi",       location:"Krabi, Thailand",               lat:7.6775,lon:98.7669,ap:"HKT",icon:"🏖️",rating:4.94,reviews:22800,gradient:"linear-gradient(160deg,#002233,#005566,#008888)",accent:"#22cccc",tags:["The Beach Film Location","Emerald Lagoon"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/3/34/Maya_Bay%2C_Thailand_by_Mike_Clegg_Photography.jpg/1280px-Maya_Bay%2C_Thailand_by_Mike_Clegg_Photography.jpg"},
-  {id:"beach_elnido",   category:"beach",title:"El Nido Bacuit Bay",     location:"Palawan, Philippines",          lat:11.1784,lon:119.3944,ap:"ENI",icon:"🏖️",rating:4.98,reviews:16200,gradient:"linear-gradient(160deg,#003344,#006677,#0099aa)",accent:"#22bbcc",tags:["UNESCO Biosphere","Kayak the Lagoons"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/c/c7/El_Nido_Bay_December_2018.jpg/1280px-El_Nido_Bay_December_2018.jpg"},
-  {id:"beach_boracay",  category:"beach",title:"White Beach Boracay",    location:"Aklan, Philippines",            lat:11.9674,lon:121.9248,ap:"MPH",icon:"🏖️",rating:4.92,reviews:28800,gradient:"linear-gradient(160deg,#003355,#005588,#0088bb)",accent:"#33aadd",tags:["World Famous White Beach","4km of Sand"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/c/cd/Boracay_White_Beach.png/1280px-Boracay_White_Beach.png"},
-  {id:"beach_nusapenida",category:"beach",title:"Kelingking Secret Beach",location:"Nusa Penida, Indonesia",        lat:-8.8340,lon:115.4560,ap:"DPS",icon:"🏖️",rating:4.97,reviews:19400,gradient:"linear-gradient(160deg,#002233,#004466,#007799)",accent:"#33aacc",tags:["T-Rex Cliff","Instagram Iconic"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/1/11/Kelingking_Beach_%28T-Rex_Bay%29_of_Nusa_Penida%2C_Bali_%282025%29_-_img_08.jpg/1280px-Kelingking_Beach_%28T-Rex_Bay%29_of_Nusa_Penida%2C_Bali_%282025%29_-_img_08.jpg"},
-  {id:"beach_gilit",    category:"beach",title:"Gili Trawangan",         location:"Lombok, Indonesia",             lat:-8.3520,lon:116.0500,ap:"LOP",icon:"🏖️",rating:4.90,reviews:14600,gradient:"linear-gradient(160deg,#003344,#006688,#0099bb)",accent:"#22ccdd",tags:["No Cars No Motorized Vehicles","Turtle Sanctuary"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/3/30/Gili-Trawangan-and-Lombok.jpg/1280px-Gili-Trawangan-and-Lombok.jpg"},
-  {id:"beach_aitutaki", category:"beach",title:"Aitutaki Lagoon",        location:"Aitutaki, Cook Islands",        lat:-18.8588,lon:-159.7893,ap:"AIT",icon:"🏖️",rating:4.99,reviews:4600,gradient:"linear-gradient(160deg,#002244,#004488,#0077cc)",accent:"#33bbff",tags:["World's Most Beautiful Lagoon","Remote Paradise"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/3/37/Maina_Island%2C_Aitutaki_Lagoon%2C_Cook_Islands.jpg/1280px-Maina_Island%2C_Aitutaki_Lagoon%2C_Cook_Islands.jpg"},
-  {id:"beach_whitehaven",category:"beach",title:"Whitehaven Beach",      location:"Whitsundays, Queensland",       lat:-20.2788,lon:149.0416,ap:"PPP",icon:"🏖️",rating:4.98,reviews:12800,gradient:"linear-gradient(160deg,#003344,#006688,#0099bb)",accent:"#33ccee",tags:["Hill Inlet Swirl","99% Silica Sand"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/8/8f/Whitehaven_Beach%2C_Whitsunday_Island%2C_Queensland.jpg/1280px-Whitehaven_Beach%2C_Whitsunday_Island%2C_Queensland.jpg"},
-  {id:"beach_cable",    category:"beach",title:"Cable Beach",            location:"Broome, Western Australia",     lat:-17.9500,lon:122.1800,ap:"BME",icon:"🏖️",rating:4.92,reviews:8600,gradient:"linear-gradient(160deg,#1a0d00,#4d2a00,#8c4a00)",accent:"#dd8833",tags:["Camel Sunset Ride","22km Red Pindan"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/c/c2/Broome_Cable_Beach_and_camels.jpg/1280px-Broome_Cable_Beach_and_camels.jpg"},
-  {id:"beach_portdouglas",category:"beach",title:"Four Mile Beach",      location:"Port Douglas, Queensland",      lat:-16.4840,lon:145.4640,ap:"CNS",icon:"🏖️",rating:4.91,reviews:9200,gradient:"linear-gradient(160deg,#003344,#006688,#0099bb)",accent:"#22bbdd",tags:["Great Barrier Reef Gateway","Rainforest Meets Sea"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/5/5b/Four_Mile_Beach%2C_Port_Douglas%2C_Queensland_2020.jpg/1280px-Four_Mile_Beach%2C_Port_Douglas%2C_Queensland_2020.jpg"},
-  {id:"zakopane",category:"skiing",title:"Zakopane",location:"Tatra Mountains, Poland",lat:49.2992,lon:19.9497,ap:"KRK",icon:"🎿",rating:4.82,reviews:1789,gradient:"linear-gradient(160deg,#0e3660,#1b63a9,#83b7e5)",accent:"#1b63a9",tags:["Tatras","Polish Alps","Cultural Hub","Ski Jumping"],photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/5/56/Wyci%C4%85g_na_kozi%C5%84cu_w_zakopanem.jpg/1280px-Wyci%C4%85g_na_kozi%C5%84cu_w_zakopanem.jpg",skiPass:"independent"},
-  {id:"schweitzer-mtn",category:"skiing",title:"Schweitzer Mountain",location:"Idaho, USA",lat:48.3583,lon:-116.6272,ap:"GEG",icon:"🎿",rating:4.87,reviews:1567,gradient:"linear-gradient(160deg,#0e3b68,#1b68b5,#87bbea)",accent:"#1b68b5",tags:["Lake Pend Oreille Views","Expert","Uncrowded","Idaho Gem"],photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/e/e0/International_Selkirk_Loop_-_Mountain_Biking_on_Schweitzer_Mountain%2C_Sandpoint_-_NARA_-_7719578.jpg/1280px-International_Selkirk_Loop_-_Mountain_Biking_on_Schweitzer_Mountain%2C_Sandpoint_-_NARA_-_7719578.jpg",skiPass:"ikon"},
-  {id:"beach_spain_mallorca_es",category:"beach",title:"Es Trenc Beach, Mallorca",location:"Mallorca, Spain",lat:39.3426,lon:2.9877,ap:"PMI",icon:"🏖️",rating:4.90,reviews:2987,gradient:"linear-gradient(160deg,#0284c7,#0ea5e9,#e0f2fe)",accent:"#0ea5e9",tags:["UV 9","Naturist Area","White Sand","Crystal Sea","Undeveloped"],photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/f/fc/Foto_al_atardecer_en_la_playa_de_Es_Trencs.jpg/1280px-Foto_al_atardecer_en_la_playa_de_Es_Trencs.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail"},
-  {id:"zell-am-see-s1",category:"skiing",title:"Zell am See",location:"Salzburg, Austria",lat:47.3333,lon:12.8,ap:"SZG",icon:"🏔️",rating:4.59,reviews:3214,gradient:"linear-gradient(160deg,#0d1b2a,#1565c0,#64b5f6)",accent:"#b3e5fc",tags:["Expert Terrain","Off-Piste","Deep Snow","Backcountry"],photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/b/b8/Schmitten.jpg/1280px-Schmitten.jpg", skiPass:"independent"},
-  {id:"appi-kogen-s2",category:"skiing",title:"Appi Kogen",location:"Iwate, Japan",lat:39.9711,lon:140.9317,ap:"HNA",icon:"🏔️",rating:4.76,reviews:1985,gradient:"linear-gradient(160deg,#1a0533,#4a0e8f,#7c43bd)",accent:"#ce93d8",tags:["Beginner Slopes","Ski School","Family Friendly","Tohoku Powder"],photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/9/9e/Appi_Kogen_Ski_Resort_from_Sailer_Gondola_Jan_2005.jpg/1280px-Appi_Kogen_Ski_Resort_from_Sailer_Gondola_Jan_2005.jpg", skiPass:"independent"},
-  {id:"hemsedal-s3",category:"skiing",title:"Hemsedal",location:"Viken, Norway",lat:60.8631,lon:8.5647,ap:"OSL",icon:"🏔️",rating:4.75,reviews:3001,gradient:"linear-gradient(160deg,#002233,#004466,#006699)",accent:"#80ccff",tags:["Black Diamonds","Steep Chutes","Variable Terrain","Long Season"],photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/f/fb/Hemsedal_skisenter_IMG_1341.JPG/1280px-Hemsedal_skisenter_IMG_1341.JPG", skiPass:"independent"},
-  {id:"portillo-s4",category:"skiing",title:"Portillo",location:"Valparaiso, Chile",lat:-32.8333,lon:-70.1333,ap:"SCL",icon:"🏔️",rating:4.54,reviews:446,gradient:"linear-gradient(160deg,#001a00,#1b5e20,#4caf50)",accent:"#a5d6a7",tags:["Glacial Skiing","Scenic Views","Village Base","On-Piste"],photo:"https://upload.wikimedia.org/wikipedia/commons/e/ea/Laguna_del_Inca.JPG", skiPass:"independent"},
-  {id:"big-white-ski-s5",category:"skiing",title:"Big White Ski",location:"British Columbia, Canada",lat:49.7167,lon:-118.9333,ap:"YLW",icon:"🏔️",rating:4.71,reviews:3866,gradient:"linear-gradient(160deg,#1a3a5c,#2e6bbf,#6db3f2)",accent:"#6db3f2",tags:["Powder Day","All Levels","High Altitude","Groomed Runs"],photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/d/dc/Big_White_Ski_Resort%2C_Monashee_Mountains.jpg/1280px-Big_White_Ski_Resort%2C_Monashee_Mountains.jpg", skiPass:"ikon"},
-  {id:"idre-fjall-s6",category:"skiing",title:"Idre Fjall",location:"Dalarna, Sweden",lat:61.8833,lon:12.6667,ap:"OSL",icon:"🏔️",rating:4.95,reviews:2664,gradient:"linear-gradient(160deg,#0d1b2a,#1565c0,#64b5f6)",accent:"#b3e5fc",tags:["Expert Terrain","Off-Piste","Deep Snow","Backcountry"],photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/2/24/Idre_Fj%C3%A4ll_-_panoramio.jpg/1280px-Idre_Fj%C3%A4ll_-_panoramio.jpg", skiPass:"independent"},
-  {id:"kicking-horse-s10",category:"skiing",title:"Kicking Horse",location:"British Columbia, Canada",lat:51.2979,lon:-117.0447,ap:"YYC",icon:"🏔️",rating:4.51,reviews:2760,gradient:"linear-gradient(160deg,#1a3a5c,#2e6bbf,#6db3f2)",accent:"#6db3f2",tags:["Powder Day","Expert Terrain","High Altitude","Steep Chutes"],photo:"https://images.unsplash.com/photo-1785970014400-ff8549877a8a?ixid=M3wxMDA1OTY0fDB8MXxzZWFyY2h8Mnx8S2lja2luZyUyMEhvcnNlJTIwQ2FuYWRhfGVufDF8MHx8fDE3ODY5Mjc0Mjd8MA&ixlib=rb-4.1.0&w=1200&h=900&fit=crop&crop=entropy&auto=format&q=75", skiPass:"epic"},
-  {id:"kiroro-snow-world-s11",category:"skiing",title:"Kiroro Snow World",location:"Hokkaido, Japan",lat:43.0558,lon:140.9656,ap:"CTS",icon:"🏔️",rating:4.58,reviews:3869,gradient:"linear-gradient(160deg,#0d1b2a,#1565c0,#64b5f6)",accent:"#b3e5fc",tags:["Expert Terrain","Off-Piste","Deep Snow","Backcountry"],photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/d/d0/Kiroro_snow_world_Kiroro_gondola_near_9_of_30.JPG/1280px-Kiroro_snow_world_Kiroro_gondola_near_9_of_30.JPG", skiPass:"independent"},
-  {id:"morzine-s12",category:"skiing",title:"Morzine",location:"Haute-Savoie, France",lat:46.1786,lon:6.7069,ap:"GVA",icon:"🏔️",rating:4.91,reviews:3064,gradient:"linear-gradient(160deg,#1a0533,#4a0e8f,#7c43bd)",accent:"#ce93d8",tags:["Beginner Slopes","Ski School","Family Friendly","Night Skiing"],photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/6/67/Morzine_-_Avoriaz_-_Panorama_-_2025-10-11_22-49-35_001.jpg/1280px-Morzine_-_Avoriaz_-_Panorama_-_2025-10-11_22-49-35_001.jpg", skiPass:"independent"},
-  {id:"sainte-foy-tarentaise-s13",category:"skiing",title:"Sainte-Foy Tarentaise",location:"Savoie, France",lat:45.55,lon:6.8833,ap:"GVA",icon:"🏔️",rating:4.54,reviews:967,gradient:"linear-gradient(160deg,#002233,#004466,#006699)",accent:"#80ccff",tags:["Black Diamonds","Steep Chutes","Variable Terrain","Long Season"],photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/9/93/General_view_of_the_Saint-Foy-Tarentaise_ski_area_from_La_Rosi%C3%A8re%2C_2024.jpg/1280px-General_view_of_the_Saint-Foy-Tarentaise_ski_area_from_La_Rosi%C3%A8re%2C_2024.jpg", skiPass:"independent"},
-  {id:"stowe-mountain-s14",category:"skiing",title:"Stowe Mountain",location:"Lamoille County, Vermont",lat:44.5267,lon:-72.7817,ap:"BTV",icon:"🏔️",rating:4.62,reviews:4924,gradient:"linear-gradient(160deg,#001a00,#1b5e20,#4caf50)",accent:"#a5d6a7",tags:["Vermont Classic","Mt Mansfield","Resort Village","New England Icon"],photo:"https://images.unsplash.com/photo-1665890759638-0feb402f77f2?ixid=M3wxMDA1OTY0fDB8MXxzZWFyY2h8Mnx8U3Rvd2UlMjBWZXJtb250fGVufDF8MHx8fDE3ODY5Mjc0MzR8MA&ixlib=rb-4.1.0&w=1200&h=900&fit=crop&crop=entropy&auto=format&q=75", skiPass:"epic"},
-  {id:"champoluc-monterosa-s15",category:"skiing",title:"Champoluc Monterosa",location:"Aosta Valley, Italy",lat:45.8167,lon:7.7,ap:"TRN",icon:"🏔️",rating:4.7,reviews:744,gradient:"linear-gradient(160deg,#1a3a5c,#2e6bbf,#6db3f2)",accent:"#6db3f2",tags:["Powder Day","All Levels","High Altitude","Groomed Runs"],photo:"https://images.unsplash.com/photo-1706379104889-7dd4ebc9faad?ixid=M3wxMDA1OTY0fDB8MXxzZWFyY2h8Mnx8Q2hhbXBvbHVjJTIwTW9udGVyb3NhJTIwQW9zdGElMjBWYWxsZXl8ZW58MXwwfHx8MTc4NjkyNzQzNnww&ixlib=rb-4.1.0&w=1200&h=900&fit=crop&crop=entropy&auto=format&q=75", skiPass:"independent"},
-  {id:"sun-peaks-resort-s17",category:"skiing",title:"Sun Peaks Resort",location:"British Columbia, Canada",lat:50.8833,lon:-119.8833,ap:"YKA",icon:"🏔️",rating:4.87,reviews:1915,gradient:"linear-gradient(160deg,#1a0533,#4a0e8f,#7c43bd)",accent:"#ce93d8",tags:["Beginner Slopes","Ski School","Family Friendly","Night Skiing"],photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/e/e4/Sun_Peaks_Resort_%2848167880642%29.jpg/1280px-Sun_Peaks_Resort_%2848167880642%29.jpg", skiPass:"ikon"},
-  {id:"pucon-ski-center-s19",category:"skiing",title:"Pucon Ski Center",location:"Araucania, Chile",lat:-39.2667,lon:-71.95,ap:"ZCO",icon:"🏔️",rating:4.54,reviews:1034,gradient:"linear-gradient(160deg,#001a00,#1b5e20,#4caf50)",accent:"#a5d6a7",tags:["Glacial Skiing","Scenic Views","Village Base","On-Piste"],photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/0/08/Centro_de_esqu%C3%AD_Puc%C3%B3n_2013-02_1.JPG/1280px-Centro_de_esqu%C3%AD_Puc%C3%B3n_2013-02_1.JPG", skiPass:"independent"},
-  {id:"les-arcs-s20",category:"skiing",title:"Les Arcs",location:"Savoie, France",lat:45.5,lon:6.8333,ap:"GVA",icon:"🏔️",rating:4.76,reviews:1688,gradient:"linear-gradient(160deg,#1a3a5c,#2e6bbf,#6db3f2)",accent:"#6db3f2",tags:["Powder Day","All Levels","High Altitude","Groomed Runs"],photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/5/52/Roc_du_Grand_Renard_and_Aiguille_Grive%2C_with_TSF_Charmettoger_and_ski_slopes_in_the_foreground%2C_Les_Arcs%2C_2018.jpg/1280px-Roc_du_Grand_Renard_and_Aiguille_Grive%2C_with_TSF_Charmettoger_and_ski_slopes_in_the_foreground%2C_Les_Arcs%2C_2018.jpg", skiPass:"independent"},
-  {id:"powder-mountain-s21",category:"skiing",title:"Powder Mountain",location:"Weber County, Utah",lat:41.3833,lon:-111.7833,ap:"SLC",icon:"🏔️",rating:4.94,reviews:2962,gradient:"linear-gradient(160deg,#0d1b2a,#1565c0,#64b5f6)",accent:"#b3e5fc",tags:["Expert Terrain","Off-Piste","Deep Snow","Backcountry"],photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/3/30/Powder_Mountain_-_panoramio.jpg/1280px-Powder_Mountain_-_panoramio.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail", skiPass:"independent"},
-  {id:"madarao-mountain-s22",category:"skiing",title:"Madarao Mountain",location:"Nagano, Japan",lat:36.9847,lon:138.3381,ap:"NRT",icon:"🏔️",rating:4.67,reviews:1309,gradient:"linear-gradient(160deg,#1a0533,#4a0e8f,#7c43bd)",accent:"#ce93d8",tags:["Deep Powder","Tree Skiing","Uncrowded Runs","Nagano Backcountry"],photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/3/3c/Madarao_Mountain_Resort_%2851846003746%29.jpg/1280px-Madarao_Mountain_Resort_%2851846003746%29.jpg", skiPass:"independent"},
-  {id:"thredbo-village-s23",category:"skiing",title:"Thredbo Village",location:"New South Wales, Australia",lat:-36.5,lon:148.3,ap:"SYD",icon:"🏔️",rating:4.62,reviews:1299,gradient:"linear-gradient(160deg,#002233,#004466,#006699)",accent:"#80ccff",tags:["Black Diamonds","Steep Chutes","Variable Terrain","Long Season"],photo:"https://upload.wikimedia.org/wikipedia/commons/e/eb/Thredbo_July_2011.jpg", skiPass:"independent"},
-  {id:"nevis-range-s24",category:"skiing",title:"Nevis Range",location:"Highlands, Scotland",lat:56.8333,lon:-5.0,ap:"INV",icon:"🏔️",rating:4.63,reviews:1521,gradient:"linear-gradient(160deg,#001a00,#1b5e20,#4caf50)",accent:"#a5d6a7",tags:["Glacial Skiing","Scenic Views","Village Base","On-Piste"],photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/e/ec/Nevis_Range_Ski_Centre_-_geograph.org.uk_-_5355999.jpg/1280px-Nevis_Range_Ski_Centre_-_geograph.org.uk_-_5355999.jpg", skiPass:"independent"},
-  {id:"tsugaike-kogen-s25",category:"skiing",title:"Tsugaike Kogen",location:"Nagano, Japan",lat:36.7697,lon:137.8158,ap:"NRT",icon:"🏔️",rating:4.8,reviews:717,gradient:"linear-gradient(160deg,#1a3a5c,#2e6bbf,#6db3f2)",accent:"#6db3f2",tags:["Powder Day","All Levels","High Altitude","Groomed Runs"],photo:"https://upload.wikimedia.org/wikipedia/commons/9/93/%E6%A0%82%E6%B1%A0%E8%87%AA%E7%84%B6%E5%9C%92%EF%BC%88http-www.tsugaike.gr.jp-%EF%BC%89_-_panoramio.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled", skiPass:"independent"},
-  {id:"mount-shasta-ski-s26",category:"skiing",title:"Mount Shasta Ski",location:"Siskiyou County, California",lat:41.35,lon:-122.1833,ap:"RDD",icon:"🏔️",rating:4.59,reviews:4147,gradient:"linear-gradient(160deg,#0d1b2a,#1565c0,#64b5f6)",accent:"#b3e5fc",tags:["Expert Terrain","Off-Piste","Deep Snow","Backcountry"],photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/b/bb/Mt_shasta_ski_park.jpg/1280px-Mt_shasta_ski_park.jpg", skiPass:"independent"},
-  {id:"lech-zurs-s27",category:"skiing",title:"Lech Zürs",location:"Vorarlberg, Austria",lat:47.2083,lon:10.1444,ap:"INN",icon:"🏔️",rating:4.73,reviews:4718,gradient:"linear-gradient(160deg,#1a0533,#4a0e8f,#7c43bd)",accent:"#ce93d8",tags:["Expert Terrain","Off-Piste Powder","Arlberg Region","Luxury"],photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/6/68/Lech-Zuers-Trittkopfbahn-Flexenarena-02ASD.jpg/1280px-Lech-Zuers-Trittkopfbahn-Flexenarena-02ASD.jpg", skiPass:"independent"},
-  {id:"cerro-castor-s28",category:"skiing",title:"Cerro Castor",location:"Tierra del Fuego, Argentina",lat:-54.7833,lon:-68.1167,ap:"USH",icon:"🏔️",rating:4.87,reviews:3777,gradient:"linear-gradient(160deg,#002233,#004466,#006699)",accent:"#80ccff",tags:["Black Diamonds","Steep Chutes","Variable Terrain","Long Season"],photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/e/e8/Cerro_Castor.jpg/1280px-Cerro_Castor.jpg", skiPass:"independent"},
-  {id:"treble-cone-s29",category:"skiing",title:"Treble Cone",location:"Wanaka, New Zealand",lat:-44.6167,lon:168.95,ap:"ZQN",icon:"🏔️",rating:4.83,reviews:4724,gradient:"linear-gradient(160deg,#001a00,#1b5e20,#4caf50)",accent:"#a5d6a7",tags:["Glacial Skiing","Scenic Views","Village Base","On-Piste"],photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/b/bb/Treble_Cone%2C_Wanaka_NZ_-_Summit_Slopes.jpg/1280px-Treble_Cone%2C_Wanaka_NZ_-_Summit_Slopes.jpg", skiPass:"independent"},
-  {id:"agios-prokopios-t2",category:"beach",title:"Agios Prokopios",location:"Naxos, Greece",lat:37.0667,lon:25.4167,ap:"JNX",icon:"🏝️",rating:4.64,reviews:2555,gradient:"linear-gradient(160deg,#003322,#006644,#00a86b)",accent:"#80d4b0",tags:["Quiet & Pristine","Family Friendly","Shallow Clear Water","Naxos Old Town"],photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/3/31/Agios_Prokopios_Beach_at_sunset%2C_Naxos%2C_Greece_julesvernex2.jpg/1280px-Agios_Prokopios_Beach_at_sunset%2C_Naxos%2C_Greece_julesvernex2.jpg"},
-  {id:"playa-de-la-concha-t3",category:"beach",title:"Playa de la Concha",location:"San Sebastian, Spain",lat:43.3208,lon:-1.9928,ap:"EAS",icon:"🏝️",rating:4.74,reviews:730,gradient:"linear-gradient(160deg,#1a1a3a,#2828a0,#5050e0)",accent:"#a0a0ff",tags:["Curved Urban Bay","Belle Époque Promenade","Basque Pintxos Scene","Safe Swimming"],photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/1/11/San_Sebastian_Playa_de_La_Concha_06_2012_2505.jpg/1280px-San_Sebastian_Playa_de_La_Concha_06_2012_2505.jpg"},
-  {id:"huatulco-santa-cruz-t4",category:"beach",title:"Huatulco Santa Cruz",location:"Oaxaca, Mexico",lat:15.7583,lon:-96.1417,ap:"HUX",icon:"🏝️",rating:4.68,reviews:2120,gradient:"linear-gradient(160deg,#3a1a00,#7f3300,#d4600a)",accent:"#ffaa74",tags:["National Park Bay","Snorkeling Reefs","Blue Flag","Calm Pacific"],photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/e/e4/Bah%C3%ADa_Santa_Cruz_en_Huatulco.jpg/1280px-Bah%C3%ADa_Santa_Cruz_en_Huatulco.jpg"},
-  {id:"plage-de-pampelonne-t5",category:"beach",title:"Plage de Pampelonne",location:"Saint-Tropez, France",lat:43.25,lon:6.65,ap:"NCE",icon:"🏝️",rating:4.85,reviews:4161,gradient:"linear-gradient(160deg,#1a3a00,#2e7d32,#66bb6a)",accent:"#a5d6a7",tags:["UV 10+","Crystal Water","White Sand","Year-Round Sun"],photo:"https://images.unsplash.com/photo-1535827841776-24afc1e255ac?w=800&h=600&fit=crop"},
-  {id:"matira-beach-t6",category:"beach",title:"Matira Beach",location:"Bora Bora, French Polynesia",lat:-16.5333,lon:-151.7333,ap:"BOB",icon:"🏝️",rating:4.79,reviews:1701,gradient:"linear-gradient(160deg,#3a2800,#8d5700,#d4860a)",accent:"#ffb74d",tags:["Secluded Beach","Snorkeling","Calm Waters","Pristine"],photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/0/07/Matira_Beach%2C_Bora_Bora%2C_French_Polynesia.jpg/1280px-Matira_Beach%2C_Bora_Bora%2C_French_Polynesia.jpg"},
-  {id:"outer-banks-nags-head-t7",category:"beach",title:"Outer Banks Nags Head",location:"North Carolina, USA",lat:35.9577,lon:-75.6244,ap:"ORF",icon:"🏝️",rating:4.72,reviews:1209,gradient:"linear-gradient(160deg,#003322,#006644,#00a86b)",accent:"#80d4b0",tags:["Jockey's Ridge Dunes","Hang Gliding","Family Friendly","Historic Lighthouse"],photo:"https://images.unsplash.com/photo-1604523350501-4665548f9a3c?ixid=M3wxMDA1OTY0fDB8MXxzZWFyY2h8NHx8T3V0ZXIlMjBCYW5rcyUyME5hZ3MlMjBIZWFkJTIwYmVhY2h8ZW58MXwwfHx8MTc4NjkyNzQ2M3ww&ixlib=rb-4.1.0&w=1200&h=900&fit=crop&crop=entropy&auto=format&q=75"},
-  {id:"turquoise-bay-t8",category:"beach",title:"Turquoise Bay",location:"Western Australia, Australia",lat:-22.096,lon:113.8876,ap:"LEA",icon:"🏝️",rating:4.65,reviews:3341,gradient:"linear-gradient(160deg,#1a1a3a,#2828a0,#5050e0)",accent:"#a0a0ff",tags:["Natural Beauty","Protected Bay","Coral Reef","No Crowds"],photo:"https://images.unsplash.com/photo-1506953823976-52e1fdc0149a?w=800&h=600&fit=crop"},
-  {id:"natadola-beach-t9",category:"beach",title:"Natadola Beach",location:"Fiji",lat:-18.1167,lon:177.5167,ap:"NAN",icon:"🏝️",rating:4.66,reviews:3212,gradient:"linear-gradient(160deg,#3a1a00,#7f3300,#d4600a)",accent:"#ffaa74",tags:["Family Friendly","Swimming Lagoon","White Sand","Fiji's Best Beach"],photo:"https://images.unsplash.com/photo-1473116763249-2faaef81ccda?w=800&h=600&fit=crop"},
-  {id:"tofo-beach-t10",category:"beach",title:"Tofo Beach",location:"Inhambane, Mozambique",lat:-23.8667,lon:35.5333,ap:"INH",icon:"🏝️",rating:4.89,reviews:2799,gradient:"linear-gradient(160deg,#1a3a00,#2e7d32,#66bb6a)",accent:"#a5d6a7",tags:["UV 10+","Crystal Water","White Sand","Year-Round Sun"],photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/d/d4/Praia_do_Tofo_Moz_view_2008.jpg/1280px-Praia_do_Tofo_Moz_view_2008.jpg"},
-  {id:"tioman-island-t11",category:"beach",title:"Tioman Island",location:"Pahang, Malaysia",lat:2.8,lon:104.1667,ap:"KUL",icon:"🏝️",rating:4.72,reviews:3627,gradient:"linear-gradient(160deg,#3a2800,#8d5700,#d4860a)",accent:"#ffb74d",tags:["Secluded Beach","Snorkeling","Calm Waters","Pristine"],photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/e/e0/TIOMAN_ISLAND_MALAYSIA_OCT_2010_%285111053991%29.jpg/1280px-TIOMAN_ISLAND_MALAYSIA_OCT_2010_%285111053991%29.jpg"},
-  {id:"mana-island-fiji-t12",category:"beach",title:"Mana Island Fiji",location:"Fiji",lat:-17.6667,lon:177.0833,ap:"NAN",icon:"🏝️",rating:4.9,reviews:4969,gradient:"linear-gradient(160deg,#003322,#006644,#00a86b)",accent:"#80d4b0",tags:["Private Resort Island","Snorkeling Reef","Palm-Fringed Lagoon","Remote Getaway"],photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/4/42/Mana_Island.jpg/1280px-Mana_Island.jpg"},
-  {id:"zlatni-rat-t14",category:"beach",title:"Zlatni Rat",location:"Brac, Croatia",lat:43.3167,lon:16.6333,ap:"SPU",icon:"🏝️",rating:4.8,reviews:1745,gradient:"linear-gradient(160deg,#3a1a00,#7f3300,#d4600a)",accent:"#ffaa74",tags:["Shifting Pebble Cape","Kitesurfing","Blue Flag","Adriatic Icon"],photo:"https://upload.wikimedia.org/wikipedia/commons/1/1c/Golden_Cape.jpg"},
-  {id:"lovina-beach-t15",category:"beach",title:"Lovina Beach",location:"Bali, Indonesia",lat:-8.1556,lon:115.0244,ap:"DPS",icon:"🏝️",rating:4.73,reviews:1555,gradient:"linear-gradient(160deg,#1a3a00,#2e7d32,#66bb6a)",accent:"#a5d6a7",tags:["Black Volcanic Sand","Dolphin Watching","Calm North Coast","Snorkeling"],photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/c/c0/Morning_of_Lovina_Beach_200507-6.jpg/1280px-Morning_of_Lovina_Beach_200507-6.jpg"},
+  {id:"aspen",       category:"skiing",title:"Aspen Snowmass",          location:"Colorado, USA",            lat:39.1911,lon:-106.8175,ap:"ASE",icon:"⛷️",gradient:"linear-gradient(160deg,#0d1b35,#1a3a7a,#3a6ac4)",accent:"#7eb3e8",tags:["Expert Terrain","Luxury Village"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/b/bd/Snowmass_Village.JPG/1280px-Snowmass_Village.JPG", skiPass:"ikon"},
+  {id:"vail",        category:"skiing",title:"Vail Mountain",           location:"Colorado, USA",            lat:39.6433,lon:-106.3722,ap:"EGE",icon:"⛷️",gradient:"linear-gradient(160deg,#0d1b35,#1a3c7c,#2e68c2)",accent:"#82b4e8",tags:["Back Bowls","All Levels"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/5/59/Vail_front_side.jpg/1280px-Vail_front_side.jpg", skiPass:"epic"},
+  {id:"alta",        category:"skiing",title:"Alta",              location:"Utah, USA",                lat:40.5883,lon:-111.6358,ap:"SLC",icon:"⛷️",gradient:"linear-gradient(160deg,#0a1828,#1a3870,#2e66be)",accent:"#78ace4",tags:["Ski Only","Deep Powder"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/b/b7/Alta_Baldy_Chutes.JPG/1280px-Alta_Baldy_Chutes.JPG", skiPass:"ikon"},
+  {id:"jacksonhole", category:"skiing",title:"Jackson Hole Mountain",   location:"Wyoming, USA",             lat:43.5875,lon:-110.8279,ap:"JAC",icon:"⛷️",gradient:"linear-gradient(160deg,#0d1c36,#1a3c7a,#3068c4)",accent:"#76aedf",tags:["Teton Views","Expert+"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/d/de/Jackson_hole_new_tram.jpg/1280px-Jackson_hole_new_tram.jpg", skiPass:"ikon"},
+  {id:"telluride",   category:"skiing",title:"Telluride Ski Resort",    location:"Colorado, USA",            lat:37.9364,lon:-107.8123,ap:"MTJ",icon:"⛷️",gradient:"linear-gradient(160deg,#0c1a34,#1a3878,#2e64c0)",accent:"#72a8dc",tags:["Box Canyon","Ski-In/Out Town"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/0/07/Telluride_Ski_Resort%2C_Col._%288644075803%29.jpg/1280px-Telluride_Ski_Resort%2C_Col._%288644075803%29.jpg", skiPass:"epic"},
+  {id:"breckenridge",category:"skiing",title:"Breckenridge",           location:"Colorado, USA",            lat:39.4817,lon:-106.0384,ap:"DEN",icon:"⛷️",gradient:"linear-gradient(160deg,#0e1c38,#1a3e7e,#2e6cbe)",accent:"#78aada",tags:["Historic Town","Epic Pass"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/e/eb/Breckenridge_Ski_Area_from_Dercum_Mountain%2C_Keystone_Ski_Area.jpg/1280px-Breckenridge_Ski_Area_from_Dercum_Mountain%2C_Keystone_Ski_Area.jpg", skiPass:"epic"},
+  {id:"mammoth",     category:"skiing",title:"Mammoth Mountain",        location:"California, USA",          lat:37.6308,lon:-119.0326,ap:"MMH",icon:"⛷️",gradient:"linear-gradient(160deg,#0c1e38,#1a4280,#3270c0)",accent:"#74a6da",tags:["Sierra Nevada","Late Season"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/b/bd/Mammoth_Mountain_aerial.jpg/1280px-Mammoth_Mountain_aerial.jpg", skiPass:"ikon", lateSeason:true},
+  {id:"steamboat",   category:"skiing",title:"Steamboat Springs",       location:"Colorado, USA",            lat:40.4572,lon:-106.8045,ap:"HDN",icon:"⛷️",gradient:"linear-gradient(160deg,#0d1e38,#1a4280,#3270be)",accent:"#72a4d8",tags:["Champagne Powder","Cowboy Style"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/8/85/Steamboat_Springs_Ski_Resort_%288644074507%29.jpg/1280px-Steamboat_Springs_Ski_Resort_%288644074507%29.jpg", skiPass:"ikon"},
+  {id:"sunvalley",   category:"skiing",title:"Sun Valley",              location:"Idaho, USA",               lat:43.6936,lon:-114.3536,ap:"SUN",icon:"⛷️",gradient:"linear-gradient(160deg,#0c1c38,#1a4080,#3472c0)",accent:"#74a8da",tags:["Bald Mountain","Original Resort"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/e/e7/Skier%27s_Perspective_at_Sun_Valley_Resort.jpg/1280px-Skier%27s_Perspective_at_Sun_Valley_Resort.jpg", skiPass:"ikon"},
+  {id:"snowbasin",   category:"skiing",title:"Snowbasin",               location:"Utah, USA",                lat:41.2161,lon:-111.8548,ap:"SLC",icon:"⛷️",gradient:"linear-gradient(160deg,#0e1e38,#1a4280,#3272be)",accent:"#72a4d8",tags:["Olympic Venue","Uncrowded"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/1/1d/View_of_Snowbasin_Resort_from_Allen_Peak.jpg/1280px-View_of_Snowbasin_Resort_from_Allen_Peak.jpg", skiPass:"ikon"},
+  {id:"taos",        category:"skiing",title:"Taos Ski Valley",         location:"New Mexico, USA",          lat:36.5953,lon:-105.4475,ap:"SAF",icon:"⛷️",gradient:"linear-gradient(160deg,#0d1c38,#1a3a78,#2e68b8)",accent:"#72a4d8",tags:["High Altitude","Southwest Vibes"], photo:"https://images.unsplash.com/photo-1620831061446-ae117a743d5b?ixid=M3wxMDA1OTY0fDB8MXxzZWFyY2h8MXx8VGFvcyUyMFNraSUyMFZhbGxleSUyMFVTQXxlbnwxfDB8fHwxNzg2NTgzOTUzfDA&ixlib=rb-4.1.0&w=1200&h=900&fit=crop&crop=entropy&auto=format&q=75", skiPass:"ikon"},
+  {id:"grandtarghee",category:"skiing",title:"Grand Targhee Resort",   location:"Wyoming, USA",             lat:43.7883,lon:-110.9426,ap:"JAC",icon:"⛷️",gradient:"linear-gradient(160deg,#0c1c36,#1a3876,#2e66b6)",accent:"#74a4d8",tags:["Teton Views","Powder Stash"], photo:"https://images.unsplash.com/photo-1694002907932-d51554f5531b?ixid=M3wxMDA1OTY0fDB8MXxzZWFyY2h8MXx8R3JhbmQlMjBUYXJnaGVlfGVufDF8MHx8fDE3ODY1ODM5NTZ8MA&ixlib=rb-4.1.0&w=1200&h=900&fit=crop&crop=entropy&auto=format&q=75", skiPass:"ikon"},
+  {id:"abasin",      category:"skiing",title:"Arapahoe Basin",          location:"Colorado, USA",            lat:39.6426,lon:-105.8718,ap:"DEN",icon:"⛷️",gradient:"linear-gradient(160deg,#0a1a34,#1a3876,#2e66ba)",accent:"#72a6d8",tags:["Longest Season CO","The Legend"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/9/91/Eastwall.jpg/1280px-Eastwall.jpg", skiPass:"ikon", lateSeason:true},
+  {id:"sugarbush",   category:"skiing",title:"Sugarbush Resort",        location:"Vermont, USA",             lat:44.1356,lon:-72.9014,ap:"BTV",icon:"⛷️",gradient:"linear-gradient(160deg,#0d1c38,#1a3e7c,#2e6abc)",accent:"#76a8da",tags:["Mad River Valley","East Coast Best"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/0/01/Sugarbush_Ski_Trail_Signage_2015.jpg/1280px-Sugarbush_Ski_Trail_Signage_2015.jpg", skiPass:"ikon"},
+  {id:"stratton",    category:"skiing",title:"Stratton Mountain",       location:"Vermont, USA",             lat:43.1134,lon:-72.9076,ap:"ALB",icon:"⛷️",gradient:"linear-gradient(160deg,#0c1a36,#1a3a78,#2e66b8)",accent:"#72a6d8",tags:["Southern VT","Snowboard Birthplace"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/e/ed/Stratton_Mountain.jpg/1280px-Stratton_Mountain.jpg", skiPass:"ikon"},
+  {id:"keystone",    category:"skiing",title:"Keystone Resort",         location:"Colorado, USA",            lat:39.6045,lon:-105.9516,ap:"DEN",icon:"⛷️",gradient:"linear-gradient(160deg,#0d1c38,#1a3e7e,#2e6cc0)",accent:"#76aada",tags:["Night Skiing","3 Peaks"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/9/95/Snow_covered_mountains_in_Keystone_Ski_Resort_%28Unsplash%29.jpg/1280px-Snow_covered_mountains_in_Keystone_Ski_Resort_%28Unsplash%29.jpg", skiPass:"epic"},
+  {id:"crestedbutte",category:"skiing",title:"Crested Butte Mountain",  location:"Colorado, USA",            lat:38.8992,lon:-106.9655,ap:"GUC",icon:"⛷️",gradient:"linear-gradient(160deg,#0c1a36,#1a3a7a,#2e68be)",accent:"#74a8dc",tags:["Extreme Terrain","Last Great Ski Town"], photo:"https://images.unsplash.com/photo-1772814587985-c663fdce9533?ixid=M3wxMDA1OTY0fDB8MXxzZWFyY2h8MXx8Q3Jlc3RlZCUyMEJ1dHRlJTIwVVNBfGVufDF8MHx8fDE3ODY1ODc0OTl8MA&ixlib=rb-4.1.0&w=1200&h=900&fit=crop&crop=entropy&auto=format&q=75", skiPass:"epic"},
+  {id:"heavenly",    category:"skiing",title:"Heavenly Mountain",       location:"California, USA",          lat:38.9332,lon:-119.9400,ap:"RNO",icon:"⛷️",gradient:"linear-gradient(160deg,#0c1c38,#1a4080,#3270c2)",accent:"#74a8dc",tags:["Lake Tahoe Views","Gondola Ride"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/f/f2/Heavenly_Gondolas%2C_Lake_Tahoe%2C_CA_9-2010_%285815984302%29.jpg/1280px-Heavenly_Gondolas%2C_Lake_Tahoe%2C_CA_9-2010_%285815984302%29.jpg", skiPass:"epic"},
+  {id:"okemo",       category:"skiing",title:"Okemo Mountain Resort",   location:"Vermont, USA",             lat:43.4017,lon:-72.7174,ap:"ALB",icon:"⛷️",gradient:"linear-gradient(160deg,#0c1a36,#1a3a78,#2e66b8)",accent:"#72a6d8",tags:["Immaculate Grooming","Family Resort"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/Okemo-2005-0316a.jpg/1280px-Okemo-2005-0316a.jpg", skiPass:"epic"},
+  {id:"whitefish",   category:"skiing",title:"Whitefish Mountain",      location:"Montana, USA",             lat:48.4825,lon:-114.3487,ap:"FCA",icon:"⛷️",gradient:"linear-gradient(160deg,#0c1a36,#1a3878,#2e66b8)",accent:"#72a6d8",tags:["Glacier NP Gateway","3,000 Acres"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/9/99/Facing_North-East_from_Whitefish_Mountain_Ski_Hill_-_panoramio.jpg/1280px-Facing_North-East_from_Whitefish_Mountain_Ski_Hill_-_panoramio.jpg", skiPass:"independent"},
+  {id:"mthood",      category:"skiing",title:"Mt Hood Meadows",         location:"Oregon, USA",              lat:45.3311,lon:-121.6648,ap:"PDX",icon:"⛷️",gradient:"linear-gradient(160deg,#0c1c38,#1a3c7a,#2e68bc)",accent:"#74a8da",tags:["Pacific NW","2,150 Acres"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/1/10/Disabled_skier_at_Mt_Hood_Meadows-Mt_Hood_%2825827491143%29.jpg/1280px-Disabled_skier_at_Mt_Hood_Meadows-Mt_Hood_%2825827491143%29.jpg", skiPass:"independent"},
+  {id:"alyeska",     category:"skiing",title:"Alyeska Resort",          location:"Alaska, USA",              lat:60.9697,lon:-149.0989,ap:"ANC",icon:"⛷️",gradient:"linear-gradient(160deg,#0a1a30,#1a3870,#2e66c0)",accent:"#74aadc",tags:["Alaska's Largest","Glacier Views"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/e/e9/Alyeska_Resort.JPG/1280px-Alyeska_Resort.JPG", skiPass:"independent"},
+  {id:"niseko",      category:"skiing",title:"Niseko United",           location:"Hokkaido, Japan",          lat:42.8048,lon:140.6879,ap:"CTS",icon:"⛷️",gradient:"linear-gradient(160deg,#0d1c40,#1a3e88,#3a78d4)",accent:"#7ab4ec",tags:["Japow","200+ Snow Days"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/6/6b/Niseko-Annupuri.JPG/1280px-Niseko-Annupuri.JPG", skiPass:"ikon"},
+  {id:"rusutsu",     category:"skiing",title:"Rusutsu Resort",          location:"Hokkaido, Japan",          lat:42.7517,lon:140.8956,ap:"CTS",icon:"⛷️",gradient:"linear-gradient(160deg,#0c1c40,#1a3e88,#3876d0)",accent:"#76b0ea",tags:["Uncrowded Japow","Tree Runs"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/2/2c/Rusutsu_WestMt%28200703%29.jpg/1280px-Rusutsu_WestMt%28200703%29.jpg", skiPass:"ikon"},
+  {id:"nozawa",      category:"skiing",title:"Nozawa Onsen",            location:"Nagano, Japan",            lat:36.9221,lon:138.4434,ap:"NRT",icon:"⛷️",gradient:"linear-gradient(160deg,#0e2040,#1a4088,#3878d2)",accent:"#78b2ea",tags:["Onsen Après","Authentic Village"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/1/1d/Nozawa_Onsen_01.jpg/1280px-Nozawa_Onsen_01.jpg", skiPass:"independent"},
+  {id:"remarkables", category:"skiing",title:"The Remarkables",         location:"Queenstown, New Zealand",  lat:-45.0400,lon:168.7862,ap:"ZQN",icon:"⛷️",gradient:"linear-gradient(160deg,#0a1c2e,#1a4070,#2e74b8)",accent:"#68aadc",tags:["Queenstown Base","Scenic Views"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/c/c1/New_zealand_remarkables.jpg/1280px-New_zealand_remarkables.jpg", skiPass:"ikon"},
+  {id:"courchevel",  category:"skiing",title:"Courchevel",              location:"Les 3 Vallées, France",    lat:45.4146,lon:6.6337,ap:"CMF",icon:"⛷️",gradient:"linear-gradient(160deg,#0c1432,#1e2e72,#3048c2)",accent:"#6e8ae4",tags:["Luxury Chalet","Linked Ski Area"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/Courchevel_1850.JPG/1280px-Courchevel_1850.JPG", skiPass:"independent"},
+  {id:"tignes",      category:"skiing",title:"Tignes / Val d'Isère",   location:"Espace Killy, France",     lat:45.4708,lon:6.9057,ap:"CMF",icon:"⛷️",gradient:"linear-gradient(160deg,#0c1430,#1e2c72,#3046c0)",accent:"#6c88e2",tags:["Summer Glacier","Huge Domain"], photo:"https://images.unsplash.com/photo-1740327986659-2acba8a87eb6?ixid=M3wxMDA1OTY0fDB8MXxzZWFyY2h8MXx8VGlnbmVzJTIwJTJGJTIwVmFsJTIwZCUyN0lzJUMzJUE4cmUlMjBza2klMjByZXNvcnR8ZW58MXwwfHx8MTc4NDk0NTg5OXww&ixlib=rb-4.1.0&w=1200&h=900&fit=crop&crop=entropy&auto=format&q=75", skiPass:"independent", lateSeason:true},
+  {id:"andermatt",   category:"skiing",title:"Andermatt",               location:"Uri, Switzerland",         lat:46.6363,lon:8.5942,ap:"ZRH",icon:"⛷️",gradient:"linear-gradient(160deg,#0d1832,#1a3a72,#2e62b8)",accent:"#70a8da",tags:["New World-Class","High Alpine"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/4/49/00_0350_Andermatt_-_Ski-Gebiet_Gurschen_%E2%80%93_Gemsstock.jpg/1280px-00_0350_Andermatt_-_Ski-Gebiet_Gurschen_%E2%80%93_Gemsstock.jpg", skiPass:"epic"},
+  {id:"hintertux-glacier", category:"skiing",title:"Hintertux Glacier",location:"Zillertal, Tyrol, Austria",lat:47.0583,lon:11.6633,ap:"INN",icon:"⛷️",gradient:"linear-gradient(160deg,#0c1634,#1a3272,#2a5ab2)",accent:"#74a2d8",tags:["Year-Round Glacier","Only 365-Day Alps Ski","Summer Skiing","Zillertal"],photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/c/cc/Hintertux_Glacier.jpg/1280px-Hintertux_Glacier.jpg", skiPass:"independent", lateSeason:true},
+  {id:"ischgl",      category:"skiing",title:"Ischgl",                  location:"Silvretta Arena, Austria", lat:47.0127,lon:10.2928,ap:"INN",icon:"⛷️",gradient:"linear-gradient(160deg,#0d1630,#1e3070,#2c5ab2)",accent:"#6c9ed2",tags:["Nightlife","Tax-Free Shopping"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/5/52/Ischgl_01.jpg/1280px-Ischgl_01.jpg", skiPass:"ikon"},
+  {id:"kitzbuehel",  category:"skiing",title:"Kitzbühel",               location:"Tyrol, Austria",           lat:47.4467,lon:12.3922,ap:"SZG",icon:"⛷️",gradient:"linear-gradient(160deg,#0e1630,#1e3272,#2e5eb4)",accent:"#6ea0d4",tags:["Hahnenkamm Races","Historic Town"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/0/08/Kitzb%C3%BChel-Hahnenkamm_Spar.JPG/1280px-Kitzb%C3%BChel-Hahnenkamm_Spar.JPG", skiPass:"ikon"},
+  {id:"cervinia",    category:"skiing",title:"Cervinia",                location:"Aosta Valley, Italy",      lat:45.9373,lon:7.6271,ap:"TRN",icon:"⛷️",gradient:"linear-gradient(160deg,#101832,#203872,#3462b2)",accent:"#6ea0d4",tags:["Matterhorn Italy","High Altitude"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/9/92/CervinoAug252023_03.jpg/1280px-CervinoAug252023_03.jpg", skiPass:"independent", lateSeason:true},
+  {id:"beach_gcm",      category:"beach",title:"Seven Mile Beach",       location:"Grand Cayman, Cayman Islands",  lat:19.3180,lon:-81.3902,ap:"GCM",icon:"🏖️",gradient:"linear-gradient(160deg,#003344,#006688,#00aabb)",accent:"#00ddee",tags:["World's Best Beach","Crystal Caribbean"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/9/98/Seven_Mile_Beach_Facing_North.jpg/1280px-Seven_Mile_Beach_Facing_North.jpg"},
+  {id:"beach_grace",    category:"beach",title:"Grace Bay",              location:"Providenciales, Turks & Caicos",lat:21.7918,lon:-72.2598,ap:"PLS",icon:"🏖️",gradient:"linear-gradient(160deg,#002233,#004466,#0077aa)",accent:"#00bbee",tags:["#1 Ranked Beach","Swim-Through Reef"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/0/08/Sunset_in_Grace_Bay%2C_Turks_and_Caicos_Islands.jpg/1280px-Sunset_in_Grace_Bay%2C_Turks_and_Caicos_Islands.jpg"},
+  {id:"beach_shoal",    category:"beach",title:"Shoal Bay East",         location:"Anguilla",                      lat:18.2130,lon:-63.0420,ap:"AXA",icon:"🏖️",gradient:"linear-gradient(160deg,#003355,#0055aa,#0088dd)",accent:"#33bbff",tags:["Powdery White Sand","Quiet & Exclusive"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/8/8d/Anguilla_Shoal_Bay_is_the_BEST_beach_in_the_Caribbean._-_panoramio.jpg/1280px-Anguilla_Shoal_Bay_is_the_BEST_beach_in_the_Caribbean._-_panoramio.jpg"},
+  {id:"beach_eagle",    category:"beach",title:"Eagle Beach",            location:"Aruba",                         lat:12.5600,lon:-70.0850,ap:"AUA",icon:"🏖️",gradient:"linear-gradient(160deg,#003355,#00558a,#0088bb)",accent:"#22aadd",tags:["Iconic Divi Tree","Year-Round Sun"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/8/82/Eagle_Beach%2C_Aruba_1.jpg/1280px-Eagle_Beach%2C_Aruba_1.jpg"},
+  {id:"beach_magens",   category:"beach",title:"Magens Bay",             location:"St. Thomas, USVI",              lat:18.3700,lon:-64.9330,ap:"STT",icon:"🏖️",gradient:"linear-gradient(160deg,#002244,#004488,#0077cc)",accent:"#33aaff",tags:["Protected Horseshoe","Palm-Lined Shore"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/b/b0/Magens_Bay%2C_St._Thomas%2C_USVI.jpg/1280px-Magens_Bay%2C_St._Thomas%2C_USVI.jpg"},
+  {id:"beach_stlucia",  category:"beach",title:"Anse Chastanet",         location:"St. Lucia",                     lat:13.8630,lon:-61.0750,ap:"UVF",icon:"🏖️",gradient:"linear-gradient(160deg,#001a22,#003844,#006677)",accent:"#00aabb",tags:["Piton Views","Volcano Backdrop"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/0/0d/Anse_Chastanet%2C_Saint_Lucia_April_2007.jpg/1280px-Anse_Chastanet%2C_Saint_Lucia_April_2007.jpg"},
+  {id:"beach_barbados", category:"beach",title:"Bottom Bay",             location:"Barbados",                      lat:13.0700,lon:-59.4450,ap:"BGI",icon:"🏖️",gradient:"linear-gradient(160deg,#003344,#006688,#0099aa)",accent:"#00ccdd",tags:["Atlantic Wonder","Coral Cliffs"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/b/b4/Bottom_Bay_%28375362563%29.jpg/1280px-Bottom_Bay_%28375362563%29.jpg"},
+  {id:"beach_orient",   category:"beach",title:"Orient Bay",             location:"Saint-Martin, French Antilles",  lat:18.1000,lon:-63.0300,ap:"SXM",icon:"🏖️",gradient:"linear-gradient(160deg,#003355,#0055aa,#0088cc)",accent:"#33aadd",tags:["St-Barths Vibes","Water Sports Hub"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/9/9d/Orient_Bay%2C_SXM_island_in_the_Caribbean.JPG/1280px-Orient_Bay%2C_SXM_island_in_the_Caribbean.JPG"},
+  {id:"beach_tobago",   category:"beach",title:"Pigeon Point",           location:"Tobago",                        lat:11.1650,lon:-60.8400,ap:"TAB",icon:"🏖️",gradient:"linear-gradient(160deg,#002233,#004466,#0077aa)",accent:"#00bbdd",tags:["Caribbean Soul","Offshore Coral"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/3/30/Pigeon_Point_beach.jpg/1280px-Pigeon_Point_beach.jpg"},
+  {id:"beach_negril",   category:"beach",title:"Seven Mile Beach Negril", location:"Jamaica",                      lat:18.3630,lon:-78.3440,ap:"MBJ",icon:"🏖️",gradient:"linear-gradient(160deg,#002200,#004400,#007700)",accent:"#44cc44",tags:["Legendary Sunsets","Cliff Diving"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/2/20/Jamaica%2C_Negril_-_Flickr_-_VV_Nincic.jpg/1280px-Jamaica%2C_Negril_-_Flickr_-_VV_Nincic.jpg"},
+  {id:"beach_holbox",   category:"beach",title:"Holbox Island",          location:"Quintana Roo, Mexico",          lat:21.5245,lon:-87.3690,ap:"CUN",icon:"🏖️",gradient:"linear-gradient(160deg,#002233,#005566,#0088aa)",accent:"#33bbcc",tags:["No Cars","Whale Shark Season"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/0/01/The_beach_of_Holbox_Island%2C_Mexico_%2851007646833%29.jpg/1280px-The_beach_of_Holbox_Island%2C_Mexico_%2851007646833%29.jpg"},
+  {id:"beach_tulum",    category:"beach",title:"Tulum Beach",            location:"Tulum, Mexico",                 lat:20.1500,lon:-87.4630,ap:"CUN",icon:"🏖️",gradient:"linear-gradient(160deg,#003322,#006644,#009966)",accent:"#22ccaa",tags:["Mayan Ruins Backdrop","Crystal Cenotes"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/8/85/Tulum_2.jpg/1280px-Tulum_2.jpg"},
+  {id:"beach_cozumel",  category:"beach",title:"Playa Palancar",         location:"Cozumel, Mexico",               lat:20.3500,lon:-87.0250,ap:"CZM",icon:"🏖️",gradient:"linear-gradient(160deg,#002244,#004488,#0077cc)",accent:"#33aaff",tags:["2nd Largest Reef","Crystal Visibility"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/e/e2/Palancar_beach_Cozumel_Mexico_%2821202413478%29.jpg/1280px-Palancar_beach_Cozumel_Mexico_%2821202413478%29.jpg"},
+  {id:"beach_rivmaya",  category:"beach",title:"Riviera Maya",           location:"Quintana Roo, Mexico",          lat:20.6300,lon:-87.0790,ap:"CUN",icon:"🏖️",gradient:"linear-gradient(160deg,#002233,#004466,#0077aa)",accent:"#22aacc",tags:["Resorts + Cenotes","Mesoamerican Reef"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/d/dc/Riviera_Maya_Mexico_-_panoramio.jpg/1280px-Riviera_Maya_Mexico_-_panoramio.jpg"},
+  {id:"beach_sayulita",category:"beach",title:"Sayulita",                location:"Nayarit, Mexico",               lat:20.8689,lon:-105.3977,ap:"PVR",icon:"🏖️",gradient:"linear-gradient(160deg,#332200,#665500,#998800)",accent:"#ddbb22",tags:["Bohemian Beach Town","Taco Heaven"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/9/95/Beach_at_Sayulita_%2817268510126%29.jpg/1280px-Beach_at_Sayulita_%2817268510126%29.jpg"},
+  {id:"beach_loscabos",category:"beach",title:"Playa del Amor",          location:"Los Cabos, Mexico",             lat:22.9325,lon:-109.9100,ap:"SJD",icon:"🏖️",gradient:"linear-gradient(160deg,#1a0d00,#4d2600,#804000)",accent:"#cc8833",tags:["El Arco Rock Arch","Sea of Cortez"], photo:"https://images.unsplash.com/photo-1566931603656-96071f3f69a6?ixid=M3wxMDA1OTY0fDB8MXxzZWFyY2h8MXx8UGxheWElMjBkZWwlMjBBbW9yJTIwYmVhY2h8ZW58MXwwfHx8MTc4NjU4NzUwNXww&ixlib=rb-4.1.0&w=1200&h=900&fit=crop&crop=entropy&auto=format&q=75"},
+  {id:"beach_manuelant",category:"beach",title:"Manuel Antonio",         location:"Puntarenas, Costa Rica",        lat:9.3850,lon:-84.1420,ap:"SJO",icon:"🏖️",gradient:"linear-gradient(160deg,#001e00,#003d00,#006600)",accent:"#44cc44",tags:["Wildlife Everywhere","Rainforest Meets Sand"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/3/3e/Manuel_Antonio_beach%2C_Costa_Rica_-_55078432582.jpg/1280px-Manuel_Antonio_beach%2C_Costa_Rica_-_55078432582.jpg"},
+  {id:"beach_bocas",    category:"beach",title:"Bocas del Toro",         location:"Panama",                        lat:9.3500,lon:-82.2420,ap:"BOC",icon:"🏖️",gradient:"linear-gradient(160deg,#002233,#004466,#007799)",accent:"#33bbcc",tags:["Caribbean Jungle","Bioluminescent Bay"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/6/65/Bocas_del_Toro.jpg/1280px-Bocas_del_Toro.jpg"},
+  {id:"beach_noronha",  category:"beach",title:"Fernando de Noronha",    location:"Pernambuco, Brazil",            lat:-3.8550,lon:-32.4270,ap:"FEN",icon:"🏖️",gradient:"linear-gradient(160deg,#001428,#002855,#004491)",accent:"#3366dd",tags:["Most Pristine Atlantic","Limited Visitors"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/f/f7/Morro_do_Pico_and_Concei%C3%A7%C3%A3o_Beach_in_Fernando_de_Noronha.jpg/1280px-Morro_do_Pico_and_Concei%C3%A7%C3%A3o_Beach_in_Fernando_de_Noronha.jpg"},
+  {id:"beach_floripa",  category:"beach",title:"Praia Mole",             location:"Florianópolis, Brazil",         lat:-27.6050,lon:-48.4420,ap:"FLN",icon:"🏖️",gradient:"linear-gradient(160deg,#002244,#004488,#0066cc)",accent:"#3388ee",tags:["Brazil's Most Beautiful","Beach + Lagoon"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/3/3d/Florianopolis_praia_mole.JPG/1280px-Florianopolis_praia_mole.JPG"},
+  {id:"beach_ob",       category:"beach",title:"Outer Banks OBX",        location:"North Carolina, USA",           lat:35.5582,lon:-75.4665,ap:"ORF",icon:"🏖️",gradient:"linear-gradient(160deg,#001a28,#003350,#005580)",accent:"#3388bb",tags:["Wild Horses","Barrier Island Drive"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/5/5c/Beach_outer_banks_north_carolina.jpg/1280px-Beach_outer_banks_north_carolina.jpg"},
+  {id:"beach_siestakey",category:"beach",title:"Siesta Key Beach",       location:"Sarasota, Florida",             lat:27.2671,lon:-82.5471,ap:"SRQ",icon:"🏖️",gradient:"linear-gradient(160deg,#002244,#004488,#0077cc)",accent:"#33aaff",tags:["World's Finest Sand","Gulf Sunset Views"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/9/94/Red_Lifeguard_Stand_at_Siesta_Key_Beach.jpg/1280px-Red_Lifeguard_Stand_at_Siesta_Key_Beach.jpg"},
+  {id:"beach_clearwater",category:"beach",title:"Clearwater Beach",      location:"Florida, USA",                  lat:27.9783,lon:-82.8279,ap:"TPA",icon:"🏖️",gradient:"linear-gradient(160deg,#002244,#004488,#0077cc)",accent:"#22aaff",tags:["Voted #1 USA Beach","Pier 60 Sunsets"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/4/45/Clearwater_Beach%2C_Florida_%2835188097760%29.jpg/1280px-Clearwater_Beach%2C_Florida_%2835188097760%29.jpg"},
+  {id:"beach_keywest",  category:"beach",title:"Key West Beaches",       location:"Florida Keys, USA",             lat:24.5551,lon:-81.7800,ap:"EYW",icon:"🏖️",gradient:"linear-gradient(160deg,#001a22,#003344,#005566)",accent:"#22aacc",tags:["Southernmost Point","Duval Street"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/b/bc/Early_morning_Smathers_Beach_Key_West.JPG/1280px-Early_morning_Smathers_Beach_Key_West.JPG"},
+  {id:"beach_destin",   category:"beach",title:"Emerald Coast Destin",   location:"Florida, USA",                  lat:30.3935,lon:-86.4958,ap:"VPS",icon:"🏖️",gradient:"linear-gradient(160deg,#003344,#005577,#007faa)",accent:"#33bbcc",tags:["Emerald Water","Sugar-White Sand"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/f/ff/Destin_Beach_Florida_100_1103.jpg/1280px-Destin_Beach_Florida_100_1103.jpg"},
+  {id:"beach_myrtle",   category:"beach",title:"Myrtle Beach",           location:"South Carolina, USA",           lat:33.6891,lon:-78.8867,ap:"MYR",icon:"🏖️",gradient:"linear-gradient(160deg,#002244,#004477,#0066aa)",accent:"#2288cc",tags:["60 Miles of Coast","Golf & Boardwalk"], photo:"https://images.unsplash.com/photo-1530878955558-a6c31b9c97db?w=800&h=600&fit=crop"},
+  {id:"beach_lanikai",  category:"beach",title:"Lanikai Beach",          location:"Oahu, Hawaii",                  lat:21.3900,lon:-157.7200,ap:"HNL",icon:"🏖️",gradient:"linear-gradient(160deg,#002244,#004488,#0077cc)",accent:"#33aaff",tags:["Mokulua Islands View","Powdery White Sand"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/3/31/Lanikai_beach%2C_Oahu_Hawaii.JPG/1280px-Lanikai_beach%2C_Oahu_Hawaii.JPG"},
+  {id:"beach_hapuna",   category:"beach",title:"Hapuna Beach",           location:"Big Island, Hawaii",            lat:20.0040,lon:-155.8270,ap:"KOA",icon:"🏖️",gradient:"linear-gradient(160deg,#002244,#004488,#0077cc)",accent:"#33bbff",tags:["Hawaii's Best Beach","Snorkeling Coves"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/f/f7/Hapuna_Beach_Hawaii_2021.jpg/1280px-Hapuna_Beach_Hawaii_2021.jpg"},
+  {id:"beach_kapalua",  category:"beach",title:"Kapalua Bay",            location:"Maui, Hawaii",                  lat:20.9990,lon:-156.6750,ap:"OGG",icon:"🏖️",gradient:"linear-gradient(160deg,#003344,#006688,#0099bb)",accent:"#22bbdd",tags:["Crescent Bay","Spinner Dolphins"], photo:"https://images.unsplash.com/photo-1666427342335-65e2854803f9?ixid=M3wxMDA1OTY0fDB8MXxzZWFyY2h8MXx8S2FwYWx1YSUyMEJheSUyMGJlYWNofGVufDF8MHx8fDE3ODY1ODc1MTF8MA&ixlib=rb-4.1.0&w=1200&h=900&fit=crop&crop=entropy&auto=format&q=75"},
+  {id:"beach_positano", category:"beach",title:"Positano Beach",         location:"Amalfi Coast, Italy",           lat:40.6280,lon:14.4850,ap:"NAP",icon:"🏖️",gradient:"linear-gradient(160deg,#001a33,#003366,#004d99)",accent:"#3377dd",tags:["Cliffside Pastel Town","Amalfi Drive"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/9/9b/Positano_Sunset.JPG/1280px-Positano_Sunset.JPG"},
+  {id:"beach_sardinia", category:"beach",title:"Cala Mariolu",           location:"Sardinia, Italy",               lat:40.0980,lon:9.5600,ap:"CAG",icon:"🏖️",gradient:"linear-gradient(160deg,#002244,#004488,#0077cc)",accent:"#33aaff",tags:["Caribbean-Clear Water","Boulders + Coves"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/7/7b/Cala_Mariolu_-_Sardinia.jpg/1280px-Cala_Mariolu_-_Sardinia.jpg"},
+  {id:"beach_algarve",  category:"beach",title:"Praia da Marinha",       location:"Algarve, Portugal",             lat:37.0870,lon:-8.4110,ap:"FAO",icon:"🏖️",gradient:"linear-gradient(160deg,#002244,#004488,#0077cc)",accent:"#3399ff",tags:["Rock Arch + Sea Caves","Top10 Europe"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/9/97/Praia_da_Marinha-Algarve-Portugal.jpg/1280px-Praia_da_Marinha-Algarve-Portugal.jpg"},
+  {id:"beach_santorini",category:"beach",title:"Santorini Red Beach",    location:"Santorini, Greece",             lat:36.3470,lon:25.3960,ap:"JTR",icon:"🏖️",gradient:"linear-gradient(160deg,#330000,#660000,#990000)",accent:"#dd4444",tags:["Volcanic Red Cliffs","Caldera Views"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/0/0e/Red_Beach%2C_Greece_Oct_29%2C_2018_07-12-47.jpeg/1280px-Red_Beach%2C_Greece_Oct_29%2C_2018_07-12-47.jpeg"},
+  {id:"beach_mykonos",  category:"beach",title:"Paradise Beach Mykonos", location:"Mykonos, Greece",               lat:37.4218,lon:25.3472,ap:"JMK",icon:"🏖️",gradient:"linear-gradient(160deg,#003355,#0055aa,#0088dd)",accent:"#33bbff",tags:["Non-Stop Party Beach","Crystal Aegean"], photo:"https://images.unsplash.com/photo-1627243014832-c1c8bbbafff5?ixid=M3wxMDA1OTY0fDB8MXxzZWFyY2h8MXx8UGFyYWRpc2UlMjBCZWFjaCUyME15a29ub3MlMjBiZWFjaHxlbnwxfDB8fHwxNzg0OTQ1OTAxfDA&ixlib=rb-4.1.0&w=1200&h=900&fit=crop&crop=entropy&auto=format&q=75"},
+  {id:"beach_hvar",     category:"beach",title:"Hvar Hula Hula Beach",   location:"Hvar Island, Croatia",          lat:43.1730,lon:16.4410,ap:"SPU",icon:"🏖️",gradient:"linear-gradient(160deg,#002244,#004488,#0077cc)",accent:"#3399ff",tags:["Lavender Island","Adriatic Glamour"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/3/3f/Hvar_Croatia_beach_%2827961916426%29.jpg/1280px-Hvar_Croatia_beach_%2827961916426%29.jpg"},
+  {id:"beach_dubrovnik",category:"beach",title:"Banje Beach Dubrovnik",  location:"Dubrovnik, Croatia",            lat:42.6340,lon:18.1250,ap:"DBV",icon:"🏖️",gradient:"linear-gradient(160deg,#001a33,#003366,#0055aa)",accent:"#3377cc",tags:["Old City Backdrop","Adriatic Clear"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/0/0e/Banje_Beach.jpg/1280px-Banje_Beach.jpg"},
+  {id:"beach_milos",    category:"beach",title:"Sarakiniko Moon Beach",  location:"Milos Island, Greece",          lat:36.7570,lon:24.3900,ap:"MLO",icon:"🏖️",gradient:"linear-gradient(160deg,#e8e8e8,#cccccc,#aaaaaa)",accent:"#888888",tags:["White Volcanic Pumice","Lunar Landscape"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/c/cd/Sarakiniko_Beach_on_Milos_Island%2C_Greece_with_a_view_of_the_Aegean_Sea.jpg/1280px-Sarakiniko_Beach_on_Milos_Island%2C_Greece_with_a_view_of_the_Aegean_Sea.jpg"},
+  {id:"beach_ibiza",    category:"beach",title:"Ses Salines Ibiza",      location:"Ibiza, Spain",                  lat:38.8720,lon:1.3960,ap:"IBZ",icon:"🏖️",gradient:"linear-gradient(160deg,#002244,#004488,#0077cc)",accent:"#3399ff",tags:["Natural Park Beach","White Island Vibes"], photo:"https://images.unsplash.com/photo-1661887561486-1f771e7b2cab?ixid=M3wxMDA1OTY0fDB8MXxzZWFyY2h8MXx8U2VzJTIwU2FsaW5lcyUyMEliaXphJTIwU3BhaW58ZW58MXwwfHx8MTc4NDk0NTkwMnww&ixlib=rb-4.1.0&w=1200&h=900&fit=crop&crop=entropy&auto=format&q=75"},
+  {id:"beach_formentera",category:"beach",title:"Formentera Illetes",    location:"Formentera, Spain",             lat:38.7310,lon:1.3820,ap:"IBZ",icon:"🏖️",gradient:"linear-gradient(160deg,#003355,#005588,#0088bb)",accent:"#33aadd",tags:["Caribbean of Europe","Car-Free Island"], photo:"https://images.unsplash.com/photo-1663145492026-da93fb19a5f7?ixid=M3wxMDA1OTY0fDB8MXxzZWFyY2h8M3x8Rm9ybWVudGVyYSUyMElsbGV0ZXMlMjBiZWFjaHxlbnwxfDB8fHwxNzg2NTg3NTE0fDA&ixlib=rb-4.1.0&w=1200&h=900&fit=crop&crop=entropy&auto=format&q=75"},
+  {id:"beach_menorca",  category:"beach",title:"Cala Macarella",         location:"Menorca, Spain",                lat:39.9010,lon:3.8080,ap:"MAH",icon:"🏖️",gradient:"linear-gradient(160deg,#002244,#004488,#0077cc)",accent:"#3399ff",tags:["Emerald Cove","Untouched Pine Forest"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/2/24/Cala_Macarella.jpg/1280px-Cala_Macarella.jpg"},
+  {id:"beach_cotedazur",category:"beach",title:"Côte d'Azur Antibes",   location:"French Riviera, France",        lat:43.5806,lon:7.1287,ap:"NCE",icon:"🏖️",gradient:"linear-gradient(160deg,#00133d,#00266e,#0044b3)",accent:"#3366ee",tags:["French Riviera","Billionaire Yachts"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/9/92/Antibes_-_beach.jpg/1280px-Antibes_-_beach.jpg"},
+  {id:"beach_diani",    category:"beach",title:"Diani Beach",            location:"Mombasa, Kenya",                lat:-4.2720,lon:39.5930,ap:"MBA",icon:"🏖️",gradient:"linear-gradient(160deg,#003322,#006644,#009966)",accent:"#22cc88",tags:["White Coral Sand","Colobus Monkeys"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/9/93/Diani_beach.JPG/1280px-Diani_beach.JPG"},
+  {id:"beach_zanzibar", category:"beach",title:"Nungwi Beach",           location:"Zanzibar, Tanzania",            lat:-5.7215,lon:39.2978,ap:"ZNZ",icon:"🏖️",gradient:"linear-gradient(160deg,#003344,#006688,#0099bb)",accent:"#22bbdd",tags:["Spice Island","Dhow Sunset Cruises"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/0/04/White_sandy_beach_at_Nungwi%2C_Zanzibar.jpg/1280px-White_sandy_beach_at_Nungwi%2C_Zanzibar.jpg"},
+  {id:"beach_seychelles",category:"beach",title:"Anse Source d'Argent",  location:"La Digue, Seychelles",          lat:-4.3636,lon:55.8381,ap:"SEZ",icon:"🏖️",gradient:"linear-gradient(160deg,#003344,#006688,#0099bb)",accent:"#33ccdd",tags:["Most Photographed Beach","Granite Boulders"], photo:"https://images.unsplash.com/photo-1648647956216-47b74d1f6517?ixid=M3wxMDA1OTY0fDB8MXxzZWFyY2h8Nnx8QW5zZSUyMFNvdXJjZSUyMGQlMjdBcmdlbnQlMjBiZWFjaHxlbnwxfDB8fHwxNzg2NTg3NTE1fDA&ixlib=rb-4.1.0&w=1200&h=900&fit=crop&crop=entropy&auto=format&q=75"},
+  {id:"beach_praslin",  category:"beach",title:"Anse Lazio",             location:"Praslin, Seychelles",           lat:-4.2836,lon:55.7133,ap:"PRI",icon:"🏖️",gradient:"linear-gradient(160deg,#003344,#006688,#0099cc)",accent:"#22bbee",tags:["Verdure d'Eau Clear","World Top10"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/b/bb/Anse_Lazio_Praslin_Seychelles_1.jpg/1280px-Anse_Lazio_Praslin_Seychelles_1.jpg"},
+  {id:"beach_mauritius",category:"beach",title:"Belle Mare Plage",       location:"Mauritius",                     lat:-20.2700,lon:57.7700,ap:"MRU",icon:"🏖️",gradient:"linear-gradient(160deg,#002244,#004488,#0077cc)",accent:"#3399ff",tags:["Turquoise Lagoon","Indian Ocean Luxury"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/d/dd/Mauritius_belle_mare_beach.jpg/1280px-Mauritius_belle_mare_beach.jpg"},
+  {id:"beach_railay",   category:"beach",title:"Railay Beach",           location:"Krabi, Thailand",               lat:8.0107,lon:98.8382,ap:"KBV",icon:"🏖️",gradient:"linear-gradient(160deg,#002233,#005566,#009999)",accent:"#22ddcc",tags:["Limestone Cliffs","Accessible by Boat Only"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/4/40/Railay_Beach_5.jpg/1280px-Railay_Beach_5.jpg"},
+  {id:"beach_kohsamui", category:"beach",title:"Chaweng Beach",          location:"Koh Samui, Thailand",           lat:9.5317,lon:100.0672,ap:"USM",icon:"🏖️",gradient:"linear-gradient(160deg,#002233,#004466,#0077aa)",accent:"#22aacc",tags:["Gulf of Thailand","Full Moon Parties"], photo:"https://images.unsplash.com/photo-1733470252664-ce515758631d?ixid=M3wxMDA1OTY0fDB8MXxzZWFyY2h8M3x8S29oJTIwU2FtdWklMjBUaGFpbGFuZCUyMGJlYWNofGVufDF8MHx8fDE3ODY1ODc1MTl8MA&ixlib=rb-4.1.0&w=1200&h=900&fit=crop&crop=entropy&auto=format&q=75"},
+  {id:"beach_phiphi",   category:"beach",title:"Maya Bay Phi Phi",       location:"Krabi, Thailand",               lat:7.6775,lon:98.7669,ap:"HKT",icon:"🏖️",gradient:"linear-gradient(160deg,#002233,#005566,#008888)",accent:"#22cccc",tags:["The Beach Film Location","Emerald Lagoon"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/3/34/Maya_Bay%2C_Thailand_by_Mike_Clegg_Photography.jpg/1280px-Maya_Bay%2C_Thailand_by_Mike_Clegg_Photography.jpg"},
+  {id:"beach_elnido",   category:"beach",title:"El Nido Bacuit Bay",     location:"Palawan, Philippines",          lat:11.1784,lon:119.3944,ap:"ENI",icon:"🏖️",gradient:"linear-gradient(160deg,#003344,#006677,#0099aa)",accent:"#22bbcc",tags:["UNESCO Biosphere","Kayak the Lagoons"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/c/c7/El_Nido_Bay_December_2018.jpg/1280px-El_Nido_Bay_December_2018.jpg"},
+  {id:"beach_boracay",  category:"beach",title:"White Beach Boracay",    location:"Aklan, Philippines",            lat:11.9674,lon:121.9248,ap:"MPH",icon:"🏖️",gradient:"linear-gradient(160deg,#003355,#005588,#0088bb)",accent:"#33aadd",tags:["World Famous White Beach","4km of Sand"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/c/cd/Boracay_White_Beach.png/1280px-Boracay_White_Beach.png"},
+  {id:"beach_nusapenida",category:"beach",title:"Kelingking Secret Beach",location:"Nusa Penida, Indonesia",        lat:-8.8340,lon:115.4560,ap:"DPS",icon:"🏖️",gradient:"linear-gradient(160deg,#002233,#004466,#007799)",accent:"#33aacc",tags:["T-Rex Cliff","Instagram Iconic"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/1/11/Kelingking_Beach_%28T-Rex_Bay%29_of_Nusa_Penida%2C_Bali_%282025%29_-_img_08.jpg/1280px-Kelingking_Beach_%28T-Rex_Bay%29_of_Nusa_Penida%2C_Bali_%282025%29_-_img_08.jpg"},
+  {id:"beach_gilit",    category:"beach",title:"Gili Trawangan",         location:"Lombok, Indonesia",             lat:-8.3520,lon:116.0500,ap:"LOP",icon:"🏖️",gradient:"linear-gradient(160deg,#003344,#006688,#0099bb)",accent:"#22ccdd",tags:["No Cars No Motorized Vehicles","Turtle Sanctuary"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/3/30/Gili-Trawangan-and-Lombok.jpg/1280px-Gili-Trawangan-and-Lombok.jpg"},
+  {id:"beach_aitutaki", category:"beach",title:"Aitutaki Lagoon",        location:"Aitutaki, Cook Islands",        lat:-18.8588,lon:-159.7893,ap:"AIT",icon:"🏖️",gradient:"linear-gradient(160deg,#002244,#004488,#0077cc)",accent:"#33bbff",tags:["World's Most Beautiful Lagoon","Remote Paradise"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/3/37/Maina_Island%2C_Aitutaki_Lagoon%2C_Cook_Islands.jpg/1280px-Maina_Island%2C_Aitutaki_Lagoon%2C_Cook_Islands.jpg"},
+  {id:"beach_whitehaven",category:"beach",title:"Whitehaven Beach",      location:"Whitsundays, Queensland",       lat:-20.2788,lon:149.0416,ap:"PPP",icon:"🏖️",gradient:"linear-gradient(160deg,#003344,#006688,#0099bb)",accent:"#33ccee",tags:["Hill Inlet Swirl","99% Silica Sand"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/8/8f/Whitehaven_Beach%2C_Whitsunday_Island%2C_Queensland.jpg/1280px-Whitehaven_Beach%2C_Whitsunday_Island%2C_Queensland.jpg"},
+  {id:"beach_cable",    category:"beach",title:"Cable Beach",            location:"Broome, Western Australia",     lat:-17.9500,lon:122.1800,ap:"BME",icon:"🏖️",gradient:"linear-gradient(160deg,#1a0d00,#4d2a00,#8c4a00)",accent:"#dd8833",tags:["Camel Sunset Ride","22km Red Pindan"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/c/c2/Broome_Cable_Beach_and_camels.jpg/1280px-Broome_Cable_Beach_and_camels.jpg"},
+  {id:"beach_portdouglas",category:"beach",title:"Four Mile Beach",      location:"Port Douglas, Queensland",      lat:-16.4840,lon:145.4640,ap:"CNS",icon:"🏖️",gradient:"linear-gradient(160deg,#003344,#006688,#0099bb)",accent:"#22bbdd",tags:["Great Barrier Reef Gateway","Rainforest Meets Sea"], photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/5/5b/Four_Mile_Beach%2C_Port_Douglas%2C_Queensland_2020.jpg/1280px-Four_Mile_Beach%2C_Port_Douglas%2C_Queensland_2020.jpg"},
+  {id:"zakopane",category:"skiing",title:"Zakopane",location:"Tatra Mountains, Poland",lat:49.2992,lon:19.9497,ap:"KRK",icon:"🎿",gradient:"linear-gradient(160deg,#0e3660,#1b63a9,#83b7e5)",accent:"#1b63a9",tags:["Tatras","Polish Alps","Cultural Hub","Ski Jumping"],photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/5/56/Wyci%C4%85g_na_kozi%C5%84cu_w_zakopanem.jpg/1280px-Wyci%C4%85g_na_kozi%C5%84cu_w_zakopanem.jpg",skiPass:"independent"},
+  {id:"schweitzer-mtn",category:"skiing",title:"Schweitzer Mountain",location:"Idaho, USA",lat:48.3583,lon:-116.6272,ap:"GEG",icon:"🎿",gradient:"linear-gradient(160deg,#0e3b68,#1b68b5,#87bbea)",accent:"#1b68b5",tags:["Lake Pend Oreille Views","Expert","Uncrowded","Idaho Gem"],photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/e/e0/International_Selkirk_Loop_-_Mountain_Biking_on_Schweitzer_Mountain%2C_Sandpoint_-_NARA_-_7719578.jpg/1280px-International_Selkirk_Loop_-_Mountain_Biking_on_Schweitzer_Mountain%2C_Sandpoint_-_NARA_-_7719578.jpg",skiPass:"ikon"},
+  {id:"beach_spain_mallorca_es",category:"beach",title:"Es Trenc Beach, Mallorca",location:"Mallorca, Spain",lat:39.3426,lon:2.9877,ap:"PMI",icon:"🏖️",gradient:"linear-gradient(160deg,#0284c7,#0ea5e9,#e0f2fe)",accent:"#0ea5e9",tags:["UV 9","Naturist Area","White Sand","Crystal Sea","Undeveloped"],photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/f/fc/Foto_al_atardecer_en_la_playa_de_Es_Trencs.jpg/1280px-Foto_al_atardecer_en_la_playa_de_Es_Trencs.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail"},
+  {id:"zell-am-see-s1",category:"skiing",title:"Zell am See",location:"Salzburg, Austria",lat:47.3333,lon:12.8,ap:"SZG",icon:"🏔️",gradient:"linear-gradient(160deg,#0d1b2a,#1565c0,#64b5f6)",accent:"#b3e5fc",tags:["Expert Terrain","Off-Piste","Deep Snow","Backcountry"],photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/b/b8/Schmitten.jpg/1280px-Schmitten.jpg", skiPass:"independent"},
+  {id:"appi-kogen-s2",category:"skiing",title:"Appi Kogen",location:"Iwate, Japan",lat:39.9711,lon:140.9317,ap:"HNA",icon:"🏔️",gradient:"linear-gradient(160deg,#1a0533,#4a0e8f,#7c43bd)",accent:"#ce93d8",tags:["Beginner Slopes","Ski School","Family Friendly","Tohoku Powder"],photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/9/9e/Appi_Kogen_Ski_Resort_from_Sailer_Gondola_Jan_2005.jpg/1280px-Appi_Kogen_Ski_Resort_from_Sailer_Gondola_Jan_2005.jpg", skiPass:"independent"},
+  {id:"hemsedal-s3",category:"skiing",title:"Hemsedal",location:"Viken, Norway",lat:60.8631,lon:8.5647,ap:"OSL",icon:"🏔️",gradient:"linear-gradient(160deg,#002233,#004466,#006699)",accent:"#80ccff",tags:["Black Diamonds","Steep Chutes","Variable Terrain","Long Season"],photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/f/fb/Hemsedal_skisenter_IMG_1341.JPG/1280px-Hemsedal_skisenter_IMG_1341.JPG", skiPass:"independent"},
+  {id:"portillo-s4",category:"skiing",title:"Portillo",location:"Valparaiso, Chile",lat:-32.8333,lon:-70.1333,ap:"SCL",icon:"🏔️",gradient:"linear-gradient(160deg,#001a00,#1b5e20,#4caf50)",accent:"#a5d6a7",tags:["Glacial Skiing","Scenic Views","Village Base","On-Piste"],photo:"https://upload.wikimedia.org/wikipedia/commons/e/ea/Laguna_del_Inca.JPG", skiPass:"independent"},
+  {id:"big-white-ski-s5",category:"skiing",title:"Big White Ski",location:"British Columbia, Canada",lat:49.7167,lon:-118.9333,ap:"YLW",icon:"🏔️",gradient:"linear-gradient(160deg,#1a3a5c,#2e6bbf,#6db3f2)",accent:"#6db3f2",tags:["Powder Day","All Levels","High Altitude","Groomed Runs"],photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/d/dc/Big_White_Ski_Resort%2C_Monashee_Mountains.jpg/1280px-Big_White_Ski_Resort%2C_Monashee_Mountains.jpg", skiPass:"ikon"},
+  {id:"idre-fjall-s6",category:"skiing",title:"Idre Fjall",location:"Dalarna, Sweden",lat:61.8833,lon:12.6667,ap:"OSL",icon:"🏔️",gradient:"linear-gradient(160deg,#0d1b2a,#1565c0,#64b5f6)",accent:"#b3e5fc",tags:["Expert Terrain","Off-Piste","Deep Snow","Backcountry"],photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/2/24/Idre_Fj%C3%A4ll_-_panoramio.jpg/1280px-Idre_Fj%C3%A4ll_-_panoramio.jpg", skiPass:"independent"},
+  {id:"kicking-horse-s10",category:"skiing",title:"Kicking Horse",location:"British Columbia, Canada",lat:51.2979,lon:-117.0447,ap:"YYC",icon:"🏔️",gradient:"linear-gradient(160deg,#1a3a5c,#2e6bbf,#6db3f2)",accent:"#6db3f2",tags:["Powder Day","Expert Terrain","High Altitude","Steep Chutes"],photo:"https://images.unsplash.com/photo-1785970014400-ff8549877a8a?ixid=M3wxMDA1OTY0fDB8MXxzZWFyY2h8Mnx8S2lja2luZyUyMEhvcnNlJTIwQ2FuYWRhfGVufDF8MHx8fDE3ODY5Mjc0Mjd8MA&ixlib=rb-4.1.0&w=1200&h=900&fit=crop&crop=entropy&auto=format&q=75", skiPass:"epic"},
+  {id:"kiroro-snow-world-s11",category:"skiing",title:"Kiroro Snow World",location:"Hokkaido, Japan",lat:43.0558,lon:140.9656,ap:"CTS",icon:"🏔️",gradient:"linear-gradient(160deg,#0d1b2a,#1565c0,#64b5f6)",accent:"#b3e5fc",tags:["Expert Terrain","Off-Piste","Deep Snow","Backcountry"],photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/d/d0/Kiroro_snow_world_Kiroro_gondola_near_9_of_30.JPG/1280px-Kiroro_snow_world_Kiroro_gondola_near_9_of_30.JPG", skiPass:"independent"},
+  {id:"morzine-s12",category:"skiing",title:"Morzine",location:"Haute-Savoie, France",lat:46.1786,lon:6.7069,ap:"GVA",icon:"🏔️",gradient:"linear-gradient(160deg,#1a0533,#4a0e8f,#7c43bd)",accent:"#ce93d8",tags:["Beginner Slopes","Ski School","Family Friendly","Night Skiing"],photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/6/67/Morzine_-_Avoriaz_-_Panorama_-_2025-10-11_22-49-35_001.jpg/1280px-Morzine_-_Avoriaz_-_Panorama_-_2025-10-11_22-49-35_001.jpg", skiPass:"independent"},
+  {id:"sainte-foy-tarentaise-s13",category:"skiing",title:"Sainte-Foy Tarentaise",location:"Savoie, France",lat:45.55,lon:6.8833,ap:"GVA",icon:"🏔️",gradient:"linear-gradient(160deg,#002233,#004466,#006699)",accent:"#80ccff",tags:["Black Diamonds","Steep Chutes","Variable Terrain","Long Season"],photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/9/93/General_view_of_the_Saint-Foy-Tarentaise_ski_area_from_La_Rosi%C3%A8re%2C_2024.jpg/1280px-General_view_of_the_Saint-Foy-Tarentaise_ski_area_from_La_Rosi%C3%A8re%2C_2024.jpg", skiPass:"independent"},
+  {id:"stowe-mountain-s14",category:"skiing",title:"Stowe Mountain",location:"Lamoille County, Vermont",lat:44.5267,lon:-72.7817,ap:"BTV",icon:"🏔️",gradient:"linear-gradient(160deg,#001a00,#1b5e20,#4caf50)",accent:"#a5d6a7",tags:["Vermont Classic","Mt Mansfield","Resort Village","New England Icon"],photo:"https://images.unsplash.com/photo-1665890759638-0feb402f77f2?ixid=M3wxMDA1OTY0fDB8MXxzZWFyY2h8Mnx8U3Rvd2UlMjBWZXJtb250fGVufDF8MHx8fDE3ODY5Mjc0MzR8MA&ixlib=rb-4.1.0&w=1200&h=900&fit=crop&crop=entropy&auto=format&q=75", skiPass:"epic"},
+  {id:"champoluc-monterosa-s15",category:"skiing",title:"Champoluc Monterosa",location:"Aosta Valley, Italy",lat:45.8167,lon:7.7,ap:"TRN",icon:"🏔️",gradient:"linear-gradient(160deg,#1a3a5c,#2e6bbf,#6db3f2)",accent:"#6db3f2",tags:["Powder Day","All Levels","High Altitude","Groomed Runs"],photo:"https://images.unsplash.com/photo-1706379104889-7dd4ebc9faad?ixid=M3wxMDA1OTY0fDB8MXxzZWFyY2h8Mnx8Q2hhbXBvbHVjJTIwTW9udGVyb3NhJTIwQW9zdGElMjBWYWxsZXl8ZW58MXwwfHx8MTc4NjkyNzQzNnww&ixlib=rb-4.1.0&w=1200&h=900&fit=crop&crop=entropy&auto=format&q=75", skiPass:"independent"},
+  {id:"sun-peaks-resort-s17",category:"skiing",title:"Sun Peaks Resort",location:"British Columbia, Canada",lat:50.8833,lon:-119.8833,ap:"YKA",icon:"🏔️",gradient:"linear-gradient(160deg,#1a0533,#4a0e8f,#7c43bd)",accent:"#ce93d8",tags:["Beginner Slopes","Ski School","Family Friendly","Night Skiing"],photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/e/e4/Sun_Peaks_Resort_%2848167880642%29.jpg/1280px-Sun_Peaks_Resort_%2848167880642%29.jpg", skiPass:"ikon"},
+  {id:"pucon-ski-center-s19",category:"skiing",title:"Pucon Ski Center",location:"Araucania, Chile",lat:-39.2667,lon:-71.95,ap:"ZCO",icon:"🏔️",gradient:"linear-gradient(160deg,#001a00,#1b5e20,#4caf50)",accent:"#a5d6a7",tags:["Glacial Skiing","Scenic Views","Village Base","On-Piste"],photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/0/08/Centro_de_esqu%C3%AD_Puc%C3%B3n_2013-02_1.JPG/1280px-Centro_de_esqu%C3%AD_Puc%C3%B3n_2013-02_1.JPG", skiPass:"independent"},
+  {id:"les-arcs-s20",category:"skiing",title:"Les Arcs",location:"Savoie, France",lat:45.5,lon:6.8333,ap:"GVA",icon:"🏔️",gradient:"linear-gradient(160deg,#1a3a5c,#2e6bbf,#6db3f2)",accent:"#6db3f2",tags:["Powder Day","All Levels","High Altitude","Groomed Runs"],photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/5/52/Roc_du_Grand_Renard_and_Aiguille_Grive%2C_with_TSF_Charmettoger_and_ski_slopes_in_the_foreground%2C_Les_Arcs%2C_2018.jpg/1280px-Roc_du_Grand_Renard_and_Aiguille_Grive%2C_with_TSF_Charmettoger_and_ski_slopes_in_the_foreground%2C_Les_Arcs%2C_2018.jpg", skiPass:"independent"},
+  {id:"powder-mountain-s21",category:"skiing",title:"Powder Mountain",location:"Weber County, Utah",lat:41.3833,lon:-111.7833,ap:"SLC",icon:"🏔️",gradient:"linear-gradient(160deg,#0d1b2a,#1565c0,#64b5f6)",accent:"#b3e5fc",tags:["Expert Terrain","Off-Piste","Deep Snow","Backcountry"],photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/3/30/Powder_Mountain_-_panoramio.jpg/1280px-Powder_Mountain_-_panoramio.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail", skiPass:"independent"},
+  {id:"madarao-mountain-s22",category:"skiing",title:"Madarao Mountain",location:"Nagano, Japan",lat:36.9847,lon:138.3381,ap:"NRT",icon:"🏔️",gradient:"linear-gradient(160deg,#1a0533,#4a0e8f,#7c43bd)",accent:"#ce93d8",tags:["Deep Powder","Tree Skiing","Uncrowded Runs","Nagano Backcountry"],photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/3/3c/Madarao_Mountain_Resort_%2851846003746%29.jpg/1280px-Madarao_Mountain_Resort_%2851846003746%29.jpg", skiPass:"independent"},
+  {id:"thredbo-village-s23",category:"skiing",title:"Thredbo Village",location:"New South Wales, Australia",lat:-36.5,lon:148.3,ap:"SYD",icon:"🏔️",gradient:"linear-gradient(160deg,#002233,#004466,#006699)",accent:"#80ccff",tags:["Black Diamonds","Steep Chutes","Variable Terrain","Long Season"],photo:"https://upload.wikimedia.org/wikipedia/commons/e/eb/Thredbo_July_2011.jpg", skiPass:"independent"},
+  {id:"nevis-range-s24",category:"skiing",title:"Nevis Range",location:"Highlands, Scotland",lat:56.8333,lon:-5.0,ap:"INV",icon:"🏔️",gradient:"linear-gradient(160deg,#001a00,#1b5e20,#4caf50)",accent:"#a5d6a7",tags:["Glacial Skiing","Scenic Views","Village Base","On-Piste"],photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/e/ec/Nevis_Range_Ski_Centre_-_geograph.org.uk_-_5355999.jpg/1280px-Nevis_Range_Ski_Centre_-_geograph.org.uk_-_5355999.jpg", skiPass:"independent"},
+  {id:"tsugaike-kogen-s25",category:"skiing",title:"Tsugaike Kogen",location:"Nagano, Japan",lat:36.7697,lon:137.8158,ap:"NRT",icon:"🏔️",gradient:"linear-gradient(160deg,#1a3a5c,#2e6bbf,#6db3f2)",accent:"#6db3f2",tags:["Powder Day","All Levels","High Altitude","Groomed Runs"],photo:"https://upload.wikimedia.org/wikipedia/commons/9/93/%E6%A0%82%E6%B1%A0%E8%87%AA%E7%84%B6%E5%9C%92%EF%BC%88http-www.tsugaike.gr.jp-%EF%BC%89_-_panoramio.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled", skiPass:"independent"},
+  {id:"mount-shasta-ski-s26",category:"skiing",title:"Mount Shasta Ski",location:"Siskiyou County, California",lat:41.35,lon:-122.1833,ap:"RDD",icon:"🏔️",gradient:"linear-gradient(160deg,#0d1b2a,#1565c0,#64b5f6)",accent:"#b3e5fc",tags:["Expert Terrain","Off-Piste","Deep Snow","Backcountry"],photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/b/bb/Mt_shasta_ski_park.jpg/1280px-Mt_shasta_ski_park.jpg", skiPass:"independent"},
+  {id:"lech-zurs-s27",category:"skiing",title:"Lech Zürs",location:"Vorarlberg, Austria",lat:47.2083,lon:10.1444,ap:"INN",icon:"🏔️",gradient:"linear-gradient(160deg,#1a0533,#4a0e8f,#7c43bd)",accent:"#ce93d8",tags:["Expert Terrain","Off-Piste Powder","Arlberg Region","Luxury"],photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/6/68/Lech-Zuers-Trittkopfbahn-Flexenarena-02ASD.jpg/1280px-Lech-Zuers-Trittkopfbahn-Flexenarena-02ASD.jpg", skiPass:"independent"},
+  {id:"cerro-castor-s28",category:"skiing",title:"Cerro Castor",location:"Tierra del Fuego, Argentina",lat:-54.7833,lon:-68.1167,ap:"USH",icon:"🏔️",gradient:"linear-gradient(160deg,#002233,#004466,#006699)",accent:"#80ccff",tags:["Black Diamonds","Steep Chutes","Variable Terrain","Long Season"],photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/e/e8/Cerro_Castor.jpg/1280px-Cerro_Castor.jpg", skiPass:"independent"},
+  {id:"treble-cone-s29",category:"skiing",title:"Treble Cone",location:"Wanaka, New Zealand",lat:-44.6167,lon:168.95,ap:"ZQN",icon:"🏔️",gradient:"linear-gradient(160deg,#001a00,#1b5e20,#4caf50)",accent:"#a5d6a7",tags:["Glacial Skiing","Scenic Views","Village Base","On-Piste"],photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/b/bb/Treble_Cone%2C_Wanaka_NZ_-_Summit_Slopes.jpg/1280px-Treble_Cone%2C_Wanaka_NZ_-_Summit_Slopes.jpg", skiPass:"independent"},
+  {id:"agios-prokopios-t2",category:"beach",title:"Agios Prokopios",location:"Naxos, Greece",lat:37.0667,lon:25.4167,ap:"JNX",icon:"🏝️",gradient:"linear-gradient(160deg,#003322,#006644,#00a86b)",accent:"#80d4b0",tags:["Quiet & Pristine","Family Friendly","Shallow Clear Water","Naxos Old Town"],photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/3/31/Agios_Prokopios_Beach_at_sunset%2C_Naxos%2C_Greece_julesvernex2.jpg/1280px-Agios_Prokopios_Beach_at_sunset%2C_Naxos%2C_Greece_julesvernex2.jpg"},
+  {id:"playa-de-la-concha-t3",category:"beach",title:"Playa de la Concha",location:"San Sebastian, Spain",lat:43.3208,lon:-1.9928,ap:"EAS",icon:"🏝️",gradient:"linear-gradient(160deg,#1a1a3a,#2828a0,#5050e0)",accent:"#a0a0ff",tags:["Curved Urban Bay","Belle Époque Promenade","Basque Pintxos Scene","Safe Swimming"],photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/1/11/San_Sebastian_Playa_de_La_Concha_06_2012_2505.jpg/1280px-San_Sebastian_Playa_de_La_Concha_06_2012_2505.jpg"},
+  {id:"huatulco-santa-cruz-t4",category:"beach",title:"Huatulco Santa Cruz",location:"Oaxaca, Mexico",lat:15.7583,lon:-96.1417,ap:"HUX",icon:"🏝️",gradient:"linear-gradient(160deg,#3a1a00,#7f3300,#d4600a)",accent:"#ffaa74",tags:["National Park Bay","Snorkeling Reefs","Blue Flag","Calm Pacific"],photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/e/e4/Bah%C3%ADa_Santa_Cruz_en_Huatulco.jpg/1280px-Bah%C3%ADa_Santa_Cruz_en_Huatulco.jpg"},
+  {id:"plage-de-pampelonne-t5",category:"beach",title:"Plage de Pampelonne",location:"Saint-Tropez, France",lat:43.25,lon:6.65,ap:"NCE",icon:"🏝️",gradient:"linear-gradient(160deg,#1a3a00,#2e7d32,#66bb6a)",accent:"#a5d6a7",tags:["UV 10+","Crystal Water","White Sand","Year-Round Sun"],photo:"https://images.unsplash.com/photo-1535827841776-24afc1e255ac?w=800&h=600&fit=crop"},
+  {id:"matira-beach-t6",category:"beach",title:"Matira Beach",location:"Bora Bora, French Polynesia",lat:-16.5333,lon:-151.7333,ap:"BOB",icon:"🏝️",gradient:"linear-gradient(160deg,#3a2800,#8d5700,#d4860a)",accent:"#ffb74d",tags:["Secluded Beach","Snorkeling","Calm Waters","Pristine"],photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/0/07/Matira_Beach%2C_Bora_Bora%2C_French_Polynesia.jpg/1280px-Matira_Beach%2C_Bora_Bora%2C_French_Polynesia.jpg"},
+  {id:"outer-banks-nags-head-t7",category:"beach",title:"Outer Banks Nags Head",location:"North Carolina, USA",lat:35.9577,lon:-75.6244,ap:"ORF",icon:"🏝️",gradient:"linear-gradient(160deg,#003322,#006644,#00a86b)",accent:"#80d4b0",tags:["Jockey's Ridge Dunes","Hang Gliding","Family Friendly","Historic Lighthouse"],photo:"https://images.unsplash.com/photo-1604523350501-4665548f9a3c?ixid=M3wxMDA1OTY0fDB8MXxzZWFyY2h8NHx8T3V0ZXIlMjBCYW5rcyUyME5hZ3MlMjBIZWFkJTIwYmVhY2h8ZW58MXwwfHx8MTc4NjkyNzQ2M3ww&ixlib=rb-4.1.0&w=1200&h=900&fit=crop&crop=entropy&auto=format&q=75"},
+  {id:"turquoise-bay-t8",category:"beach",title:"Turquoise Bay",location:"Western Australia, Australia",lat:-22.096,lon:113.8876,ap:"LEA",icon:"🏝️",gradient:"linear-gradient(160deg,#1a1a3a,#2828a0,#5050e0)",accent:"#a0a0ff",tags:["Natural Beauty","Protected Bay","Coral Reef","No Crowds"],photo:"https://images.unsplash.com/photo-1506953823976-52e1fdc0149a?w=800&h=600&fit=crop"},
+  {id:"natadola-beach-t9",category:"beach",title:"Natadola Beach",location:"Fiji",lat:-18.1167,lon:177.5167,ap:"NAN",icon:"🏝️",gradient:"linear-gradient(160deg,#3a1a00,#7f3300,#d4600a)",accent:"#ffaa74",tags:["Family Friendly","Swimming Lagoon","White Sand","Fiji's Best Beach"],photo:"https://images.unsplash.com/photo-1473116763249-2faaef81ccda?w=800&h=600&fit=crop"},
+  {id:"tofo-beach-t10",category:"beach",title:"Tofo Beach",location:"Inhambane, Mozambique",lat:-23.8667,lon:35.5333,ap:"INH",icon:"🏝️",gradient:"linear-gradient(160deg,#1a3a00,#2e7d32,#66bb6a)",accent:"#a5d6a7",tags:["UV 10+","Crystal Water","White Sand","Year-Round Sun"],photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/d/d4/Praia_do_Tofo_Moz_view_2008.jpg/1280px-Praia_do_Tofo_Moz_view_2008.jpg"},
+  {id:"tioman-island-t11",category:"beach",title:"Tioman Island",location:"Pahang, Malaysia",lat:2.8,lon:104.1667,ap:"KUL",icon:"🏝️",gradient:"linear-gradient(160deg,#3a2800,#8d5700,#d4860a)",accent:"#ffb74d",tags:["Secluded Beach","Snorkeling","Calm Waters","Pristine"],photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/e/e0/TIOMAN_ISLAND_MALAYSIA_OCT_2010_%285111053991%29.jpg/1280px-TIOMAN_ISLAND_MALAYSIA_OCT_2010_%285111053991%29.jpg"},
+  {id:"mana-island-fiji-t12",category:"beach",title:"Mana Island Fiji",location:"Fiji",lat:-17.6667,lon:177.0833,ap:"NAN",icon:"🏝️",gradient:"linear-gradient(160deg,#003322,#006644,#00a86b)",accent:"#80d4b0",tags:["Private Resort Island","Snorkeling Reef","Palm-Fringed Lagoon","Remote Getaway"],photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/4/42/Mana_Island.jpg/1280px-Mana_Island.jpg"},
+  {id:"zlatni-rat-t14",category:"beach",title:"Zlatni Rat",location:"Brac, Croatia",lat:43.3167,lon:16.6333,ap:"SPU",icon:"🏝️",gradient:"linear-gradient(160deg,#3a1a00,#7f3300,#d4600a)",accent:"#ffaa74",tags:["Shifting Pebble Cape","Kitesurfing","Blue Flag","Adriatic Icon"],photo:"https://upload.wikimedia.org/wikipedia/commons/1/1c/Golden_Cape.jpg"},
+  {id:"lovina-beach-t15",category:"beach",title:"Lovina Beach",location:"Bali, Indonesia",lat:-8.1556,lon:115.0244,ap:"DPS",icon:"🏝️",gradient:"linear-gradient(160deg,#1a3a00,#2e7d32,#66bb6a)",accent:"#a5d6a7",tags:["Black Volcanic Sand","Dolphin Watching","Calm North Coast","Snorkeling"],photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/c/c0/Morning_of_Lovina_Beach_200507-6.jpg/1280px-Morning_of_Lovina_Beach_200507-6.jpg"},
 
-  {id:"nusa-dua-beach-t17",category:"beach",title:"Nusa Dua Beach",location:"Bali, Indonesia",lat:-8.8059,lon:115.2325,ap:"DPS",icon:"🏝️",rating:4.64,reviews:4122,gradient:"linear-gradient(160deg,#003322,#006644,#00a86b)",accent:"#80d4b0",tags:["5-Star Resorts","Calm Bay","Family Friendly","Reef Snorkeling"],photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/4/44/Nusa_Dua_Bali.jpg/1280px-Nusa_Dua_Bali.jpg"},
-  {id:"patara-beach-t18",category:"beach",title:"Patara Beach",location:"Antalya, Turkey",lat:36.2667,lon:29.3167,ap:"DLM",icon:"🏝️",rating:4.97,reviews:2085,gradient:"linear-gradient(160deg,#1a1a3a,#2828a0,#5050e0)",accent:"#a0a0ff",tags:["Ancient Lycian Ruins","Sea Turtle Nesting","6km Pristine Beach","UNESCO Protected"],photo:"https://images.unsplash.com/photo-1512229790252-386573bf8d8e?ixid=M3wxMDA1OTY0fDB8MXxzZWFyY2h8M3x8UGF0YXJhJTIwQmVhY2glMjBiZWFjaHxlbnwxfDB8fHwxNzg2OTI3NDY3fDA&ixlib=rb-4.1.0&w=1200&h=900&fit=crop&crop=entropy&auto=format&q=75"},
-  {id:"bulabog-beach-boracay-t19",category:"beach",title:"Bulabog Beach Boracay",location:"Aklan, Philippines",lat:11.96,lon:121.9342,ap:"MPH",icon:"🏝️",rating:4.66,reviews:2396,gradient:"linear-gradient(160deg,#3a1a00,#7f3300,#d4600a)",accent:"#ffaa74",tags:["Kiteboarding Capital","Trade Winds","Windsurfing","World Cup Kite Venue"],photo:"https://images.unsplash.com/photo-1553195029-754fbd369560?ixid=M3wxMDA1OTY0fDB8MXxzZWFyY2h8MXx8QnVsYWJvZyUyMEJlYWNoJTIwQm9yYWNheXxlbnwxfDB8fHwxNzg0OTQ1OTA1fDA&ixlib=rb-4.1.0&w=1200&h=900&fit=crop&crop=entropy&auto=format&q=75"},
-  {id:"hyams-beach-t22",category:"beach",title:"Hyams Beach",location:"New South Wales, Australia",lat:-35.1167,lon:150.6833,ap:"CBR",icon:"🏝️",rating:4.6,reviews:4569,gradient:"linear-gradient(160deg,#003322,#006644,#00a86b)",accent:"#80d4b0",tags:["Whitest Sand in the World","Jervis Bay","Quiet & Pristine","Kangaroo Sightings"],photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/1/10/Hyams_Beach_002.jpg/1280px-Hyams_Beach_002.jpg"},
-  {id:"lindos-beach-t23",category:"beach",title:"Lindos Beach",location:"Rhodes, Greece",lat:36.0917,lon:28.0883,ap:"RHO",icon:"🏝️",rating:4.59,reviews:4606,gradient:"linear-gradient(160deg,#1a1a3a,#2828a0,#5050e0)",accent:"#a0a0ff",tags:["Acropolis Backdrop","Pebble & Sand Mix","Turquoise Cove","Hilltop Village Walk"],photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/0/0f/Lindos_Rhodes_1.jpg/1280px-Lindos_Rhodes_1.jpg"},
-  {id:"laguna-beach-t24",category:"beach",title:"Laguna Beach",location:"California, USA",lat:33.5427,lon:-117.7854,ap:"SNA",icon:"🏝️",rating:4.51,reviews:3881,gradient:"linear-gradient(160deg,#3a1a00,#7f3300,#d4600a)",accent:"#ffaa74",tags:["Tide Pool Coves","Artist Village","Snorkeling","Pacific Bluffs"],photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/e/e8/Laguna_Beach_CA_photo_by_Don_Ramey_Logan.jpg/1280px-Laguna_Beach_CA_photo_by_Don_Ramey_Logan.jpg"},
-  {id:"koh-tao-sairee-t25",category:"beach",title:"Koh Tao Sairee",location:"Surat Thani, Thailand",lat:10.0833,lon:99.8333,ap:"USM",icon:"🏝️",rating:4.96,reviews:1817,gradient:"linear-gradient(160deg,#1a3a00,#2e7d32,#66bb6a)",accent:"#a5d6a7",tags:["Scuba Diving Mecca","Crystal Coral","Open Water Certs","Turtle Bay"],photo:"https://images.unsplash.com/photo-1764464456219-22286004cb91?ixid=M3wxMDA1OTY0fDB8MXxzZWFyY2h8MXx8S29oJTIwVGFvJTIwU2FpcmVlJTIwYmVhY2h8ZW58MXwwfHx8MTc4NjkyNzQ3OXww&ixlib=rb-4.1.0&w=1200&h=900&fit=crop&crop=entropy&auto=format&q=75"},
-  {id:"muscat-beach-t26",category:"beach",title:"Muscat Beach",location:"Oman",lat:23.588,lon:58.3972,ap:"MCT",icon:"🏝️",rating:4.71,reviews:2486,gradient:"linear-gradient(160deg,#3a2800,#8d5700,#d4860a)",accent:"#ffb74d",tags:["Turquoise Gulf Water","Turtle Nesting","Desert Meets Sea","Quiet Escape"],photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/b/be/Muscat_Beach_%28Qurm%29.jpg/1280px-Muscat_Beach_%28Qurm%29.jpg"},
+  {id:"nusa-dua-beach-t17",category:"beach",title:"Nusa Dua Beach",location:"Bali, Indonesia",lat:-8.8059,lon:115.2325,ap:"DPS",icon:"🏝️",gradient:"linear-gradient(160deg,#003322,#006644,#00a86b)",accent:"#80d4b0",tags:["5-Star Resorts","Calm Bay","Family Friendly","Reef Snorkeling"],photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/4/44/Nusa_Dua_Bali.jpg/1280px-Nusa_Dua_Bali.jpg"},
+  {id:"patara-beach-t18",category:"beach",title:"Patara Beach",location:"Antalya, Turkey",lat:36.2667,lon:29.3167,ap:"DLM",icon:"🏝️",gradient:"linear-gradient(160deg,#1a1a3a,#2828a0,#5050e0)",accent:"#a0a0ff",tags:["Ancient Lycian Ruins","Sea Turtle Nesting","6km Pristine Beach","UNESCO Protected"],photo:"https://images.unsplash.com/photo-1512229790252-386573bf8d8e?ixid=M3wxMDA1OTY0fDB8MXxzZWFyY2h8M3x8UGF0YXJhJTIwQmVhY2glMjBiZWFjaHxlbnwxfDB8fHwxNzg2OTI3NDY3fDA&ixlib=rb-4.1.0&w=1200&h=900&fit=crop&crop=entropy&auto=format&q=75"},
+  {id:"bulabog-beach-boracay-t19",category:"beach",title:"Bulabog Beach Boracay",location:"Aklan, Philippines",lat:11.96,lon:121.9342,ap:"MPH",icon:"🏝️",gradient:"linear-gradient(160deg,#3a1a00,#7f3300,#d4600a)",accent:"#ffaa74",tags:["Kiteboarding Capital","Trade Winds","Windsurfing","World Cup Kite Venue"],photo:"https://images.unsplash.com/photo-1553195029-754fbd369560?ixid=M3wxMDA1OTY0fDB8MXxzZWFyY2h8MXx8QnVsYWJvZyUyMEJlYWNoJTIwQm9yYWNheXxlbnwxfDB8fHwxNzg0OTQ1OTA1fDA&ixlib=rb-4.1.0&w=1200&h=900&fit=crop&crop=entropy&auto=format&q=75"},
+  {id:"hyams-beach-t22",category:"beach",title:"Hyams Beach",location:"New South Wales, Australia",lat:-35.1167,lon:150.6833,ap:"CBR",icon:"🏝️",gradient:"linear-gradient(160deg,#003322,#006644,#00a86b)",accent:"#80d4b0",tags:["Whitest Sand in the World","Jervis Bay","Quiet & Pristine","Kangaroo Sightings"],photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/1/10/Hyams_Beach_002.jpg/1280px-Hyams_Beach_002.jpg"},
+  {id:"lindos-beach-t23",category:"beach",title:"Lindos Beach",location:"Rhodes, Greece",lat:36.0917,lon:28.0883,ap:"RHO",icon:"🏝️",gradient:"linear-gradient(160deg,#1a1a3a,#2828a0,#5050e0)",accent:"#a0a0ff",tags:["Acropolis Backdrop","Pebble & Sand Mix","Turquoise Cove","Hilltop Village Walk"],photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/0/0f/Lindos_Rhodes_1.jpg/1280px-Lindos_Rhodes_1.jpg"},
+  {id:"laguna-beach-t24",category:"beach",title:"Laguna Beach",location:"California, USA",lat:33.5427,lon:-117.7854,ap:"SNA",icon:"🏝️",gradient:"linear-gradient(160deg,#3a1a00,#7f3300,#d4600a)",accent:"#ffaa74",tags:["Tide Pool Coves","Artist Village","Snorkeling","Pacific Bluffs"],photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/e/e8/Laguna_Beach_CA_photo_by_Don_Ramey_Logan.jpg/1280px-Laguna_Beach_CA_photo_by_Don_Ramey_Logan.jpg"},
+  {id:"koh-tao-sairee-t25",category:"beach",title:"Koh Tao Sairee",location:"Surat Thani, Thailand",lat:10.0833,lon:99.8333,ap:"USM",icon:"🏝️",gradient:"linear-gradient(160deg,#1a3a00,#2e7d32,#66bb6a)",accent:"#a5d6a7",tags:["Scuba Diving Mecca","Crystal Coral","Open Water Certs","Turtle Bay"],photo:"https://images.unsplash.com/photo-1764464456219-22286004cb91?ixid=M3wxMDA1OTY0fDB8MXxzZWFyY2h8MXx8S29oJTIwVGFvJTIwU2FpcmVlJTIwYmVhY2h8ZW58MXwwfHx8MTc4NjkyNzQ3OXww&ixlib=rb-4.1.0&w=1200&h=900&fit=crop&crop=entropy&auto=format&q=75"},
+  {id:"muscat-beach-t26",category:"beach",title:"Muscat Beach",location:"Oman",lat:23.588,lon:58.3972,ap:"MCT",icon:"🏝️",gradient:"linear-gradient(160deg,#3a2800,#8d5700,#d4860a)",accent:"#ffb74d",tags:["Turquoise Gulf Water","Turtle Nesting","Desert Meets Sea","Quiet Escape"],photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/b/be/Muscat_Beach_%28Qurm%29.jpg/1280px-Muscat_Beach_%28Qurm%29.jpg"},
 
-  {id:"rendezvous-bay-t28",category:"beach",title:"Rendezvous Bay",location:"Anguilla",lat:18.2,lon:-63.1167,ap:"AXA",icon:"🏝️",rating:4.9,reviews:3451,gradient:"linear-gradient(160deg,#1a1a3a,#2828a0,#5050e0)",accent:"#a0a0ff",tags:["Natural Beauty","Protected Bay","Coral Reef","No Crowds"],photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/1/10/Cuisinart%2C_Rendezvous_Bay%2C_Anguilla_2009.jpg/1280px-Cuisinart%2C_Rendezvous_Bay%2C_Anguilla_2009.jpg"},
-  {id:"an-bang-beach-t29",category:"beach",title:"An Bang Beach",location:"Quang Nam, Vietnam",lat:15.9206,lon:108.3369,ap:"DAD",icon:"🏝️",rating:4.83,reviews:1240,gradient:"linear-gradient(160deg,#3a1a00,#7f3300,#d4600a)",accent:"#ffaa74",tags:["Hoi An Doorstep","Fishing Village Vibe","Uncrowded","Beach Bars"],photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/b/b0/2024-11-23_An_Bang_Beach_in_Hoi_An_in_November.jpg/1280px-2024-11-23_An_Bang_Beach_in_Hoi_An_in_November.jpg"},
+  {id:"rendezvous-bay-t28",category:"beach",title:"Rendezvous Bay",location:"Anguilla",lat:18.2,lon:-63.1167,ap:"AXA",icon:"🏝️",gradient:"linear-gradient(160deg,#1a1a3a,#2828a0,#5050e0)",accent:"#a0a0ff",tags:["Natural Beauty","Protected Bay","Coral Reef","No Crowds"],photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/1/10/Cuisinart%2C_Rendezvous_Bay%2C_Anguilla_2009.jpg/1280px-Cuisinart%2C_Rendezvous_Bay%2C_Anguilla_2009.jpg"},
+  {id:"an-bang-beach-t29",category:"beach",title:"An Bang Beach",location:"Quang Nam, Vietnam",lat:15.9206,lon:108.3369,ap:"DAD",icon:"🏝️",gradient:"linear-gradient(160deg,#3a1a00,#7f3300,#d4600a)",accent:"#ffaa74",tags:["Hoi An Doorstep","Fishing Village Vibe","Uncrowded","Beach Bars"],photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/b/b0/2024-11-23_An_Bang_Beach_in_Hoi_An_in_November.jpg/1280px-2024-11-23_An_Bang_Beach_in_Hoi_An_in_November.jpg"},
 
   // ── batch 2026-05-27: Maldives, Sri Lanka, Turkey, Lebanon ski, Morocco ski ─
   {id:"beach_maldives",category:"beach",
     title:"Maldives North Malé Atoll",location:"North Malé Atoll, Maldives",
-    lat:4.1755,lon:73.5093,ap:"MLE",icon:"🏝️",rating:4.98,reviews:6800,
+    lat:4.1755,lon:73.5093,ap:"MLE",icon:"🏝️",
     gradient:"linear-gradient(160deg,#001a33,#003d7a,#0077cc)",accent:"#66ccff",
     tags:["Overwater Bungalows","Bioluminescent Lagoon","Reef Snorkeling","Clearest Water on Earth"],
     photo:"https://images.unsplash.com/photo-1536851452588-6f2f913bc1f1?ixid=M3wxMDA1OTY0fDB8MXxzZWFyY2h8MXx8TWFsZGl2ZXMlMjBOb3J0aCUyME1hbGUlMjBBdG9sbCUyMGJlYWNofGVufDF8MHx8fDE3ODY1ODM5MzN8MA&ixlib=rb-4.1.0&w=1200&h=900&fit=crop&crop=entropy&auto=format&q=75"},
 
   {id:"beach_mirissa",category:"beach",
     title:"Mirissa Beach",location:"Matara District, Sri Lanka",
-    lat:5.9469,lon:80.4584,ap:"CMB",icon:"🏝️",rating:4.87,reviews:4200,
+    lat:5.9469,lon:80.4584,ap:"CMB",icon:"🏝️",
     gradient:"linear-gradient(160deg,#001e14,#003d28,#00703f)",accent:"#44cc88",
     tags:["Blue Whale Watching","Coconut Hill Sunrise","Surf Breaks","Party Sunset"],
     photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/0/0e/Mirissa_sea_1.jpg/1280px-Mirissa_sea_1.jpg"},
 
   {id:"beach_oludeniz",category:"beach",
     title:"Ölüdeniz Blue Lagoon",location:"Fethiye, Turkey",
-    lat:36.5514,lon:29.1139,ap:"DLM",icon:"🏖️",rating:4.94,reviews:18600,
+    lat:36.5514,lon:29.1139,ap:"DLM",icon:"🏖️",
     gradient:"linear-gradient(160deg,#00132b,#002e6e,#0055bb)",accent:"#3388ee",
     tags:["Paragliding From Babadağ","Protected Blue Lagoon","Turquoise Water","Butterfly Valley"],
     photo:"https://images.unsplash.com/photo-1713888207744-cc23e6028237?ixid=M3wxMDA1OTY0fDB8MXxzZWFyY2h8NHx8T2x1ZGVuaXolMjBCbHVlJTIwTGFnb29uJTIwYmVhY2h8ZW58MXwwfHx8MTc4NjkyNzQ4MXww&ixlib=rb-4.1.0&w=1200&h=900&fit=crop&crop=entropy&auto=format&q=75"},
 
   {id:"ski_mzaar",category:"skiing",
     title:"Mzaar Kfardebian",location:"Mount Lebanon, Lebanon",
-    lat:34.0703,lon:35.9742,ap:"BEY",icon:"⛷️",rating:4.78,reviews:2640,
+    lat:34.0703,lon:35.9742,ap:"BEY",icon:"⛷️",
     gradient:"linear-gradient(160deg,#1a0d2e,#3d2080,#6040c0)",accent:"#9980e0",
     tags:["Middle East's Largest Resort","Cedar Mountains","Day Trip From Beirut","All Levels"],
     photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/3/33/Montagnes_Faraya.jpg/1280px-Montagnes_Faraya.jpg",
@@ -752,7 +752,7 @@ const VENUES = [
 
   {id:"ski_oukaimeden",category:"skiing",
     title:"Oukaimeden Ski Resort",location:"High Atlas Mountains, Morocco",
-    lat:31.2082,lon:-7.8600,ap:"RAK",icon:"⛷️",rating:4.61,reviews:1180,
+    lat:31.2082,lon:-7.8600,ap:"RAK",icon:"⛷️",
     gradient:"linear-gradient(160deg,#1a0a00,#4d2a00,#8c5000)",accent:"#cc8844",
     tags:["Africa's Highest Ski Resort","Atlas Mountain Views","Berber Villages","Rope Tow Adventure"],
     photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/c/c7/Oukaimeden_skiing_park%2C_Morocco.jpg/1280px-Oukaimeden_skiing_park%2C_Morocco.jpg",
@@ -761,7 +761,7 @@ const VENUES = [
   {id:"beach_phuquoc",category:"beach",
     title:"Long Beach Phú Quốc",location:"Kiên Giang, Vietnam",
     lat:10.2273,lon:103.9673,ap:"PQC",
-    icon:"🏝️",rating:4.81,reviews:3140,
+    icon:"🏝️",
     gradient:"linear-gradient(160deg,#001e14,#003d28,#006644)",accent:"#44cc88",
     tags:["Sunset West-Facing","Calm Gulf Waters","Island Town","Budget Friendly"],
     photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/a/af/Phu-Quoc-Long-Beach.jpg/1280px-Phu-Quoc-Long-Beach.jpg"},
@@ -769,7 +769,7 @@ const VENUES = [
   {id:"beach_goa",category:"beach",
     title:"Palolem Beach",location:"Goa, India",
     lat:15.0098,lon:74.0233,ap:"GOI",
-    icon:"🏝️",rating:4.79,reviews:4620,
+    icon:"🏝️",
     gradient:"linear-gradient(160deg,#1a0a00,#4d2200,#8c5000)",accent:"#ffaa44",
     tags:["Crescent Bay","Hippie Heritage","Yoga on the Sand","Warm Arabian Sea"],
     photo:"https://images.unsplash.com/photo-1614082242765-7c98ca0f3df3?ixid=M3wxMDA1OTY0fDB8MXxzZWFyY2h8MXx8UGFsb2xlbSUyMEJlYWNoJTIwYmVhY2h8ZW58MXwwfHx8MTc4NjkyNzQ4NHww&ixlib=rb-4.1.0&w=1200&h=900&fit=crop&crop=entropy&auto=format&q=75"},
@@ -777,7 +777,7 @@ const VENUES = [
   {id:"ski_gudauri",category:"skiing",
     title:"Gudauri Ski Resort",location:"Kazbegi Region, Georgia",
     lat:42.4833,lon:44.4833,ap:"TBS",
-    icon:"🏔️",rating:4.73,reviews:2210,
+    icon:"🏔️",
     gradient:"linear-gradient(160deg,#1a0d2e,#3d2080,#6040c0)",accent:"#9980e0",
     tags:["Caucasus Powder","Off-Piste Backcountry","High Altitude","Value Pick"],
     photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/e/ed/Gudauri_Ski_Resort%2C_Gudauri%2C_Georgia_%28Unsplash%29.jpg/1280px-Gudauri_Ski_Resort%2C_Gudauri%2C_Georgia_%28Unsplash%29.jpg",
@@ -786,7 +786,7 @@ const VENUES = [
   {id:"ski_bansko",category:"skiing",
     title:"Bansko Ski Resort",location:"Blagoevgrad, Bulgaria",
     lat:41.8376,lon:23.4886,ap:"SOF",
-    icon:"⛷️",rating:4.68,reviews:3780,
+    icon:"⛷️",
     gradient:"linear-gradient(160deg,#0e1e38,#1a4280,#3272be)",accent:"#72a4d8",
     tags:["Budget Ski Europe","Après-Ski Village","Beginner Friendly","Long Season"],
     photo:"https://images.unsplash.com/photo-1761245466600-81c1dee1218c?ixid=M3wxMDA1OTY0fDB8MXxzZWFyY2h8NHx8QmFuc2tvJTIwU2tpJTIwUmVzb3J0JTIwc2tpJTIwcmVzb3J0fGVufDF8MHx8fDE3ODY5Mjc0OTR8MA&ixlib=rb-4.1.0&w=1200&h=900&fit=crop&crop=entropy&auto=format&q=75",
@@ -801,8 +801,6 @@ const VENUES = [
       "lon": -105.7625,
       "ap": "DEN",
       "icon": "🏔️",
-      "rating": 4.7,
-      "reviews": 1820,
       "gradient": "linear-gradient(160deg,#0f2a4a,#1d5291,#3a7fc1)",
       "accent": "#5b9bd5",
       "tags": [
@@ -823,8 +821,6 @@ const VENUES = [
       "lon": -106.1497,
       "ap": "EGE",
       "icon": "🏔️",
-      "rating": 4.6,
-      "reviews": 1410,
       "gradient": "linear-gradient(160deg,#1a2e1a,#2d5a2d,#5a9e5a)",
       "accent": "#7ab87a",
       "tags": [
@@ -845,8 +841,6 @@ const VENUES = [
       "lon": -120.2356,
       "ap": "RNO",
       "icon": "🏔️",
-      "rating": 4.7,
-      "reviews": 2240,
       "gradient": "linear-gradient(160deg,#0d1e40,#1a4a8a,#3a7ac0)",
       "accent": "#6aa3d4",
       "tags": [
@@ -867,8 +861,6 @@ const VENUES = [
       "lon": -111.6553,
       "ap": "SLC",
       "icon": "🏔️",
-      "rating": 4.8,
-      "reviews": 1980,
       "gradient": "linear-gradient(160deg,#1a3a5c,#2e6bbf,#6db3f2)",
       "accent": "#6db3f2",
       "tags": [
@@ -890,8 +882,6 @@ const VENUES = [
       "lon": -111.5836,
       "ap": "SLC",
       "icon": "🏔️",
-      "rating": 4.6,
-      "reviews": 920,
       "gradient": "linear-gradient(160deg,#1a1a3a,#2d3a6a,#5a6aaa)",
       "accent": "#8898cc",
       "tags": [
@@ -912,8 +902,6 @@ const VENUES = [
       "lon": -111.5919,
       "ap": "SLC",
       "icon": "🏔️",
-      "rating": 4.5,
-      "reviews": 740,
       "gradient": "linear-gradient(160deg,#1a3a5c,#2e6bbf,#6db3f2)",
       "accent": "#6db3f2",
       "tags": [
@@ -934,8 +922,6 @@ const VENUES = [
       "lon": -111.4781,
       "ap": "SLC",
       "icon": "🏔️",
-      "rating": 4.9,
-      "reviews": 2630,
       "gradient": "linear-gradient(160deg,#1a3a5c,#2e6bbf,#6db3f2)",
       "accent": "#6db3f2",
       "tags": [
@@ -956,8 +942,6 @@ const VENUES = [
       "lon": -121.5039,
       "ap": "SEA",
       "icon": "🏔️",
-      "rating": 4.7,
-      "reviews": 980,
       "gradient": "linear-gradient(160deg,#1a3a5c,#2e6bbf,#6db3f2)",
       "accent": "#6db3f2",
       "tags": [
@@ -976,10 +960,8 @@ const VENUES = [
       "location": "Oregon, USA",
       "lat": 43.9786,
       "lon": -121.6884,
-      "ap": "PDX",
+      "ap": "RDM",
       "icon": "🏔️",
-      "rating": 4.6,
-      "reviews": 1120,
       "gradient": "linear-gradient(160deg,#1a3a5c,#2e6bbf,#6db3f2)",
       "accent": "#6db3f2",
       "tags": [
@@ -988,7 +970,7 @@ const VENUES = [
         "Volcanic Views",
         "Pacific NW"
       ],
-      "photo": "https://upload.wikimedia.org/wikipedia/commons/thumb/9/9c/Mt._Bachelor_Ski_Resort%2C_Oregon_%282014%29_-_17.JPG/1280px-Mt._Bachelor_Ski_Resort%2C_Oregon_%282014%29_-_17.JPG",
+      "photo": "https://upload.wikimedia.org/wikipedia/commons/thumb/6/60/Mt._Bachelor%2C_Oregon%2C_early_morning.jpg/1280px-Mt._Bachelor%2C_Oregon%2C_early_morning.jpg",
       "skiPass": "ikon",
     },
     {
@@ -1000,8 +982,6 @@ const VENUES = [
       "lon": -120.3322,
       "ap": "RNO",
       "icon": "🏔️",
-      "rating": 4.5,
-      "reviews": 580,
       "gradient": "linear-gradient(160deg,#1a3a5c,#2e6bbf,#6db3f2)",
       "accent": "#6db3f2",
       "tags": [
@@ -1022,8 +1002,6 @@ const VENUES = [
       "lon": -72.821,
       "ap": "BTV",
       "icon": "🏔️",
-      "rating": 4.5,
-      "reviews": 1640,
       "gradient": "linear-gradient(160deg,#1a3a5c,#2e6bbf,#6db3f2)",
       "accent": "#6db3f2",
       "tags": [
@@ -1044,8 +1022,6 @@ const VENUES = [
       "lon": -71.6231,
       "ap": "BTV",
       "icon": "🏔️",
-      "rating": 4.5,
-      "reviews": 720,
       "gradient": "linear-gradient(160deg,#1a3a5c,#2e6bbf,#6db3f2)",
       "accent": "#6db3f2",
       "tags": [
@@ -1066,8 +1042,6 @@ const VENUES = [
       "lon": -70.8569,
       "ap": "BOS",
       "icon": "🏔️",
-      "rating": 4.5,
-      "reviews": 880,
       "gradient": "linear-gradient(160deg,#1a3a5c,#2e6bbf,#6db3f2)",
       "accent": "#6db3f2",
       "tags": [
@@ -1088,8 +1062,6 @@ const VENUES = [
       "lon": -70.3133,
       "ap": "BOS",
       "icon": "🏔️",
-      "rating": 4.6,
-      "reviews": 690,
       "gradient": "linear-gradient(160deg,#1a3a5c,#2e6bbf,#6db3f2)",
       "accent": "#6db3f2",
       "tags": [
@@ -1110,8 +1082,6 @@ const VENUES = [
       "lon": -118.1958,
       "ap": "YKA",
       "icon": "🏔️",
-      "rating": 4.8,
-      "reviews": 940,
       "gradient": "linear-gradient(160deg,#1a3a5c,#2e6bbf,#6db3f2)",
       "accent": "#6db3f2",
       "tags": [
@@ -1132,8 +1102,6 @@ const VENUES = [
       "lon": -116.1656,
       "ap": "YYC",
       "icon": "🏔️",
-      "rating": 4.8,
-      "reviews": 1880,
       "gradient": "linear-gradient(160deg,#0a2a3a,#1a5a6a,#3a8a9a)",
       "accent": "#60aac0",
       "tags": [
@@ -1154,8 +1122,6 @@ const VENUES = [
       "lon": -123.2058,
       "ap": "YVR",
       "icon": "🏔️",
-      "rating": 4.3,
-      "reviews": 510,
       "gradient": "linear-gradient(160deg,#1a3a5c,#2e6bbf,#6db3f2)",
       "accent": "#6db3f2",
       "tags": [
@@ -1176,8 +1142,6 @@ const VENUES = [
       "lon": 7.7491,
       "ap": "GVA",
       "icon": "🏔️",
-      "rating": 4.9,
-      "reviews": 3120,
       "gradient": "linear-gradient(160deg,#1a3a5c,#2e6bbf,#6db3f2)",
       "accent": "#6db3f2",
       "tags": [
@@ -1197,8 +1161,6 @@ const VENUES = [
       "lon": 8.4006,
       "ap": "ZRH",
       "icon": "🏔️",
-      "rating": 4.6,
-      "reviews": 1240,
       "gradient": "linear-gradient(160deg,#1a3a5c,#2e6bbf,#6db3f2)",
       "accent": "#6db3f2",
       "tags": [
@@ -1220,8 +1182,6 @@ const VENUES = [
       "lon": 7.4833,
       "ap": "GVA",
       "icon": "🏔️",
-      "rating": 4.5,
-      "reviews": 690,
       "gradient": "linear-gradient(160deg,#1a3a5c,#2e6bbf,#6db3f2)",
       "accent": "#6db3f2",
       "tags": [
@@ -1242,8 +1202,6 @@ const VENUES = [
       "lon": 10.2658,
       "ap": "INN",
       "icon": "🏔️",
-      "rating": 4.8,
-      "reviews": 1980,
       "gradient": "linear-gradient(160deg,#1a3a5c,#2e6bbf,#6db3f2)",
       "accent": "#6db3f2",
       "tags": [
@@ -1264,8 +1222,6 @@ const VENUES = [
       "lon": 12.6347,
       "ap": "SZG",
       "icon": "🏔️",
-      "rating": 4.6,
-      "reviews": 1120,
       "gradient": "linear-gradient(160deg,#1a3a5c,#2e6bbf,#6db3f2)",
       "accent": "#6db3f2",
       "tags": [
@@ -1286,8 +1242,6 @@ const VENUES = [
       "lon": 137.8333,
       "ap": "NRT",
       "icon": "🏔️",
-      "rating": 4.7,
-      "reviews": 1340,
       "gradient": "linear-gradient(160deg,#1a3a5c,#2e6bbf,#6db3f2)",
       "accent": "#6db3f2",
       "tags": [
@@ -1308,8 +1262,6 @@ const VENUES = [
       "lon": 142.3833,
       "ap": "CTS",
       "icon": "🏔️",
-      "rating": 4.6,
-      "reviews": 820,
       "gradient": "linear-gradient(160deg,#1a3a5c,#2e6bbf,#6db3f2)",
       "accent": "#6db3f2",
       "tags": [
@@ -1330,8 +1282,6 @@ const VENUES = [
       "lon": 168.7333,
       "ap": "ZQN",
       "icon": "🏔️",
-      "rating": 4.5,
-      "reviews": 620,
       "gradient": "linear-gradient(160deg,#1a3a5c,#2e6bbf,#6db3f2)",
       "accent": "#6db3f2",
       "tags": [
@@ -1352,8 +1302,6 @@ const VENUES = [
       "lon": -70.2517,
       "ap": "SCL",
       "icon": "🏔️",
-      "rating": 4.5,
-      "reviews": 540,
       "gradient": "linear-gradient(160deg,#1a3a5c,#2e6bbf,#6db3f2)",
       "accent": "#6db3f2",
       "tags": [
@@ -1375,8 +1323,6 @@ const VENUES = [
       "lon": -106.5167,
       "ap": "EGE",
       "icon": "🏔️",
-      "rating": 4.8,
-      "reviews": 2160,
       "gradient": "linear-gradient(160deg,#1a3a5c,#2e6bbf,#6db3f2)",
       "accent": "#6db3f2",
       "tags": [
@@ -1397,8 +1343,6 @@ const VENUES = [
       "lon": -111.5083,
       "ap": "SLC",
       "icon": "🏔️",
-      "rating": 4.7,
-      "reviews": 3120,
       "gradient": "linear-gradient(160deg,#1a3a5c,#2e6bbf,#6db3f2)",
       "accent": "#6db3f2",
       "tags": [
@@ -1419,8 +1363,6 @@ const VENUES = [
       "lon": -120.1211,
       "ap": "RNO",
       "icon": "🏔️",
-      "rating": 4.6,
-      "reviews": 1840,
       "gradient": "linear-gradient(160deg,#1a3a5c,#2e6bbf,#6db3f2)",
       "accent": "#6db3f2",
       "tags": [
@@ -1441,8 +1383,6 @@ const VENUES = [
       "lon": -120.0656,
       "ap": "RNO",
       "icon": "🏔️",
-      "rating": 4.7,
-      "reviews": 980,
       "gradient": "linear-gradient(160deg,#1a3a5c,#2e6bbf,#6db3f2)",
       "accent": "#6db3f2",
       "tags": [
@@ -1463,8 +1403,6 @@ const VENUES = [
       "lon": -121.0867,
       "ap": "SEA",
       "icon": "🏔️",
-      "rating": 4.5,
-      "reviews": 840,
       "gradient": "linear-gradient(160deg,#1a3a5c,#2e6bbf,#6db3f2)",
       "accent": "#6db3f2",
       "tags": [
@@ -1485,8 +1423,6 @@ const VENUES = [
       "lon": -72.9211,
       "ap": "ALB",
       "icon": "🏔️",
-      "rating": 4.4,
-      "reviews": 1240,
       "gradient": "linear-gradient(160deg,#1a3a5c,#2e6bbf,#6db3f2)",
       "accent": "#6db3f2",
       "tags": [
@@ -1507,8 +1443,6 @@ const VENUES = [
       "lon": -74.2233,
       "ap": "ALB",
       "icon": "🏔️",
-      "rating": 4.3,
-      "reviews": 1640,
       "gradient": "linear-gradient(160deg,#1a3a5c,#2e6bbf,#6db3f2)",
       "accent": "#6db3f2",
       "tags": [
@@ -1529,8 +1463,6 @@ const VENUES = [
       "lon": -72.0786,
       "ap": "BTV",
       "icon": "🏔️",
-      "rating": 4.5,
-      "reviews": 640,
       "gradient": "linear-gradient(160deg,#1a3a5c,#2e6bbf,#6db3f2)",
       "accent": "#6db3f2",
       "tags": [
@@ -1551,8 +1483,6 @@ const VENUES = [
       "lon": -88.1839,
       "ap": "ORD",
       "icon": "🏔️",
-      "rating": 4.1,
-      "reviews": 540,
       "gradient": "linear-gradient(160deg,#1a3a5c,#2e6bbf,#6db3f2)",
       "accent": "#6db3f2",
       "tags": [
@@ -1573,8 +1503,6 @@ const VENUES = [
       "lon": -92.7842,
       "ap": "MSP",
       "icon": "🏔️",
-      "rating": 4.2,
-      "reviews": 720,
       "gradient": "linear-gradient(160deg,#1a3a5c,#2e6bbf,#6db3f2)",
       "accent": "#6db3f2",
       "tags": [
@@ -1595,8 +1523,6 @@ const VENUES = [
       "lon": -83.6722,
       "ap": "CMH",
       "icon": "🏔️",
-      "rating": 4,
-      "reviews": 380,
       "gradient": "linear-gradient(160deg,#1a3a5c,#2e6bbf,#6db3f2)",
       "accent": "#6db3f2",
       "tags": [
@@ -1617,8 +1543,6 @@ const VENUES = [
       "lon": -77.3672,
       "ap": "PHL",
       "icon": "🏔️",
-      "rating": 4.2,
-      "reviews": 560,
       "gradient": "linear-gradient(160deg,#1a3a5c,#2e6bbf,#6db3f2)",
       "accent": "#6db3f2",
       "tags": [
@@ -1639,8 +1563,6 @@ const VENUES = [
       "lon": -76.9333,
       "ap": "PHL",
       "icon": "🏔️",
-      "rating": 4,
-      "reviews": 410,
       "gradient": "linear-gradient(160deg,#1a3a5c,#2e6bbf,#6db3f2)",
       "accent": "#6db3f2",
       "tags": [
@@ -1661,8 +1583,6 @@ const VENUES = [
       "lon": -77.9072,
       "ap": "PHL",
       "icon": "🏔️",
-      "rating": 4.2,
-      "reviews": 480,
       "gradient": "linear-gradient(160deg,#1a3a5c,#2e6bbf,#6db3f2)",
       "accent": "#6db3f2",
       "tags": [
@@ -1683,8 +1603,6 @@ const VENUES = [
       "lon": -75.5336,
       "ap": "PHL",
       "icon": "🏔️",
-      "rating": 4.1,
-      "reviews": 520,
       "gradient": "linear-gradient(160deg,#1a3a5c,#2e6bbf,#6db3f2)",
       "accent": "#6db3f2",
       "tags": [
@@ -1705,8 +1623,6 @@ const VENUES = [
       "lon": -115.0867,
       "ap": "YYC",
       "icon": "🏔️",
-      "rating": 4.7,
-      "reviews": 1180,
       "gradient": "linear-gradient(160deg,#1a3a5c,#2e6bbf,#6db3f2)",
       "accent": "#6db3f2",
       "tags": [
@@ -1727,8 +1643,6 @@ const VENUES = [
       "lon": -116.0306,
       "ap": "YYC",
       "icon": "🏔️",
-      "rating": 4.5,
-      "reviews": 540,
       "gradient": "linear-gradient(160deg,#1a3a5c,#2e6bbf,#6db3f2)",
       "accent": "#6db3f2",
       "tags": [
@@ -1749,8 +1663,6 @@ const VENUES = [
       "lon": -115.1456,
       "ap": "YYC",
       "icon": "🏔️",
-      "rating": 4.3,
-      "reviews": 420,
       "gradient": "linear-gradient(160deg,#1a3a5c,#2e6bbf,#6db3f2)",
       "accent": "#6db3f2",
       "tags": [
@@ -1771,8 +1683,6 @@ const VENUES = [
       "lon": 7.2289,
       "ap": "GVA",
       "icon": "🏔️",
-      "rating": 4.8,
-      "reviews": 2340,
       "gradient": "linear-gradient(160deg,#1a3a5c,#2e6bbf,#6db3f2)",
       "accent": "#6db3f2",
       "tags": [
@@ -1792,8 +1702,6 @@ const VENUES = [
       "lon": 6.5803,
       "ap": "CMF",
       "icon": "🏔️",
-      "rating": 4.7,
-      "reviews": 2840,
       "gradient": "linear-gradient(160deg,#1a3a5c,#2e6bbf,#6db3f2)",
       "accent": "#6db3f2",
       "tags": [
@@ -1815,8 +1723,6 @@ const VENUES = [
       "lon": 6.5678,
       "ap": "CMF",
       "icon": "🏔️",
-      "rating": 4.7,
-      "reviews": 1860,
       "gradient": "linear-gradient(160deg,#1a3a5c,#2e6bbf,#6db3f2)",
       "accent": "#6db3f2",
       "tags": [
@@ -1837,8 +1743,6 @@ const VENUES = [
       "lon": 6.5331,
       "ap": "CMF",
       "icon": "🏔️",
-      "rating": 4.5,
-      "reviews": 1240,
       "gradient": "linear-gradient(160deg,#1a3a5c,#2e6bbf,#6db3f2)",
       "accent": "#6db3f2",
       "tags": [
@@ -1859,8 +1763,6 @@ const VENUES = [
       "lon": 148.4111,
       "ap": "SYD",
       "icon": "🏔️",
-      "rating": 4.4,
-      "reviews": 780,
       "gradient": "linear-gradient(160deg,#1a3a5c,#2e6bbf,#6db3f2)",
       "accent": "#6db3f2",
       "tags": [
@@ -1882,8 +1784,6 @@ const VENUES = [
       "lon": -63.1031,
       "ap": "AXA",
       "icon": "🏖️",
-      "rating": 4.4,
-      "reviews": 400,
       "gradient": "linear-gradient(160deg,#0066a0,#00a2c5,#7bd5e8)",
       "accent": "#7fd4e5",
       "tags": [
@@ -1901,8 +1801,6 @@ const VENUES = [
       "lon": -63.1483,
       "ap": "AXA",
       "icon": "🏖️",
-      "rating": 4.5,
-      "reviews": 437,
       "gradient": "linear-gradient(160deg,#005c8a,#1e96bf,#7fd4e5)",
       "accent": "#7fd4e5",
       "tags": [
@@ -1920,8 +1818,6 @@ const VENUES = [
       "lon": -59.4528,
       "ap": "BGI",
       "icon": "🏖️",
-      "rating": 4.6,
-      "reviews": 474,
       "gradient": "linear-gradient(160deg,#003a64,#0078a8,#56b7d8)",
       "accent": "#7fd4e5",
       "tags": [
@@ -1939,8 +1835,6 @@ const VENUES = [
       "lon": -59.6442,
       "ap": "BGI",
       "icon": "🏖️",
-      "rating": 4.7,
-      "reviews": 511,
       "gradient": "linear-gradient(160deg,#0a4566,#1b85b0,#6dc7e3)",
       "accent": "#7fd4e5",
       "tags": [
@@ -1958,8 +1852,6 @@ const VENUES = [
       "lon": -59.5219,
       "ap": "BGI",
       "icon": "🏖️",
-      "rating": 4.8,
-      "reviews": 548,
       "gradient": "linear-gradient(160deg,#0066a0,#00a2c5,#7bd5e8)",
       "accent": "#7fd4e5",
       "tags": [
@@ -1977,8 +1869,6 @@ const VENUES = [
       "lon": -81.395,
       "ap": "GCM",
       "icon": "🏖️",
-      "rating": 4.4,
-      "reviews": 585,
       "gradient": "linear-gradient(160deg,#005c8a,#1e96bf,#7fd4e5)",
       "accent": "#7fd4e5",
       "tags": [
@@ -1996,8 +1886,6 @@ const VENUES = [
       "lon": -81.325,
       "ap": "GCM",
       "icon": "🏖️",
-      "rating": 4.5,
-      "reviews": 622,
       "gradient": "linear-gradient(160deg,#003a64,#0078a8,#56b7d8)",
       "accent": "#7fd4e5",
       "tags": [
@@ -2015,8 +1903,6 @@ const VENUES = [
       "lon": -71.79,
       "ap": "PLS",
       "icon": "🏖️",
-      "rating": 4.6,
-      "reviews": 659,
       "gradient": "linear-gradient(160deg,#0a4566,#1b85b0,#6dc7e3)",
       "accent": "#7fd4e5",
       "tags": [
@@ -2034,8 +1920,6 @@ const VENUES = [
       "lon": -72.1986,
       "ap": "PLS",
       "icon": "🏖️",
-      "rating": 4.7,
-      "reviews": 696,
       "gradient": "linear-gradient(160deg,#0066a0,#00a2c5,#7bd5e8)",
       "accent": "#7fd4e5",
       "tags": [
@@ -2053,8 +1937,6 @@ const VENUES = [
       "lon": -64.7592,
       "ap": "STT",
       "icon": "🏖️",
-      "rating": 4.8,
-      "reviews": 733,
       "gradient": "linear-gradient(160deg,#005c8a,#1e96bf,#7fd4e5)",
       "accent": "#7fd4e5",
       "tags": [
@@ -2072,8 +1954,6 @@ const VENUES = [
       "lon": -64.7836,
       "ap": "STT",
       "icon": "🏖️",
-      "rating": 4.4,
-      "reviews": 770,
       "gradient": "linear-gradient(160deg,#003a64,#0078a8,#56b7d8)",
       "accent": "#7fd4e5",
       "tags": [
@@ -2091,8 +1971,6 @@ const VENUES = [
       "lon": -76.3358,
       "ap": "MBJ",
       "icon": "🏖️",
-      "rating": 4.5,
-      "reviews": 807,
       "gradient": "linear-gradient(160deg,#0a4566,#1b85b0,#6dc7e3)",
       "accent": "#7fd4e5",
       "tags": [
@@ -2110,8 +1988,6 @@ const VENUES = [
       "lon": -77.7847,
       "ap": "MBJ",
       "icon": "🏖️",
-      "rating": 4.6,
-      "reviews": 844,
       "gradient": "linear-gradient(160deg,#0066a0,#00a2c5,#7bd5e8)",
       "accent": "#7fd4e5",
       "tags": [
@@ -2129,8 +2005,6 @@ const VENUES = [
       "lon": -69.8794,
       "ap": "AUA",
       "icon": "🏖️",
-      "rating": 4.7,
-      "reviews": 881,
       "gradient": "linear-gradient(160deg,#005c8a,#1e96bf,#7fd4e5)",
       "accent": "#7fd4e5",
       "tags": [
@@ -2148,8 +2022,6 @@ const VENUES = [
       "lon": -70.0533,
       "ap": "AUA",
       "icon": "🏖️",
-      "rating": 4.8,
-      "reviews": 918,
       "gradient": "linear-gradient(160deg,#003a64,#0078a8,#56b7d8)",
       "accent": "#7fd4e5",
       "tags": [
@@ -2167,8 +2039,6 @@ const VENUES = [
       "lon": -61.0653,
       "ap": "UVF",
       "icon": "🏖️",
-      "rating": 4.4,
-      "reviews": 955,
       "gradient": "linear-gradient(160deg,#0a4566,#1b85b0,#6dc7e3)",
       "accent": "#7fd4e5",
       "tags": [
@@ -2186,8 +2056,6 @@ const VENUES = [
       "lon": -60.955,
       "ap": "UVF",
       "icon": "🏖️",
-      "rating": 4.5,
-      "reviews": 992,
       "gradient": "linear-gradient(160deg,#0066a0,#00a2c5,#7bd5e8)",
       "accent": "#7fd4e5",
       "tags": [
@@ -2205,8 +2073,6 @@ const VENUES = [
       "lon": -63.1281,
       "ap": "SXM",
       "icon": "🏖️",
-      "rating": 4.6,
-      "reviews": 1029,
       "gradient": "linear-gradient(160deg,#005c8a,#1e96bf,#7fd4e5)",
       "accent": "#7fd4e5",
       "tags": [
@@ -2224,8 +2090,6 @@ const VENUES = [
       "lon": -63.1136,
       "ap": "SXM",
       "icon": "🏖️",
-      "rating": 4.7,
-      "reviews": 1066,
       "gradient": "linear-gradient(160deg,#003a64,#0078a8,#56b7d8)",
       "accent": "#7fd4e5",
       "tags": [
@@ -2243,8 +2107,6 @@ const VENUES = [
       "lon": -63.1058,
       "ap": "SXM",
       "icon": "🏖️",
-      "rating": 4.8,
-      "reviews": 1103,
       "gradient": "linear-gradient(160deg,#0a4566,#1b85b0,#6dc7e3)",
       "accent": "#7fd4e5",
       "tags": [
@@ -2262,8 +2124,6 @@ const VENUES = [
       "lon": -60.5536,
       "ap": "TAB",
       "icon": "🏖️",
-      "rating": 4.4,
-      "reviews": 1140,
       "gradient": "linear-gradient(160deg,#0066a0,#00a2c5,#7bd5e8)",
       "accent": "#7fd4e5",
       "tags": [
@@ -2281,8 +2141,6 @@ const VENUES = [
       "lon": -60.6614,
       "ap": "TAB",
       "icon": "🏖️",
-      "rating": 4.5,
-      "reviews": 1177,
       "gradient": "linear-gradient(160deg,#005c8a,#1e96bf,#7fd4e5)",
       "accent": "#7fd4e5",
       "tags": [
@@ -2300,8 +2158,6 @@ const VENUES = [
       "lon": -86.9764,
       "ap": "CUN",
       "icon": "🏖️",
-      "rating": 4.6,
-      "reviews": 1214,
       "gradient": "linear-gradient(160deg,#003a64,#0078a8,#56b7d8)",
       "accent": "#7fd4e5",
       "tags": [
@@ -2319,8 +2175,6 @@ const VENUES = [
       "lon": -87.3178,
       "ap": "CUN",
       "icon": "🏖️",
-      "rating": 4.7,
-      "reviews": 1251,
       "gradient": "linear-gradient(160deg,#0a4566,#1b85b0,#6dc7e3)",
       "accent": "#7fd4e5",
       "tags": [
@@ -2338,8 +2192,6 @@ const VENUES = [
       "lon": -86.7406,
       "ap": "CUN",
       "icon": "🏖️",
-      "rating": 4.8,
-      "reviews": 1288,
       "gradient": "linear-gradient(160deg,#0066a0,#00a2c5,#7bd5e8)",
       "accent": "#7fd4e5",
       "tags": [
@@ -2357,8 +2209,6 @@ const VENUES = [
       "lon": -87.4253,
       "ap": "CUN",
       "icon": "🏖️",
-      "rating": 4.4,
-      "reviews": 1325,
       "gradient": "linear-gradient(160deg,#005c8a,#1e96bf,#7fd4e5)",
       "accent": "#7fd4e5",
       "tags": [
@@ -2376,8 +2226,6 @@ const VENUES = [
       "lon": -87.2378,
       "ap": "CUN",
       "icon": "🏖️",
-      "rating": 4.5,
-      "reviews": 1362,
       "gradient": "linear-gradient(160deg,#003a64,#0078a8,#56b7d8)",
       "accent": "#7fd4e5",
       "tags": [
@@ -2395,8 +2243,6 @@ const VENUES = [
       "lon": -105.55,
       "ap": "PVR",
       "icon": "🏖️",
-      "rating": 4.6,
-      "reviews": 1399,
       "gradient": "linear-gradient(160deg,#0a4566,#1b85b0,#6dc7e3)",
       "accent": "#7fd4e5",
       "tags": [
@@ -2414,8 +2260,6 @@ const VENUES = [
       "lon": -105.4664,
       "ap": "PVR",
       "icon": "🏖️",
-      "rating": 4.7,
-      "reviews": 1436,
       "gradient": "linear-gradient(160deg,#0066a0,#00a2c5,#7bd5e8)",
       "accent": "#7fd4e5",
       "tags": [
@@ -2433,8 +2277,6 @@ const VENUES = [
       "lon": -96.55,
       "ap": "HUX",
       "icon": "🏖️",
-      "rating": 4.8,
-      "reviews": 1473,
       "gradient": "linear-gradient(160deg,#005c8a,#1e96bf,#7fd4e5)",
       "accent": "#7fd4e5",
       "tags": [
@@ -2452,8 +2294,6 @@ const VENUES = [
       "lon": -96.5147,
       "ap": "HUX",
       "icon": "🏖️",
-      "rating": 4.4,
-      "reviews": 1510,
       "gradient": "linear-gradient(160deg,#003a64,#0078a8,#56b7d8)",
       "accent": "#7fd4e5",
       "tags": [
@@ -2471,8 +2311,6 @@ const VENUES = [
       "lon": -109.4244,
       "ap": "SJD",
       "icon": "🏖️",
-      "rating": 4.5,
-      "reviews": 1547,
       "gradient": "linear-gradient(160deg,#0a4566,#1b85b0,#6dc7e3)",
       "accent": "#7fd4e5",
       "tags": [
@@ -2490,8 +2328,6 @@ const VENUES = [
       "lon": -85.1614,
       "ap": "SJO",
       "icon": "🏖️",
-      "rating": 4.7,
-      "reviews": 1621,
       "gradient": "linear-gradient(160deg,#005c8a,#1e96bf,#7fd4e5)",
       "accent": "#7fd4e5",
       "tags": [
@@ -2509,8 +2345,6 @@ const VENUES = [
       "lon": -157.6938,
       "ap": "HNL",
       "icon": "🏖️",
-      "rating": 4.8,
-      "reviews": 1658,
       "gradient": "linear-gradient(160deg,#003a64,#0078a8,#56b7d8)",
       "accent": "#7fd4e5",
       "tags": [
@@ -2528,8 +2362,6 @@ const VENUES = [
       "lon": -158.0656,
       "ap": "HNL",
       "icon": "🏖️",
-      "rating": 4.4,
-      "reviews": 1695,
       "gradient": "linear-gradient(160deg,#0a4566,#1b85b0,#6dc7e3)",
       "accent": "#7fd4e5",
       "tags": [
@@ -2547,8 +2379,6 @@ const VENUES = [
       "lon": -156.4453,
       "ap": "OGG",
       "icon": "🏖️",
-      "rating": 4.5,
-      "reviews": 1732,
       "gradient": "linear-gradient(160deg,#0066a0,#00a2c5,#7bd5e8)",
       "accent": "#7fd4e5",
       "tags": [
@@ -2566,8 +2396,6 @@ const VENUES = [
       "lon": -156.4439,
       "ap": "OGG",
       "icon": "🏖️",
-      "rating": 4.6,
-      "reviews": 1769,
       "gradient": "linear-gradient(160deg,#005c8a,#1e96bf,#7fd4e5)",
       "accent": "#7fd4e5",
       "tags": [
@@ -2585,8 +2413,6 @@ const VENUES = [
       "lon": -156.6936,
       "ap": "OGG",
       "icon": "🏖️",
-      "rating": 4.7,
-      "reviews": 1806,
       "gradient": "linear-gradient(160deg,#003a64,#0078a8,#56b7d8)",
       "accent": "#7fd4e5",
       "tags": [
@@ -2604,8 +2430,6 @@ const VENUES = [
       "lon": -117.1839,
       "ap": "SAN",
       "icon": "🏖️",
-      "rating": 4.8,
-      "reviews": 1843,
       "gradient": "linear-gradient(160deg,#0a4566,#1b85b0,#6dc7e3)",
       "accent": "#7fd4e5",
       "tags": [
@@ -2623,8 +2447,6 @@ const VENUES = [
       "lon": -117.2719,
       "ap": "SAN",
       "icon": "🏖️",
-      "rating": 4.4,
-      "reviews": 1880,
       "gradient": "linear-gradient(160deg,#0066a0,#00a2c5,#7bd5e8)",
       "accent": "#7fd4e5",
       "tags": [
@@ -2642,8 +2464,6 @@ const VENUES = [
       "lon": -118.4109,
       "ap": "LAX",
       "icon": "🏖️",
-      "rating": 4.5,
-      "reviews": 1917,
       "gradient": "linear-gradient(160deg,#005c8a,#1e96bf,#7fd4e5)",
       "accent": "#7fd4e5",
       "tags": [
@@ -2661,8 +2481,6 @@ const VENUES = [
       "lon": -121.8175,
       "ap": "SFO",
       "icon": "🏖️",
-      "rating": 4.6,
-      "reviews": 1954,
       "gradient": "linear-gradient(160deg,#003a64,#0078a8,#56b7d8)",
       "accent": "#7fd4e5",
       "tags": [
@@ -2680,8 +2498,6 @@ const VENUES = [
       "lon": 9.67,
       "ap": "CAG",
       "icon": "🏖️",
-      "rating": 4.7,
-      "reviews": 1991,
       "gradient": "linear-gradient(160deg,#0a4566,#1b85b0,#6dc7e3)",
       "accent": "#7fd4e5",
       "tags": [
@@ -2699,8 +2515,6 @@ const VENUES = [
       "lon": 9.3458,
       "ap": "CAG",
       "icon": "🏖️",
-      "rating": 4.8,
-      "reviews": 2028,
       "gradient": "linear-gradient(160deg,#0066a0,#00a2c5,#7bd5e8)",
       "accent": "#7fd4e5",
       "tags": [
@@ -2718,8 +2532,6 @@ const VENUES = [
       "lon": 9.535,
       "ap": "CAG",
       "icon": "🏖️",
-      "rating": 4.4,
-      "reviews": 2065,
       "gradient": "linear-gradient(160deg,#005c8a,#1e96bf,#7fd4e5)",
       "accent": "#7fd4e5",
       "tags": [
@@ -2737,8 +2549,6 @@ const VENUES = [
       "lon": 14.0306,
       "ap": "NAP",
       "icon": "🏖️",
-      "rating": 4.6,
-      "reviews": 2139,
       "gradient": "linear-gradient(160deg,#0a4566,#1b85b0,#6dc7e3)",
       "accent": "#7fd4e5",
       "tags": [
@@ -2756,8 +2566,6 @@ const VENUES = [
       "lon": 14.6022,
       "ap": "NAP",
       "icon": "🏖️",
-      "rating": 4.7,
-      "reviews": 2176,
       "gradient": "linear-gradient(160deg,#0066a0,#00a2c5,#7bd5e8)",
       "accent": "#7fd4e5",
       "tags": [
@@ -2775,8 +2583,6 @@ const VENUES = [
       "lon": 13.4683,
       "ap": "TPS",
       "icon": "🏖️",
-      "rating": 4.8,
-      "reviews": 2213,
       "gradient": "linear-gradient(160deg,#005c8a,#1e96bf,#7fd4e5)",
       "accent": "#7fd4e5",
       "tags": [
@@ -2794,8 +2600,6 @@ const VENUES = [
       "lon": 7.4067,
       "ap": "NCE",
       "icon": "🏖️",
-      "rating": 4.4,
-      "reviews": 2250,
       "gradient": "linear-gradient(160deg,#003a64,#0078a8,#56b7d8)",
       "accent": "#7fd4e5",
       "tags": [
@@ -2813,8 +2617,6 @@ const VENUES = [
       "lon": 7.3622,
       "ap": "NCE",
       "icon": "🏖️",
-      "rating": 4.5,
-      "reviews": 2287,
       "gradient": "linear-gradient(160deg,#0a4566,#1b85b0,#6dc7e3)",
       "accent": "#7fd4e5",
       "tags": [
@@ -2832,8 +2634,6 @@ const VENUES = [
       "lon": 7.3408,
       "ap": "NCE",
       "icon": "🏖️",
-      "rating": 4.6,
-      "reviews": 2324,
       "gradient": "linear-gradient(160deg,#0066a0,#00a2c5,#7bd5e8)",
       "accent": "#7fd4e5",
       "tags": [
@@ -2851,8 +2651,6 @@ const VENUES = [
       "lon": 1.2375,
       "ap": "IBZ",
       "icon": "🏖️",
-      "rating": 4.7,
-      "reviews": 2361,
       "gradient": "linear-gradient(160deg,#005c8a,#1e96bf,#7fd4e5)",
       "accent": "#7fd4e5",
       "tags": [
@@ -2870,8 +2668,6 @@ const VENUES = [
       "lon": 1.2161,
       "ap": "IBZ",
       "icon": "🏖️",
-      "rating": 4.8,
-      "reviews": 2398,
       "gradient": "linear-gradient(160deg,#003a64,#0078a8,#56b7d8)",
       "accent": "#7fd4e5",
       "tags": [
@@ -2889,8 +2685,6 @@ const VENUES = [
       "lon": 1.2547,
       "ap": "IBZ",
       "icon": "🏖️",
-      "rating": 4.4,
-      "reviews": 2435,
       "gradient": "linear-gradient(160deg,#0a4566,#1b85b0,#6dc7e3)",
       "accent": "#7fd4e5",
       "tags": [
@@ -2908,8 +2702,6 @@ const VENUES = [
       "lon": 4.0911,
       "ap": "MAH",
       "icon": "🏖️",
-      "rating": 4.5,
-      "reviews": 2472,
       "gradient": "linear-gradient(160deg,#0066a0,#00a2c5,#7bd5e8)",
       "accent": "#7fd4e5",
       "tags": [
@@ -2927,8 +2719,6 @@ const VENUES = [
       "lon": 4.0078,
       "ap": "MAH",
       "icon": "🏖️",
-      "rating": 4.6,
-      "reviews": 2509,
       "gradient": "linear-gradient(160deg,#005c8a,#1e96bf,#7fd4e5)",
       "accent": "#7fd4e5",
       "tags": [
@@ -2946,8 +2736,6 @@ const VENUES = [
       "lon": 1.4011,
       "ap": "IBZ",
       "icon": "🏖️",
-      "rating": 4.7,
-      "reviews": 2546,
       "gradient": "linear-gradient(160deg,#003a64,#0078a8,#56b7d8)",
       "accent": "#7fd4e5",
       "tags": [
@@ -2965,8 +2753,6 @@ const VENUES = [
       "lon": 1.4233,
       "ap": "IBZ",
       "icon": "🏖️",
-      "rating": 4.8,
-      "reviews": 2583,
       "gradient": "linear-gradient(160deg,#0a4566,#1b85b0,#6dc7e3)",
       "accent": "#7fd4e5",
       "tags": [
@@ -2984,8 +2770,6 @@ const VENUES = [
       "lon": 3.19,
       "ap": "PMI",
       "icon": "🏖️",
-      "rating": 4.4,
-      "reviews": 2620,
       "gradient": "linear-gradient(160deg,#0066a0,#00a2c5,#7bd5e8)",
       "accent": "#7fd4e5",
       "tags": [
@@ -3003,8 +2787,6 @@ const VENUES = [
       "lon": 2.7853,
       "ap": "PMI",
       "icon": "🏖️",
-      "rating": 4.5,
-      "reviews": 2657,
       "gradient": "linear-gradient(160deg,#005c8a,#1e96bf,#7fd4e5)",
       "accent": "#7fd4e5",
       "tags": [
@@ -3022,8 +2804,6 @@ const VENUES = [
       "lon": -8.5256,
       "ap": "FAO",
       "icon": "🏖️",
-      "rating": 4.6,
-      "reviews": 2694,
       "gradient": "linear-gradient(160deg,#003a64,#0078a8,#56b7d8)",
       "accent": "#7fd4e5",
       "tags": [
@@ -3041,8 +2821,6 @@ const VENUES = [
       "lon": -8.17,
       "ap": "FAO",
       "icon": "🏖️",
-      "rating": 4.7,
-      "reviews": 2731,
       "gradient": "linear-gradient(160deg,#0a4566,#1b85b0,#6dc7e3)",
       "accent": "#7fd4e5",
       "tags": [
@@ -3060,8 +2838,6 @@ const VENUES = [
       "lon": -8.5375,
       "ap": "FAO",
       "icon": "🏖️",
-      "rating": 4.8,
-      "reviews": 2768,
       "gradient": "linear-gradient(160deg,#0066a0,#00a2c5,#7bd5e8)",
       "accent": "#7fd4e5",
       "tags": [
@@ -3079,8 +2855,6 @@ const VENUES = [
       "lon": 16.1322,
       "ap": "SPU",
       "icon": "🏖️",
-      "rating": 4.4,
-      "reviews": 405,
       "gradient": "linear-gradient(160deg,#005c8a,#1e96bf,#7fd4e5)",
       "accent": "#7fd4e5",
       "tags": [
@@ -3098,8 +2872,6 @@ const VENUES = [
       "lon": 16.9189,
       "ap": "SPU",
       "icon": "🏖️",
-      "rating": 4.5,
-      "reviews": 442,
       "gradient": "linear-gradient(160deg,#003a64,#0078a8,#56b7d8)",
       "accent": "#7fd4e5",
       "tags": [
@@ -3117,8 +2889,6 @@ const VENUES = [
       "lon": 18.3213,
       "ap": "DBV",
       "icon": "🏖️",
-      "rating": 4.6,
-      "reviews": 479,
       "gradient": "linear-gradient(160deg,#0a4566,#1b85b0,#6dc7e3)",
       "accent": "#7fd4e5",
       "tags": [
@@ -3136,8 +2906,6 @@ const VENUES = [
       "lon": 25.3725,
       "ap": "JNX",
       "icon": "🏖️",
-      "rating": 4.7,
-      "reviews": 516,
       "gradient": "linear-gradient(160deg,#0066a0,#00a2c5,#7bd5e8)",
       "accent": "#7fd4e5",
       "tags": [
@@ -3155,8 +2923,6 @@ const VENUES = [
       "lon": 25.4131,
       "ap": "JNX",
       "icon": "🏖️",
-      "rating": 4.8,
-      "reviews": 553,
       "gradient": "linear-gradient(160deg,#005c8a,#1e96bf,#7fd4e5)",
       "accent": "#7fd4e5",
       "tags": [
@@ -3174,8 +2940,6 @@ const VENUES = [
       "lon": 28.1825,
       "ap": "RHO",
       "icon": "🏖️",
-      "rating": 4.4,
-      "reviews": 590,
       "gradient": "linear-gradient(160deg,#003a64,#0078a8,#56b7d8)",
       "accent": "#7fd4e5",
       "tags": [
@@ -3193,8 +2957,6 @@ const VENUES = [
       "lon": 24.4536,
       "ap": "MLO",
       "icon": "🏖️",
-      "rating": 4.5,
-      "reviews": 627,
       "gradient": "linear-gradient(160deg,#0a4566,#1b85b0,#6dc7e3)",
       "accent": "#7fd4e5",
       "tags": [
@@ -3212,8 +2974,6 @@ const VENUES = [
       "lon": 25.3658,
       "ap": "JTR",
       "icon": "🏖️",
-      "rating": 4.6,
-      "reviews": 664,
       "gradient": "linear-gradient(160deg,#0066a0,#00a2c5,#7bd5e8)",
       "accent": "#7fd4e5",
       "tags": [
@@ -3231,8 +2991,6 @@ const VENUES = [
       "lon": 25.475,
       "ap": "JTR",
       "icon": "🏖️",
-      "rating": 4.7,
-      "reviews": 701,
       "gradient": "linear-gradient(160deg,#005c8a,#1e96bf,#7fd4e5)",
       "accent": "#7fd4e5",
       "tags": [
@@ -3250,8 +3008,6 @@ const VENUES = [
       "lon": 25.3372,
       "ap": "JMK",
       "icon": "🏖️",
-      "rating": 4.8,
-      "reviews": 738,
       "gradient": "linear-gradient(160deg,#003a64,#0078a8,#56b7d8)",
       "accent": "#7fd4e5",
       "tags": [
@@ -3269,8 +3025,6 @@ const VENUES = [
       "lon": 25.3997,
       "ap": "JMK",
       "icon": "🏖️",
-      "rating": 4.4,
-      "reviews": 775,
       "gradient": "linear-gradient(160deg,#0a4566,#1b85b0,#6dc7e3)",
       "accent": "#7fd4e5",
       "tags": [
@@ -3288,8 +3042,6 @@ const VENUES = [
       "lon": 29.3536,
       "ap": "DLM",
       "icon": "🏖️",
-      "rating": 4.5,
-      "reviews": 812,
       "gradient": "linear-gradient(160deg,#0066a0,#00a2c5,#7bd5e8)",
       "accent": "#7fd4e5",
       "tags": [
@@ -3307,8 +3059,6 @@ const VENUES = [
       "lon": 28.6175,
       "ap": "DLM",
       "icon": "🏖️",
-      "rating": 4.6,
-      "reviews": 849,
       "gradient": "linear-gradient(160deg,#005c8a,#1e96bf,#7fd4e5)",
       "accent": "#7fd4e5",
       "tags": [
@@ -3326,8 +3076,6 @@ const VENUES = [
       "lon": 98.2972,
       "ap": "HKT",
       "icon": "🏖️",
-      "rating": 4.7,
-      "reviews": 886,
       "gradient": "linear-gradient(160deg,#003a64,#0078a8,#56b7d8)",
       "accent": "#7fd4e5",
       "tags": [
@@ -3345,8 +3093,6 @@ const VENUES = [
       "lon": 98.295,
       "ap": "HKT",
       "icon": "🏖️",
-      "rating": 4.8,
-      "reviews": 923,
       "gradient": "linear-gradient(160deg,#0a4566,#1b85b0,#6dc7e3)",
       "accent": "#7fd4e5",
       "tags": [
@@ -3364,8 +3110,6 @@ const VENUES = [
       "lon": 98.2967,
       "ap": "HKT",
       "icon": "🏖️",
-      "rating": 4.4,
-      "reviews": 960,
       "gradient": "linear-gradient(160deg,#0066a0,#00a2c5,#7bd5e8)",
       "accent": "#7fd4e5",
       "tags": [
@@ -3383,8 +3127,6 @@ const VENUES = [
       "lon": 98.2625,
       "ap": "HKT",
       "icon": "🏖️",
-      "rating": 4.5,
-      "reviews": 997,
       "gradient": "linear-gradient(160deg,#005c8a,#1e96bf,#7fd4e5)",
       "accent": "#7fd4e5",
       "tags": [
@@ -3402,8 +3144,6 @@ const VENUES = [
       "lon": 98.3056,
       "ap": "HKT",
       "icon": "🏖️",
-      "rating": 4.6,
-      "reviews": 1034,
       "gradient": "linear-gradient(160deg,#003a64,#0078a8,#56b7d8)",
       "accent": "#7fd4e5",
       "tags": [
@@ -3421,8 +3161,6 @@ const VENUES = [
       "lon": 98.8255,
       "ap": "KBV",
       "icon": "🏖️",
-      "rating": 4.7,
-      "reviews": 1071,
       "gradient": "linear-gradient(160deg,#0a4566,#1b85b0,#6dc7e3)",
       "accent": "#7fd4e5",
       "tags": [
@@ -3440,8 +3178,6 @@ const VENUES = [
       "lon": 98.8378,
       "ap": "KBV",
       "icon": "🏖️",
-      "rating": 4.8,
-      "reviews": 1108,
       "gradient": "linear-gradient(160deg,#0066a0,#00a2c5,#7bd5e8)",
       "accent": "#7fd4e5",
       "tags": [
@@ -3459,8 +3195,6 @@ const VENUES = [
       "lon": 100.0517,
       "ap": "USM",
       "icon": "🏖️",
-      "rating": 4.4,
-      "reviews": 1145,
       "gradient": "linear-gradient(160deg,#005c8a,#1e96bf,#7fd4e5)",
       "accent": "#7fd4e5",
       "tags": [
@@ -3478,8 +3212,6 @@ const VENUES = [
       "lon": 100.0644,
       "ap": "USM",
       "icon": "🏖️",
-      "rating": 4.5,
-      "reviews": 1182,
       "gradient": "linear-gradient(160deg,#003a64,#0078a8,#56b7d8)",
       "accent": "#7fd4e5",
       "tags": [
@@ -3497,8 +3229,6 @@ const VENUES = [
       "lon": 104.0436,
       "ap": "PQC",
       "icon": "🏖️",
-      "rating": 4.6,
-      "reviews": 1219,
       "gradient": "linear-gradient(160deg,#0a4566,#1b85b0,#6dc7e3)",
       "accent": "#7fd4e5",
       "tags": [
@@ -3516,8 +3246,6 @@ const VENUES = [
       "lon": 104.0289,
       "ap": "PQC",
       "icon": "🏖️",
-      "rating": 4.7,
-      "reviews": 1256,
       "gradient": "linear-gradient(160deg,#0066a0,#00a2c5,#7bd5e8)",
       "accent": "#7fd4e5",
       "tags": [
@@ -3535,8 +3263,6 @@ const VENUES = [
       "lon": 108.2456,
       "ap": "DAD",
       "icon": "🏖️",
-      "rating": 4.8,
-      "reviews": 1293,
       "gradient": "linear-gradient(160deg,#005c8a,#1e96bf,#7fd4e5)",
       "accent": "#7fd4e5",
       "tags": [
@@ -3554,8 +3280,6 @@ const VENUES = [
       "lon": 108.3878,
       "ap": "DAD",
       "icon": "🏖️",
-      "rating": 4.4,
-      "reviews": 1330,
       "gradient": "linear-gradient(160deg,#003a64,#0078a8,#56b7d8)",
       "accent": "#7fd4e5",
       "tags": [
@@ -3573,8 +3297,6 @@ const VENUES = [
       "lon": 115.1057,
       "ap": "DPS",
       "icon": "🏖️",
-      "rating": 4.5,
-      "reviews": 1367,
       "gradient": "linear-gradient(160deg,#0a4566,#1b85b0,#6dc7e3)",
       "accent": "#7fd4e5",
       "tags": [
@@ -3592,8 +3314,6 @@ const VENUES = [
       "lon": 115.17,
       "ap": "DPS",
       "icon": "🏖️",
-      "rating": 4.6,
-      "reviews": 1404,
       "gradient": "linear-gradient(160deg,#0066a0,#00a2c5,#7bd5e8)",
       "accent": "#7fd4e5",
       "tags": [
@@ -3611,8 +3331,6 @@ const VENUES = [
       "lon": 115.1322,
       "ap": "DPS",
       "icon": "🏖️",
-      "rating": 4.7,
-      "reviews": 1441,
       "gradient": "linear-gradient(160deg,#005c8a,#1e96bf,#7fd4e5)",
       "accent": "#7fd4e5",
       "tags": [
@@ -3630,8 +3348,6 @@ const VENUES = [
       "lon": 115.1244,
       "ap": "DPS",
       "icon": "🏖️",
-      "rating": 4.8,
-      "reviews": 1478,
       "gradient": "linear-gradient(160deg,#003a64,#0078a8,#56b7d8)",
       "accent": "#7fd4e5",
       "tags": [
@@ -3649,8 +3365,6 @@ const VENUES = [
       "lon": 116.3122,
       "ap": "LOP",
       "icon": "🏖️",
-      "rating": 4.4,
-      "reviews": 1515,
       "gradient": "linear-gradient(160deg,#0a4566,#1b85b0,#6dc7e3)",
       "accent": "#7fd4e5",
       "tags": [
@@ -3668,8 +3382,6 @@ const VENUES = [
       "lon": 116.6042,
       "ap": "LOP",
       "icon": "🏖️",
-      "rating": 4.5,
-      "reviews": 1552,
       "gradient": "linear-gradient(160deg,#0066a0,#00a2c5,#7bd5e8)",
       "accent": "#7fd4e5",
       "tags": [
@@ -3687,8 +3399,6 @@ const VENUES = [
       "lon": 119.4042,
       "ap": "ENI",
       "icon": "🏖️",
-      "rating": 4.6,
-      "reviews": 1589,
       "gradient": "linear-gradient(160deg,#005c8a,#1e96bf,#7fd4e5)",
       "accent": "#7fd4e5",
       "tags": [
@@ -3706,8 +3416,6 @@ const VENUES = [
       "lon": 119.3997,
       "ap": "ENI",
       "icon": "🏖️",
-      "rating": 4.7,
-      "reviews": 1626,
       "gradient": "linear-gradient(160deg,#003a64,#0078a8,#56b7d8)",
       "accent": "#7fd4e5",
       "tags": [
@@ -3725,8 +3433,6 @@ const VENUES = [
       "lon": 121.9203,
       "ap": "MPH",
       "icon": "🏖️",
-      "rating": 4.8,
-      "reviews": 1663,
       "gradient": "linear-gradient(160deg,#0a4566,#1b85b0,#6dc7e3)",
       "accent": "#7fd4e5",
       "tags": [
@@ -3744,8 +3450,6 @@ const VENUES = [
       "lon": 121.9117,
       "ap": "MPH",
       "icon": "🏖️",
-      "rating": 4.4,
-      "reviews": 1700,
       "gradient": "linear-gradient(160deg,#0066a0,#00a2c5,#7bd5e8)",
       "accent": "#7fd4e5",
       "tags": [
@@ -3763,8 +3467,6 @@ const VENUES = [
       "lon": 80.2497,
       "ap": "CMB",
       "icon": "🏖️",
-      "rating": 4.5,
-      "reviews": 1737,
       "gradient": "linear-gradient(160deg,#005c8a,#1e96bf,#7fd4e5)",
       "accent": "#7fd4e5",
       "tags": [
@@ -3782,8 +3484,6 @@ const VENUES = [
       "lon": 80.1014,
       "ap": "CMB",
       "icon": "🏖️",
-      "rating": 4.6,
-      "reviews": 1774,
       "gradient": "linear-gradient(160deg,#003a64,#0078a8,#56b7d8)",
       "accent": "#7fd4e5",
       "tags": [
@@ -3801,8 +3501,6 @@ const VENUES = [
       "lon": 73.74,
       "ap": "GOI",
       "icon": "🏖️",
-      "rating": 4.7,
-      "reviews": 1811,
       "gradient": "linear-gradient(160deg,#0a4566,#1b85b0,#6dc7e3)",
       "accent": "#7fd4e5",
       "tags": [
@@ -3820,8 +3518,6 @@ const VENUES = [
       "lon": 73.7553,
       "ap": "GOI",
       "icon": "🏖️",
-      "rating": 4.8,
-      "reviews": 1848,
       "gradient": "linear-gradient(160deg,#0066a0,#00a2c5,#7bd5e8)",
       "accent": "#7fd4e5",
       "tags": [
@@ -3839,8 +3535,6 @@ const VENUES = [
       "lon": 73.74,
       "ap": "GOI",
       "icon": "🏖️",
-      "rating": 4.4,
-      "reviews": 1885,
       "gradient": "linear-gradient(160deg,#005c8a,#1e96bf,#7fd4e5)",
       "accent": "#7fd4e5",
       "tags": [
@@ -3858,8 +3552,6 @@ const VENUES = [
       "lon": 72.795,
       "ap": "MLE",
       "icon": "🏖️",
-      "rating": 4.5,
-      "reviews": 1922,
       "gradient": "linear-gradient(160deg,#003a64,#0078a8,#56b7d8)",
       "accent": "#7fd4e5",
       "tags": [
@@ -3877,8 +3569,6 @@ const VENUES = [
       "lon": 73.4264,
       "ap": "MLE",
       "icon": "🏖️",
-      "rating": 4.6,
-      "reviews": 1959,
       "gradient": "linear-gradient(160deg,#0a4566,#1b85b0,#6dc7e3)",
       "accent": "#7fd4e5",
       "tags": [
@@ -3896,8 +3586,6 @@ const VENUES = [
       "lon": 58.6311,
       "ap": "MCT",
       "icon": "🏖️",
-      "rating": 4.7,
-      "reviews": 1996,
       "gradient": "linear-gradient(160deg,#0066a0,#00a2c5,#7bd5e8)",
       "accent": "#7fd4e5",
       "tags": [
@@ -3915,8 +3603,6 @@ const VENUES = [
       "lon": 151.2742,
       "ap": "SYD",
       "icon": "🏖️",
-      "rating": 4.8,
-      "reviews": 2033,
       "gradient": "linear-gradient(160deg,#005c8a,#1e96bf,#7fd4e5)",
       "accent": "#7fd4e5",
       "tags": [
@@ -3934,8 +3620,6 @@ const VENUES = [
       "lon": 151.2856,
       "ap": "SYD",
       "icon": "🏖️",
-      "rating": 4.4,
-      "reviews": 2070,
       "gradient": "linear-gradient(160deg,#003a64,#0078a8,#56b7d8)",
       "accent": "#7fd4e5",
       "tags": [
@@ -3953,8 +3637,6 @@ const VENUES = [
       "lon": 151.2664,
       "ap": "SYD",
       "icon": "🏖️",
-      "rating": 4.5,
-      "reviews": 2107,
       "gradient": "linear-gradient(160deg,#0a4566,#1b85b0,#6dc7e3)",
       "accent": "#7fd4e5",
       "tags": [
@@ -3972,8 +3654,6 @@ const VENUES = [
       "lon": 151.2697,
       "ap": "SYD",
       "icon": "🏖️",
-      "rating": 4.6,
-      "reviews": 2144,
       "gradient": "linear-gradient(160deg,#0066a0,#00a2c5,#7bd5e8)",
       "accent": "#7fd4e5",
       "tags": [
@@ -3991,8 +3671,6 @@ const VENUES = [
       "lon": 151.3253,
       "ap": "SYD",
       "icon": "🏖️",
-      "rating": 4.7,
-      "reviews": 2181,
       "gradient": "linear-gradient(160deg,#005c8a,#1e96bf,#7fd4e5)",
       "accent": "#7fd4e5",
       "tags": [
@@ -4010,8 +3688,6 @@ const VENUES = [
       "lon": 151.2581,
       "ap": "SYD",
       "icon": "🏖️",
-      "rating": 4.8,
-      "reviews": 2218,
       "gradient": "linear-gradient(160deg,#003a64,#0078a8,#56b7d8)",
       "accent": "#7fd4e5",
       "tags": [
@@ -4029,8 +3705,6 @@ const VENUES = [
       "lon": 149.0533,
       "ap": "PPP",
       "icon": "🏖️",
-      "rating": 4.4,
-      "reviews": 2255,
       "gradient": "linear-gradient(160deg,#0a4566,#1b85b0,#6dc7e3)",
       "accent": "#7fd4e5",
       "tags": [
@@ -4048,8 +3722,6 @@ const VENUES = [
       "lon": 148.8689,
       "ap": "PPP",
       "icon": "🏖️",
-      "rating": 4.5,
-      "reviews": 2292,
       "gradient": "linear-gradient(160deg,#0066a0,#00a2c5,#7bd5e8)",
       "accent": "#7fd4e5",
       "tags": [
@@ -4067,8 +3739,6 @@ const VENUES = [
       "lon": 177.3667,
       "ap": "NAN",
       "icon": "🏖️",
-      "rating": 4.6,
-      "reviews": 2329,
       "gradient": "linear-gradient(160deg,#005c8a,#1e96bf,#7fd4e5)",
       "accent": "#7fd4e5",
       "tags": [
@@ -4086,8 +3756,6 @@ const VENUES = [
       "lon": 177.1167,
       "ap": "NAN",
       "icon": "🏖️",
-      "rating": 4.7,
-      "reviews": 2366,
       "gradient": "linear-gradient(160deg,#003a64,#0078a8,#56b7d8)",
       "accent": "#7fd4e5",
       "tags": [
@@ -4105,8 +3773,6 @@ const VENUES = [
       "lon": 177.5667,
       "ap": "NAN",
       "icon": "🏖️",
-      "rating": 4.8,
-      "reviews": 2403,
       "gradient": "linear-gradient(160deg,#0a4566,#1b85b0,#6dc7e3)",
       "accent": "#7fd4e5",
       "tags": [
@@ -4124,8 +3790,6 @@ const VENUES = [
       "lon": -159.7392,
       "ap": "AIT",
       "icon": "🏖️",
-      "rating": 4.4,
-      "reviews": 2440,
       "gradient": "linear-gradient(160deg,#0066a0,#00a2c5,#7bd5e8)",
       "accent": "#7fd4e5",
       "tags": [
@@ -4143,8 +3807,6 @@ const VENUES = [
       "lon": 57.5478,
       "ap": "MRU",
       "icon": "🏖️",
-      "rating": 4.5,
-      "reviews": 2477,
       "gradient": "linear-gradient(160deg,#005c8a,#1e96bf,#7fd4e5)",
       "accent": "#7fd4e5",
       "tags": [
@@ -4162,8 +3824,6 @@ const VENUES = [
       "lon": 57.3128,
       "ap": "MRU",
       "icon": "🏖️",
-      "rating": 4.6,
-      "reviews": 2514,
       "gradient": "linear-gradient(160deg,#003a64,#0078a8,#56b7d8)",
       "accent": "#7fd4e5",
       "tags": [
@@ -4181,8 +3841,6 @@ const VENUES = [
       "lon": 57.3631,
       "ap": "MRU",
       "icon": "🏖️",
-      "rating": 4.7,
-      "reviews": 2551,
       "gradient": "linear-gradient(160deg,#0a4566,#1b85b0,#6dc7e3)",
       "accent": "#7fd4e5",
       "tags": [
@@ -4200,8 +3858,6 @@ const VENUES = [
       "lon": 57.7783,
       "ap": "MRU",
       "icon": "🏖️",
-      "rating": 4.8,
-      "reviews": 2588,
       "gradient": "linear-gradient(160deg,#0066a0,#00a2c5,#7bd5e8)",
       "accent": "#7fd4e5",
       "tags": [
@@ -4219,8 +3875,6 @@ const VENUES = [
       "lon": 55.7,
       "ap": "PRI",
       "icon": "🏖️",
-      "rating": 4.4,
-      "reviews": 2625,
       "gradient": "linear-gradient(160deg,#005c8a,#1e96bf,#7fd4e5)",
       "accent": "#7fd4e5",
       "tags": [
@@ -4238,8 +3892,6 @@ const VENUES = [
       "lon": 55.7392,
       "ap": "PRI",
       "icon": "🏖️",
-      "rating": 4.5,
-      "reviews": 2662,
       "gradient": "linear-gradient(160deg,#003a64,#0078a8,#56b7d8)",
       "accent": "#7fd4e5",
       "tags": [
@@ -4257,8 +3909,6 @@ const VENUES = [
       "lon": 55.4297,
       "ap": "SEZ",
       "icon": "🏖️",
-      "rating": 4.6,
-      "reviews": 2699,
       "gradient": "linear-gradient(160deg,#0a4566,#1b85b0,#6dc7e3)",
       "accent": "#7fd4e5",
       "tags": [
@@ -4276,8 +3926,6 @@ const VENUES = [
       "lon": 55.8294,
       "ap": "SEZ",
       "icon": "🏖️",
-      "rating": 4.7,
-      "reviews": 2736,
       "gradient": "linear-gradient(160deg,#0066a0,#00a2c5,#7bd5e8)",
       "accent": "#7fd4e5",
       "tags": [
@@ -4295,8 +3943,6 @@ const VENUES = [
       "lon": 39.2942,
       "ap": "ZNZ",
       "icon": "🏖️",
-      "rating": 4.8,
-      "reviews": 2773,
       "gradient": "linear-gradient(160deg,#005c8a,#1e96bf,#7fd4e5)",
       "accent": "#7fd4e5",
       "tags": [
@@ -4314,8 +3960,6 @@ const VENUES = [
       "lon": 39.3667,
       "ap": "ZNZ",
       "icon": "🏖️",
-      "rating": 4.4,
-      "reviews": 410,
       "gradient": "linear-gradient(160deg,#003a64,#0078a8,#56b7d8)",
       "accent": "#7fd4e5",
       "tags": [
@@ -4333,8 +3977,6 @@ const VENUES = [
       "lon": 39.5333,
       "ap": "ZNZ",
       "icon": "🏖️",
-      "rating": 4.5,
-      "reviews": 447,
       "gradient": "linear-gradient(160deg,#0a4566,#1b85b0,#6dc7e3)",
       "accent": "#7fd4e5",
       "tags": [
@@ -4352,8 +3994,6 @@ const VENUES = [
       "lon": 39.5478,
       "ap": "ZNZ",
       "icon": "🏖️",
-      "rating": 4.6,
-      "reviews": 484,
       "gradient": "linear-gradient(160deg,#0066a0,#00a2c5,#7bd5e8)",
       "accent": "#7fd4e5",
       "tags": [
@@ -4371,8 +4011,6 @@ const VENUES = [
       "lon": 40.0197,
       "ap": "MBA",
       "icon": "🏖️",
-      "rating": 4.7,
-      "reviews": 521,
       "gradient": "linear-gradient(160deg,#005c8a,#1e96bf,#7fd4e5)",
       "accent": "#7fd4e5",
       "tags": [
@@ -4390,8 +4028,6 @@ const VENUES = [
     "lon": 168.95,
     "ap": "ZQN",
     "icon": "🏔️",
-    "rating": 4.6,
-    "reviews": 1180,
     "gradient": "linear-gradient(160deg,#1a3a5c,#2e6bbf,#6db3f2)",
     "accent": "#6db3f2",
     "tags": [
@@ -4411,8 +4047,6 @@ const VENUES = [
     "lon": 171.53,
     "ap": "CHC",
     "icon": "🎿",
-    "rating": 4.5,
-    "reviews": 940,
     "gradient": "linear-gradient(160deg,#0a1a3a,#1a3a6e,#3a6ebf)",
     "accent": "#90caf9",
     "tags": [
@@ -4432,8 +4066,6 @@ const VENUES = [
     "lon": 147.28,
     "ap": "MEL",
     "icon": "⛷️",
-    "rating": 4.4,
-    "reviews": 1320,
     "gradient": "linear-gradient(160deg,#0d1b35,#1a3a7a,#3a6ac4)",
     "accent": "#7eb3e8",
     "tags": [
@@ -4453,8 +4085,6 @@ const VENUES = [
     "lon": 146.44,
     "ap": "MEL",
     "icon": "⛷️",
-    "rating": 4.3,
-    "reviews": 1510,
     "gradient": "linear-gradient(160deg,#0d1b35,#1a3c7c,#2e68c2)",
     "accent": "#82b4e8",
     "tags": [
@@ -4474,8 +4104,6 @@ const VENUES = [
     "lon": 147.13,
     "ap": "MEL",
     "icon": "⛷️",
-    "rating": 4.4,
-    "reviews": 870,
     "gradient": "linear-gradient(160deg,#0a1828,#1a3870,#2e66be)",
     "accent": "#78ace4",
     "tags": [
@@ -4495,8 +4123,6 @@ const VENUES = [
     "lon": 148.33,
     "ap": "CBR",
     "icon": "🏔️",
-    "rating": 4.2,
-    "reviews": 410,
     "gradient": "linear-gradient(160deg,#0d1c36,#1a3c7a,#3068c4)",
     "accent": "#76aedf",
     "tags": [
@@ -4516,8 +4142,6 @@ const VENUES = [
     "lon": -71.4,
     "ap": "SCL",
     "icon": "⛷️",
-    "rating": 4.6,
-    "reviews": 760,
     "gradient": "linear-gradient(160deg,#0a1a30,#1a3870,#2e66c0)",
     "accent": "#74aadc",
     "tags": [
@@ -4537,8 +4161,6 @@ const VENUES = [
     "lon": -70.28,
     "ap": "SCL",
     "icon": "🏔️",
-    "rating": 4.5,
-    "reviews": 690,
     "gradient": "linear-gradient(160deg,#0c1a34,#1a3878,#2e64c0)",
     "accent": "#72a8dc",
     "tags": [
@@ -4558,8 +4180,6 @@ const VENUES = [
     "lon": -70.3,
     "ap": "SCL",
     "icon": "⛷️",
-    "rating": 4.3,
-    "reviews": 880,
     "gradient": "linear-gradient(160deg,#0d1c38,#1a3e7c,#2a6abf)",
     "accent": "#7aacdc",
     "tags": [
@@ -4579,8 +4199,6 @@ const VENUES = [
     "lon": -71.58,
     "ap": "ZCO",
     "icon": "🏔️",
-    "rating": 4.7,
-    "reviews": 350,
     "gradient": "linear-gradient(160deg,#0e1c38,#1a3e7e,#2e6cbe)",
     "accent": "#78aada",
     "tags": [
@@ -4600,8 +4218,6 @@ const VENUES = [
     "lon": -71.44,
     "ap": "BRC",
     "icon": "⛷️",
-    "rating": 4.6,
-    "reviews": 1420,
     "gradient": "linear-gradient(160deg,#1a3a5c,#2e6bbf,#6db3f2)",
     "accent": "#6db3f2",
     "tags": [
@@ -4621,8 +4237,6 @@ const VENUES = [
     "lon": -70.08,
     "ap": "MDZ",
     "icon": "🏔️",
-    "rating": 4.7,
-    "reviews": 980,
     "gradient": "linear-gradient(160deg,#0a1a3a,#1a3a6e,#3a6ebf)",
     "accent": "#90caf9",
     "tags": [
@@ -4642,8 +4256,6 @@ const VENUES = [
     "lon": -71.3,
     "ap": "CPC",
     "icon": "⛷️",
-    "rating": 4.4,
-    "reviews": 520,
     "gradient": "linear-gradient(160deg,#0d1b35,#1a3a7a,#3a6ac4)",
     "accent": "#7eb3e8",
     "tags": [
@@ -4663,8 +4275,6 @@ const VENUES = [
     "lon": -71.05,
     "ap": "NQN",
     "icon": "🏔️",
-    "rating": 4.2,
-    "reviews": 280,
     "gradient": "linear-gradient(160deg,#0d1b35,#1a3c7c,#2e68c2)",
     "accent": "#82b4e8",
     "tags": [
@@ -4678,42 +4288,42 @@ const VENUES = [
   {id:"beach_sveti_stefan", category:"beach",
     title:"Sveti Stefan Riviera", location:"Budva, Montenegro",
     lat:42.2741, lon:18.8937, ap:"TGD",
-    icon:"🏖️", rating:4.82, reviews:1140,
+    icon:"🏖️",
     gradient:"linear-gradient(160deg,#0a2e1a,#1a5c3a,#2e9c6a)",
     accent:"#5ec494", tags:["Adriatic Riviera","Historic Island","Pebble Beach","Crystal Clear Water"],
     photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/8/83/Sveti_Stefan_beach.JPG/1280px-Sveti_Stefan_beach.JPG"},
   {id:"beach_okinawa", category:"beach",
     title:"Emerald Beach Okinawa", location:"Naha, Japan",
     lat:26.6995, lon:127.8784, ap:"OKA",
-    icon:"🏖️", rating:4.85, reviews:2480,
+    icon:"🏖️",
     gradient:"linear-gradient(160deg,#003333,#006666,#00aaaa)",
     accent:"#33ddcc", tags:["Subtropical Japan","Coral Reef","Ultra-Clear Water","Island Culture"],
     photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/3/38/Okinawa_Ocean_Expo_Park_Emerald_Beach_hdsr_Vlux5_06.jpg/1280px-Okinawa_Ocean_Expo_Park_Emerald_Beach_hdsr_Vlux5_06.jpg"},
   {id:"beach_cape_verde", category:"beach",
     title:"Santa Maria Beach", location:"Sal Island, Cape Verde",
     lat:16.597, lon:-22.9005, ap:"SID",
-    icon:"🏖️", rating:4.80, reviews:1860,
+    icon:"🏖️",
     gradient:"linear-gradient(160deg,#1a1a00,#4a4400,#8a7a00)",
     accent:"#d4c060", tags:["Trade Winds","Year-Round Sun","Kitesurfing Mecca","Atlantic Islands"],
     photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/4/4c/Sal_cape_verde_santa_maria_-_panoramio.jpg/1280px-Sal_cape_verde_santa_maria_-_panoramio.jpg"},
   {id:"beach_fuerteventura", category:"beach",
     title:"Corralejo Beach", location:"Fuerteventura, Canary Islands",
     lat:28.737, lon:-13.866, ap:"FUE",
-    icon:"🏖️", rating:4.83, reviews:3120,
+    icon:"🏖️",
     gradient:"linear-gradient(160deg,#2a1800,#6a4000,#c47a00)",
     accent:"#f0b040", tags:["White Sand Dunes","Year-Round Warm","Windsurfing","European Gem"],
     photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/0/0d/Corralejo_Beach_Fuerteventura_%2833210974814%29.jpg/1280px-Corralejo_Beach_Fuerteventura_%2833210974814%29.jpg"},
   {id:"beach_djerba", category:"beach",
     title:"Djerba Sidi Mahrez", location:"Djerba, Tunisia",
     lat:33.784, lon:10.987, ap:"DJE",
-    icon:"🏖️", rating:4.76, reviews:1420,
+    icon:"🏖️",
     gradient:"linear-gradient(160deg,#1a0a00,#4a2400,#8a5a00)",
     accent:"#d49050", tags:["North Africa","Roman History","Flat Turquoise Sea","Budget Pick"],
     photo:"https://images.unsplash.com/photo-1468413253725-0d5181091126?w=800&h=600&fit=crop"},
   {id:"beach_cape_cod", category:"beach",
     title:"Race Point Beach", location:"Provincetown, Massachusetts",
     lat:42.0648, lon:-70.2490, ap:"BOS",
-    icon:"🏖️", rating:4.88, reviews:3240,
+    icon:"🏖️",
     gradient:"linear-gradient(160deg,#001428,#003060,#0060a0)",
     accent:"#60b0e0",
     tags:["Cape Cod National Seashore","Classic New England Summer","Whale Watch Gateway","BOS Weekend Escape"],
@@ -4721,7 +4331,7 @@ const VENUES = [
   {id:"beach_hamptons", category:"beach",
     title:"Cooper's Beach", location:"Southampton, New York",
     lat:40.8728, lon:-72.3937, ap:"JFK",
-    icon:"🏖️", rating:4.86, reviews:2180,
+    icon:"🏖️",
     gradient:"linear-gradient(160deg,#001020,#002040,#004080)",
     accent:"#40a0d0",
     tags:["Hamptons","Pristine Atlantic Shore","NYC Weekend Escape","Peak Summer Scene"],
@@ -4729,7 +4339,7 @@ const VENUES = [
   {id:"beach_luquillo", category:"beach",
     title:"Luquillo Beach", location:"Luquillo, Puerto Rico",
     lat:18.3746, lon:-65.7169, ap:"SJU",
-    icon:"🏖️", rating:4.85, reviews:1840,
+    icon:"🏖️",
     gradient:"linear-gradient(160deg,#001c10,#003828,#006848)",
     accent:"#30c070",
     tags:["US Territory No Passport","El Yunque Rainforest Backdrop","Caribbean Water","Direct All East Coast Hubs"],
@@ -4744,7 +4354,7 @@ const VENUES = [
   {id:"asbury-park-beach-nj", category:"beach",
     title:"Asbury Park Beach", location:"New Jersey, USA",
     lat:40.2204, lon:-73.9957, ap:"EWR",
-    icon:"🏖️", rating:4.72, reviews:6800,
+    icon:"🏖️",
     gradient:"linear-gradient(160deg,#001828,#003050,#005080)",
     accent:"#4090c0",
     tags:["NYC Day Trip","Boardwalk Revival","Atlantic Waves","Music Scene"],
@@ -4754,7 +4364,7 @@ const VENUES = [
   {id:"flamenco-beach-culebra", category:"beach",
     title:"Flamenco Beach", location:"Culebra, Puerto Rico",
     lat:18.3121, lon:-65.3041, ap:"SJU",
-    icon:"🏖️", rating:4.96, reviews:11200,
+    icon:"🏖️",
     gradient:"linear-gradient(160deg,#002040,#004080,#0070c0)",
     accent:"#40a8e0",
     tags:["Caribbean Turquoise","Ranked US Best Beach","Car-Free Island","Snorkeling Reefs"],
@@ -4764,7 +4374,7 @@ const VENUES = [
   {id:"zuma-beach-malibu", category:"beach",
     title:"Zuma Beach Malibu", location:"Malibu, California",
     lat:34.0195, lon:-118.8222, ap:"LAX",
-    icon:"🌊", rating:4.84, reviews:14600,
+    icon:"🌊",
     gradient:"linear-gradient(160deg,#001830,#003060,#005090)",
     accent:"#3c9ed0",
     tags:["Pacific Coast Highway","Pacific Sunsets","Surf Break","Canyon Hiking Access"],
@@ -4775,7 +4385,7 @@ const VENUES = [
   {id:"clifton-fourth-beach-cpt", category:"beach",
     title:"Clifton Fourth Beach", location:"Cape Town, South Africa",
     lat:-33.9414, lon:18.3794, ap:"CPT",
-    icon:"🏖️", rating:4.91, reviews:18400,
+    icon:"🏖️",
     gradient:"linear-gradient(160deg,#001828,#003850,#006888)",
     accent:"#30a0c8",
     tags:["Table Mountain Backdrop","White Sand","Year-Round","Boulders Penguins Nearby"],
@@ -4786,7 +4396,7 @@ const VENUES = [
   {id:"ipanema-rio", category:"beach",
     title:"Ipanema Beach", location:"Rio de Janeiro, Brazil",
     lat:-22.9863, lon:-43.2044, ap:"GIG",
-    icon:"🏝️", rating:4.88, reviews:28400,
+    icon:"🏝️",
     gradient:"linear-gradient(160deg,#001830,#003060,#005898)",
     accent:"#42a2d8",
     tags:["Iconic Urban Beach","Year-Round Sun","Sunset Caipirinha Scene","Sugarloaf Views"],
@@ -4800,7 +4410,7 @@ const VENUES = [
   {id:"big-sky-montana", category:"skiing",
     title:"Big Sky Resort", location:"Big Sky, Montana, USA",
     lat:45.2851, lon:-111.4013, ap:"BZN",
-    icon:"🏔️", rating:4.93, reviews:2640,
+    icon:"🏔️",
     gradient:"linear-gradient(160deg,#0a1e30,#1a3c60,#2a5a90)",
     accent:"#70a8d8", tags:["Biggest Skiing USA","Lone Peak Aerial Tram","Low Crowds","IKON Pass"],
     photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/4/4f/Big_Sky_resort.jpg/1280px-Big_Sky_resort.jpg", skiPass:"ikon"},
@@ -4808,7 +4418,7 @@ const VENUES = [
   {id:"south-beach-miami", category:"beach",
     title:"South Beach", location:"Miami Beach, Florida, USA",
     lat:25.7907, lon:-80.1300, ap:"MIA",
-    icon:"🏖️", rating:4.83, reviews:21400,
+    icon:"🏖️",
     gradient:"linear-gradient(160deg,#001a2e,#003060,#005898)",
     accent:"#40a0e0", tags:["Art Deco Boardwalk","Atlantic Waves","Year-Round Sun","Nightlife District"],
     photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/b/b6/MiamiSouthBeachPanoramaEdit.jpg/1280px-MiamiSouthBeachPanoramaEdit.jpg"},
@@ -4816,7 +4426,7 @@ const VENUES = [
   {id:"cancun-beach", category:"beach",
     title:"Cancún Beach", location:"Cancún, Quintana Roo, Mexico",
     lat:21.1619, lon:-86.8515, ap:"CUN",
-    icon:"🌊", rating:4.82, reviews:19800,
+    icon:"🌊",
     gradient:"linear-gradient(160deg,#001820,#003848,#006880)",
     accent:"#30b8d8", tags:["Caribbean Sea","Hotel Zone","Direct USA Flights","Cenote Day Trips"],
     photo:"https://images.unsplash.com/photo-1602088113235-229c19758e9f?ixid=M3wxMDA1OTY0fDB8MXxzZWFyY2h8MXx8Q2FuY3VuJTIwQmVhY2glMjBiZWFjaHxlbnwxfDB8fHwxNzg2NTgzOTQ4fDA&ixlib=rb-4.1.0&w=1200&h=900&fit=crop&crop=entropy&auto=format&q=75"},
@@ -4825,7 +4435,7 @@ const VENUES = [
   {id:"arugam-bay-sl", category:"beach",
     title:"Arugam Bay", location:"Eastern Province, Sri Lanka",
     lat:6.8400, lon:81.8300, ap:"CMB",
-    icon:"🏖️", rating:4.86, reviews:9400,
+    icon:"🏖️",
     gradient:"linear-gradient(160deg,#003322,#006644,#009966)",
     accent:"#33cc88",
     tags:["East Coast Dry Season","Point Surf Break","Laid-Back Village","July Peak"],
@@ -4833,7 +4443,7 @@ const VENUES = [
   {id:"essaouira-beach", category:"beach",
     title:"Essaouira Beach", location:"Essaouira, Morocco",
     lat:31.5085, lon:-9.7595, ap:"RAK",
-    icon:"🏖️", rating:4.79, reviews:7200,
+    icon:"🏖️",
     gradient:"linear-gradient(160deg,#001a33,#003366,#004c99)",
     accent:"#4499cc",
     tags:["Atlantic Windsurf Capital","Blue Boat Harbor","Medina UNESCO","July Trade Winds"],
@@ -4841,7 +4451,7 @@ const VENUES = [
   {id:"les-deux-alpes-fr", category:"skiing",
     title:"Les Deux Alpes", location:"Isère, France",
     lat:45.0167, lon:6.1167, ap:"CMF",
-    icon:"🏔️", rating:4.72, reviews:2140,
+    icon:"🏔️",
     gradient:"linear-gradient(160deg,#1c3a5f,#1f67ab,#5aaeeb)",
     accent:"#5aaeeb",
     tags:["July Glacier Skiing","Snowpark","Expert Terrain","3600m Summit"],
@@ -4850,7 +4460,7 @@ const VENUES = [
   {id:"saas-fee-ch", category:"skiing",
     title:"Saas-Fee", location:"Valais, Switzerland",
     lat:46.1077, lon:7.9287, ap:"ZRH",
-    icon:"🏔️", rating:4.84, reviews:3120,
+    icon:"🏔️",
     gradient:"linear-gradient(160deg,#1a3a5c,#1e5fa8,#8bc4f0)",
     accent:"#8bc4f0",
     tags:["Year-Round Glacier","3500m Altitude","Car-Free Village","Fee Glacier"],
@@ -4859,7 +4469,7 @@ const VENUES = [
   {id:"st-moritz-ch", category:"skiing",
     title:"St. Moritz", location:"Graubünden, Switzerland",
     lat:46.4975, lon:9.8373, ap:"ZRH",
-    icon:"🏔️", rating:4.91, reviews:3580,
+    icon:"🏔️",
     gradient:"linear-gradient(160deg,#1a1a3a,#2e3a8a,#5a7abf)",
     accent:"#b0bec5",
     tags:["Luxury Alpine Resort","Corvatsch Summer Glacier","2 Olympics Host","3303m Peak"],
@@ -4870,7 +4480,7 @@ const VENUES = [
   {id:"las-teresitas-tfe", category:"beach",
     title:"Las Teresitas Beach", location:"Santa Cruz de Tenerife, Canary Islands",
     lat:28.5100, lon:-16.1500, ap:"TFS",
-    icon:"🏖️", rating:4.82, reviews:11400,
+    icon:"🏖️",
     gradient:"linear-gradient(160deg,#1a0a00,#3a2000,#6a4000)",
     accent:"#d4a060",
     tags:["Saharan Sand Imported","Calm Natural Bay","Anaga Mountains Backdrop","Year-Round Sun"],
@@ -4878,7 +4488,7 @@ const VENUES = [
   {id:"elafonissi-beach-chq", category:"beach",
     title:"Elafonissi Beach", location:"Chania, Crete, Greece",
     lat:35.2667, lon:23.5333, ap:"CHQ",
-    icon:"🏝️", rating:4.89, reviews:18200,
+    icon:"🏝️",
     gradient:"linear-gradient(160deg,#001a2e,#003a6a,#0060a0)",
     accent:"#f0b0c0",
     tags:["Pink-Tinted Sand","Shallow Pink Lagoon","Most Searched Greek Beach","Wild Southwest Crete"],
@@ -4886,7 +4496,7 @@ const VENUES = [
   {id:"beach_poipu", category:"beach",
     title:"Poipu Beach", location:"Kauai, Hawaii",
     lat:21.8753, lon:-159.4685, ap:"LIH",
-    icon:"🏖️", rating:4.94, reviews:9800,
+    icon:"🏖️",
     gradient:"linear-gradient(160deg,#002244,#004488,#0077cc)",
     accent:"#33bbff",
     tags:["Horseshoe Bay","Monk Seal Sanctuary","Year-Round Sun","World-Class Snorkeling"],
@@ -4896,7 +4506,7 @@ const VENUES = [
   {id:"beach_tamarindo", category:"beach", title:"Tamarindo Beach",
     location:"Guanacaste, Costa Rica",
     lat:10.2990, lon:-85.8348, ap:"LIR",
-    icon:"🏖️", rating:4.87, reviews:14800,
+    icon:"🏖️",
     gradient:"linear-gradient(160deg,#002200,#005500,#008800)",
     accent:"#44cc66",
     tags:["Surf Town Vibes","Howler Monkeys","Year-Round Sun","Dry Season Sep-Apr"],
@@ -4905,7 +4515,7 @@ const VENUES = [
   {id:"beach_puerto_escondido", category:"beach", title:"Puerto Escondido",
     location:"Oaxaca, Mexico",
     lat:15.8667, lon:-97.0667, ap:"OAX",
-    icon:"🏖️", rating:4.89, reviews:11600,
+    icon:"🏖️",
     gradient:"linear-gradient(160deg,#1a0a00,#3d1a00,#6b3000)",
     accent:"#ff9933",
     tags:["Mexican Pipeline","Surf Culture","Mezcal & Seafood","Bohemian"],
@@ -4914,7 +4524,7 @@ const VENUES = [
   {id:"beach_lanzarote", category:"beach", title:"Papagayo Beach",
     location:"Lanzarote, Canary Islands, Spain",
     lat:28.8446, lon:-13.8239, ap:"ACE",
-    icon:"🏖️", rating:4.91, reviews:9200,
+    icon:"🏖️",
     gradient:"linear-gradient(160deg,#1a0f00,#3d2200,#7a4400)",
     accent:"#ffaa33",
     tags:["Volcanic Landscape","Year-Round Warmth","Volcanic Black Sand","EU Paradise"],
@@ -4923,7 +4533,7 @@ const VENUES = [
   {id:"beach_gold_coast", category:"beach", title:"Surfers Paradise",
     location:"Gold Coast, Queensland, Australia",
     lat:-28.0023, lon:153.4145, ap:"OOL",
-    icon:"🏖️", rating:4.85, reviews:18900,
+    icon:"🏖️",
     gradient:"linear-gradient(160deg,#001a33,#003366,#0055aa)",
     accent:"#33aaff",
     tags:["Iconic Skyline","World-Class Surf","Nightlife","Theme Parks"],
@@ -4932,7 +4542,7 @@ const VENUES = [
   {id:"beach_agadir", category:"beach", title:"Agadir Beach",
     location:"Souss-Massa, Morocco",
     lat:30.4278, lon:-9.5981, ap:"AGA",
-    icon:"🏖️", rating:4.82, reviews:13400,
+    icon:"🏖️",
     gradient:"linear-gradient(160deg,#1a0a00,#3d2200,#804400)",
     accent:"#ee9922",
     tags:["Saharan Sun","Year-Round Beach","Surf in Winter","North Africa"],
@@ -4943,7 +4553,7 @@ const VENUES = [
     title:"Temae Beach, Moorea",
     location:"Moorea, French Polynesia",
     lat:-17.5012, lon:-149.7651, ap:"PPT",
-    icon:"🏝️", rating:4.96, reviews:8400,
+    icon:"🏝️",
     gradient:"linear-gradient(160deg,#001a33,#003d66,#0066aa)",
     accent:"#33ccee",
     tags:["Crystal Lagoon","Overwater Bungalows","Cook's Bay Views","World's Most Beautiful Island"],
@@ -4953,7 +4563,7 @@ const VENUES = [
     title:"Cascais Beach",
     location:"Cascais, Lisbon Region, Portugal",
     lat:38.6981, lon:-9.4192, ap:"LIS",
-    icon:"🏖️", rating:4.83, reviews:14200,
+    icon:"🏖️",
     gradient:"linear-gradient(160deg,#001a33,#003d8a,#0055cc)",
     accent:"#ffcc33",
     tags:["Portuguese Riviera","30 Min from Lisbon","Estoril Casino Nearby","Year-Round Mild"],
@@ -4963,7 +4573,7 @@ const VENUES = [
     title:"Biarritz Grande Plage",
     location:"Biarritz, Pyrénées-Atlantiques, France",
     lat:43.4833, lon:-1.5606, ap:"BIQ",
-    icon:"🏖️", rating:4.87, reviews:17800,
+    icon:"🏖️",
     gradient:"linear-gradient(160deg,#001033,#002266,#0044aa)",
     accent:"#66bbee",
     tags:["Surf Capital France","Belle Époque Grandeur","Basque Country","Atlantic Waves"],
@@ -4973,7 +4583,7 @@ const VENUES = [
     title:"Porto de Galinhas",
     location:"Ipojuca, Pernambuco, Brazil",
     lat:-8.7003, lon:-35.0115, ap:"REC",
-    icon:"🏝️", rating:4.94, reviews:21600,
+    icon:"🏝️",
     gradient:"linear-gradient(160deg,#1a0500,#3d1000,#7a2200)",
     accent:"#ff7722",
     tags:["Natural Pools in Reef","Jangada Boat Rides","Voted Best Beach Brazil","Transparent Water"],
@@ -4983,7 +4593,7 @@ const VENUES = [
     title:"Malapascua Island",
     location:"Cebu, Philippines",
     lat:11.3280, lon:124.1128, ap:"CEB",
-    icon:"🏝️", rating:4.91, reviews:6800,
+    icon:"🏝️",
     gradient:"linear-gradient(160deg,#001a22,#003344,#005566)",
     accent:"#33ddcc",
     tags:["Thresher Shark Dives","Pristine Reef","White Sand Bounty Beach","Remote Island Escape"],
@@ -4994,7 +4604,7 @@ const VENUES = [
     title:"Capri Marina Piccola",
     location:"Capri Island, Campania, Italy",
     lat:40.5462, lon:14.2320, ap:"NAP",
-    icon:"🏝️", rating:4.94, reviews:19400,
+    icon:"🏝️",
     gradient:"linear-gradient(160deg,#001a22,#003344,#005566)",
     accent:"#33eecc",
     tags:["Blue Grotto Island","Faraglioni Rock Stacks","Dolce Vita Escape","Capri Town Cliffside"],
@@ -5004,7 +4614,7 @@ const VENUES = [
     title:"Ilha de Tavira",
     location:"Tavira, Algarve, Portugal",
     lat:37.1070, lon:-7.6430, ap:"FAO",
-    icon:"🏖️", rating:4.91, reviews:11200,
+    icon:"🏖️",
     gradient:"linear-gradient(160deg,#001a33,#003366,#005599)",
     accent:"#ffcc33",
     tags:["Barrier Island","Flat Calm Lagoon","Roman Heritage Town","Algarve Hidden Gem"],
@@ -5014,7 +4624,7 @@ const VENUES = [
     title:"Villasimius Coast",
     location:"Villasimius, Southern Sardinia, Italy",
     lat:39.1147, lon:9.5108, ap:"CAG",
-    icon:"🏝️", rating:4.93, reviews:16800,
+    icon:"🏝️",
     gradient:"linear-gradient(160deg,#002244,#004488,#0077cc)",
     accent:"#33bbff",
     tags:["Caribbean Sardinia","Turquoise Lagoons","Pellicano Park","Kite & Wind Surf"],
@@ -5024,7 +4634,7 @@ const VENUES = [
     title:"San Vito Lo Capo",
     location:"Trapani Province, Sicily, Italy",
     lat:38.1742, lon:12.7326, ap:"TPS",
-    icon:"🏖️", rating:4.96, reviews:24600,
+    icon:"🏖️",
     gradient:"linear-gradient(160deg,#001833,#003366,#0066aa)",
     accent:"#55ddff",
     tags:["Italy's #1 Beach","Cous Cous Festival","Zingaro Nature Reserve","Limestone Headland"],
@@ -5034,7 +4644,7 @@ const VENUES = [
     title:"Budva Riviera",
     location:"Budva, Montenegro",
     lat:42.2819, lon:18.8377, ap:"TGD",
-    icon:"🏖️", rating:4.87, reviews:13800,
+    icon:"🏖️",
     gradient:"linear-gradient(160deg,#001a22,#003344,#004466)",
     accent:"#66ccee",
     tags:["Adriatic Party Scene","Old Town Walls","20 Riviera Beaches","Montenegro's Ibiza"],
@@ -5048,7 +4658,7 @@ const VENUES = [
     title:"Jericoacoara Beach",
     location:"Ceará, Brazil",
     lat:-2.7972, lon:-40.5127, ap:"FOR",
-    icon:"🏖️", rating:4.93, reviews:18600,
+    icon:"🏖️",
     gradient:"linear-gradient(160deg,#001a3a,#003466,#005599)",
     accent:"#ffcc44",
     tags:["Kite & Wind Capital","Sunsetter Dune","Lagoa do Paraíso","Brazil's Most Bohemian Beach"],
@@ -5058,7 +4668,7 @@ const VENUES = [
     title:"Pipa Beach",
     location:"Rio Grande do Norte, Brazil",
     lat:-6.2282, lon:-35.0537, ap:"NAT",
-    icon:"🐬", rating:4.91, reviews:14200,
+    icon:"🐬",
     gradient:"linear-gradient(160deg,#001833,#003066,#0055aa)",
     accent:"#33ddff",
     tags:["Dolphin Bay","Madeiro Cliff Beach","Bohemian Village","Red-Sand Cliffs"],
@@ -5068,7 +4678,7 @@ const VENUES = [
     title:"Cartagena de Indias Beaches",
     location:"Bolívar, Colombia",
     lat:10.3910, lon:-75.4794, ap:"CTG",
-    icon:"🏝️", rating:4.88, reviews:22400,
+    icon:"🏝️",
     gradient:"linear-gradient(160deg,#1a0a00,#3a1c00,#604020)",
     accent:"#ffaa33",
     tags:["UNESCO Walled City","Caribbean Gateway","Bocagrande Strip","Colombia's Crown Jewel"],
@@ -5078,7 +4688,7 @@ const VENUES = [
     title:"Tayrona National Park",
     location:"Magdalena, Colombia",
     lat:11.3170, lon:-73.9100, ap:"SMR",
-    icon:"🌿", rating:4.95, reviews:19800,
+    icon:"🌿",
     gradient:"linear-gradient(160deg,#001a00,#003300,#005500)",
     accent:"#66ff88",
     tags:["Jungle Meets Caribbean","La Piscina Natural Pool","Howler Monkey Mornings","UNESCO Biosphere"],
@@ -5088,7 +4698,7 @@ const VENUES = [
     title:"Galápagos Islands",
     location:"Galápagos Province, Ecuador",
     lat:-0.5396, lon:-90.3186, ap:"GPS",
-    icon:"🐢", rating:4.97, reviews:8900,
+    icon:"🐢",
     gradient:"linear-gradient(160deg,#001a2a,#003344,#005566)",
     accent:"#44eebb",
     tags:["Sea Lions on the Beach","Marine Iguanas","Charles Darwin Legacy","UNESCO World Heritage"],
@@ -5096,7 +4706,7 @@ const VENUES = [
   {id:"praia-camilo-lagos", category:"beach",
     title:"Praia do Camilo", location:"Lagos, Algarve, Portugal",
     lat:37.0778, lon:-8.6710, ap:"FAO",
-    icon:"🏖️", rating:4.89, reviews:2340,
+    icon:"🏖️",
     gradient:"linear-gradient(160deg,#0a1a38,#1a3a70,#2468b8)",
     accent:"#70b8e8",
     tags:["Sea Stacks","Hidden Cove","Wooden Staircase","Western Algarve"],
@@ -5104,7 +4714,7 @@ const VENUES = [
   {id:"nusa-penida-bali", category:"beach",
     title:"Nusa Penida", location:"Nusa Penida Island, Bali, Indonesia",
     lat:-8.7272, lon:115.5444, ap:"DPS",
-    icon:"🏝️", rating:4.86, reviews:4120,
+    icon:"🏝️",
     gradient:"linear-gradient(160deg,#0a2a1a,#1a5838,#2e8058)",
     accent:"#5cbc8a",
     tags:["Kelingking Cliff","Manta Snorkeling","Island Escape","Instagram Landmark"],
@@ -5112,7 +4722,7 @@ const VENUES = [
   {id:"gili-trawangan", category:"beach",
     title:"Gili Trawangan", location:"West Lombok, Indonesia",
     lat:-8.3500, lon:116.0353, ap:"DPS",
-    icon:"🏝️", rating:4.80, reviews:5670,
+    icon:"🏝️",
     gradient:"linear-gradient(160deg,#0a1e32,#1a4868,#2888b0)",
     accent:"#5ab2d8",
     tags:["No Cars","Turtle Snorkeling","Beach Bars","Island Hopping"],
@@ -5121,7 +4731,7 @@ const VENUES = [
   {id:"trysil-norway", category:"skiing",
     title:"Trysil", location:"Innlandet, Norway",
     lat:61.3147, lon:12.0736, ap:"OSL",
-    icon:"🎿", rating:4.72, reviews:2140,
+    icon:"🎿",
     gradient:"linear-gradient(160deg,#0d1a2e,#1a3560,#2860a8)",
     accent:"#6898d8",
     tags:["Norway's Largest Resort","Family Friendly","70+ Runs","Village Ski-In/Out"],
@@ -5130,7 +4740,7 @@ const VENUES = [
   {id:"camps-bay-cpt", category:"beach",
     title:"Camps Bay Beach", location:"Cape Town, South Africa",
     lat:-33.9503, lon:18.3774, ap:"CPT",
-    icon:"🏖️", rating:4.78, reviews:6720,
+    icon:"🏖️",
     gradient:"linear-gradient(160deg,#0a1a30,#1a3a68,#2870b8)",
     accent:"#68b0e0",
     tags:["Sunset Strip","Mountain Backdrop","Beachfront Restaurants","Cape Town Spring"],
@@ -5138,7 +4748,7 @@ const VENUES = [
   {id:"perhentian-islands-my", category:"beach",
     title:"Perhentian Islands", location:"Terengganu, Malaysia",
     lat:5.9059, lon:102.7055, ap:"KUL",
-    icon:"🏝️", rating:4.83, reviews:3890,
+    icon:"🏝️",
     gradient:"linear-gradient(160deg,#0a2010,#1a5028,#288850)",
     accent:"#58c880",
     tags:["Sea Turtles","Coral Reef","Budget Paradise","Snorkeling"],
@@ -5146,7 +4756,7 @@ const VENUES = [
   {id:"nusa-lembongan-bali", category:"beach",
     title:"Nusa Lembongan", location:"Klungkung, Bali, Indonesia",
     lat:-8.6781, lon:115.4536, ap:"DPS",
-    icon:"🏄", rating:4.74, reviews:5230,
+    icon:"🏄",
     gradient:"linear-gradient(160deg,#0a1e20,#1a4848,#288080)",
     accent:"#58c0b8",
     tags:["No Cars","Surf Breaks","Yoga Retreat","Island Escape"],
@@ -5154,7 +4764,7 @@ const VENUES = [
   {id:"portofino-riviera-it", category:"beach",
     title:"Portofino Riviera", location:"Liguria, Italy",
     lat:44.3035, lon:9.2097, ap:"NCE",
-    icon:"⚓", rating:4.85, reviews:9140,
+    icon:"⚓",
     gradient:"linear-gradient(160deg,#0a1a20,#1a3a48,#2a6068)",
     accent:"#68c0c0",
     tags:["Pastel Fishing Village","Olive Groves","Crystal Water","No Mass Tourism"],
@@ -5163,7 +4773,7 @@ const VENUES = [
   {id:"sierra-nevada-es", category:"skiing",
     title:"Sierra Nevada", location:"Granada, Spain",
     lat:37.0939, lon:-3.3985, ap:"AGP",
-    icon:"🎿", rating:4.68, reviews:3840,
+    icon:"🎿",
     gradient:"linear-gradient(160deg,#1a0e2e,#3a2060,#6040a8)",
     accent:"#b090e0",
     tags:["Southernmost EU Ski","Mediterranean Views","2100-3300m","Snow & Sun"],
@@ -5172,7 +4782,7 @@ const VENUES = [
   {id:"piha-beach-nz", category:"beach",
     title:"Piha Beach", location:"Auckland Region, New Zealand",
     lat:-36.9534, lon:174.4641, ap:"AKL",
-    icon:"🖤", rating:4.76, reviews:4210,
+    icon:"🖤",
     gradient:"linear-gradient(160deg,#0e0e18,#1e2030,#303858)",
     accent:"#7890c8",
     tags:["Black Sand Beach","Lion Rock","Wild Surf","SH Spring"],
@@ -5180,7 +4790,7 @@ const VENUES = [
   {id:"vina-del-mar-cl", category:"beach",
     title:"Viña del Mar", location:"Valparaíso Region, Chile",
     lat:-33.0189, lon:-71.5526, ap:"SCL",
-    icon:"🌺", rating:4.62, reviews:5680,
+    icon:"🌺",
     gradient:"linear-gradient(160deg,#0a1828,#1a3850,#286888)",
     accent:"#68b8d8",
     tags:["Pacific Riviera","Casino Town","Chile's St Tropez","Flower Clock"],
@@ -5188,7 +4798,7 @@ const VENUES = [
   {id:"cape-tribulation-au", category:"beach",
     title:"Cape Tribulation", location:"Daintree, Queensland, Australia",
     lat:-16.0831, lon:145.4556, ap:"CNS",
-    icon:"🌿", rating:4.81, reviews:2970,
+    icon:"🌿",
     gradient:"linear-gradient(160deg,#0a1e10,#1a4020,#287038)",
     accent:"#60c870",
     tags:["Two World Heritage Sites","Rainforest to Reef","Cassowary Territory","Dry Season Peak"],
@@ -5196,7 +4806,7 @@ const VENUES = [
   {id:"ilhabela-brazil", category:"beach",
     title:"Ilhabela", location:"São Paulo State, Brazil",
     lat:-23.7788, lon:-45.3568, ap:"GRU",
-    icon:"⛵", rating:4.73, reviews:6140,
+    icon:"⛵",
     gradient:"linear-gradient(160deg,#0a1e18,#1a4030,#288050)",
     accent:"#60c898",
     tags:["São Paulo's Island","Atlantic Forest","42 Beaches","Schooner Sailing"],
@@ -5914,6 +5524,13 @@ function scoreVenue(venue, wx, marine, dayIndex) {
 
       // Bad forecast confidence: high rain probability with no fresh snow
       if ((likelyRain || precipPct > 75) && snow < 3 && !isSnow) score -= 5;
+
+      // A washed-out or rainy hill cannot read as a powder day. Base under
+      // a foot, or rain on the forecast, caps the score so the badge matches
+      // what the conditions line says.
+      if ((isRain || isFreezingRain) && dIn < 12) score = Math.min(score, 40);
+      else if (dIn < 12) score = Math.min(score, 48);
+      else if (isRain || isFreezingRain) score = Math.min(score, 55);
 
       const conditionTag = (isFreezingRain ? " · FREEZING RAIN"
                          : isThunder ? " · ⚡ thunder"
@@ -6655,6 +6272,8 @@ const BASE_PRICES = {
   SJD:{ JFK:460, LAX:260, SFO:280, ORD:440, MIA:380, SEA:480, BOS:500, ATL:420, DEN:360, DFW:300, LAS:280, PHX:240, MSP:480, DTW:470 },
   FCA:{ JFK:440, LAX:340, SFO:320, ORD:400, MIA:540, SEA:300, BOS:500, ATL:520, DEN:220, DFW:400, LAS:300, PHX:320, MSP:440, DTW:430 },
   PDX:{ JFK:320, LAX:160, SFO:140, ORD:280, MIA:380, SEA:120, BOS:360, ATL:380, DEN:200, DFW:280, LAS:180, PHX:200, MSP:300, DTW:310 },
+  RDM:{ JFK:420, LAX:180, SFO:160, ORD:340, MIA:420, SEA:140, BOS:440, ATL:400, DEN:220, DFW:300, LAS:160, PHX:180, MSP:340, DTW:350 },
+  MMH:{ JFK:480, LAX:140, SFO:160, ORD:380, MIA:460, SEA:220, BOS:500, ATL:440, DEN:240, DFW:320, LAS:180, PHX:200, MSP:380, DTW:390 },
   TPA:{ JFK:180, LAX:360, SFO:380, ORD:180, MIA:120, SEA:400, BOS:200, ATL:100, DEN:240, DFW:220, LAS:320, PHX:280, MSP:240, DTW:220 },
   // ── EU/Asia/Indian Ocean batch — 2026-08-14 (PM v119 Decision 1) ──
   GOI:{ JFK:900, LAX:740, SFO:700, ORD:860, MIA:1000,SEA:760, BOS:960, ATL:960, DEN:860, DFW:900, LAS:820, PHX:840, MSP:900, DTW:890 },
@@ -6873,8 +6492,8 @@ function getPriceVolatility(venue, homeAirport) {
 
 function buildFlightUrl(from, to, opts) {
   // BULLETPROOF: handles all edge cases for flight URL construction
-  const safeFrom = (from && from.trim()) || "JFK";
-  if (!safeFrom || safeFrom === "JFK" && !from) console.warn("[buildFlightUrl] no origin, using JFK fallback", { from, to });
+  const safeFrom = from && String(from).trim();
+  if (!safeFrom) return "#";
   const safeTo = to && to.trim();
   // Return "#" (not aviasales home) so broken links are obvious and non-navigating
   if (!safeTo) { console.warn("[buildFlightUrl] no destination, returning #", { from, to }); return "#"; }
@@ -6908,7 +6527,7 @@ function buildFlightUrl(from, to, opts) {
 function relTime(iso) {
   if (!iso) return null;
   const diff = Date.now() - new Date(iso).getTime();
-  if (diff < 0) return null;
+  if (diff < 0 || diff < 60000) return "just now";
   const mins = Math.round(diff / 60000);
   if (mins < 60) return `${Math.max(1, mins)}m ago`;
   const hrs = Math.round(diff / 3600000);
@@ -7033,7 +6652,7 @@ const AIRPORT_COORDS = {
   ORD:{lat:41.9742,lon:-87.9073},  MIA:{lat:25.7959,lon:-80.2870},  SEA:{lat:47.4502,lon:-122.3088},
   BOS:{lat:42.3656,lon:-71.0096},  ATL:{lat:33.6407,lon:-84.4277},  DEN:{lat:39.8561,lon:-104.6737},
   DFW:{lat:32.8998,lon:-97.0403},  LAS:{lat:36.0840,lon:-115.1537}, PHX:{lat:33.4373,lon:-112.0078},
-  PDX:{lat:45.5898,lon:-122.5951}, SLC:{lat:40.7899,lon:-111.9791}, HNL:{lat:21.3245,lon:-157.9251},
+  PDX:{lat:45.5898,lon:-122.5951}, RDM:{lat:44.2541,lon:-121.1500}, MMH:{lat:37.6241,lon:-118.8378}, SLC:{lat:40.7899,lon:-111.9791}, HNL:{lat:21.3245,lon:-157.9251},
   ANC:{lat:61.1743,lon:-149.9963}, IAD:{lat:38.9531,lon:-77.4565},  DCA:{lat:38.8512,lon:-77.0402},
   EWR:{lat:40.6895,lon:-74.1745},  PHL:{lat:39.8744,lon:-75.2424},  IAH:{lat:29.9844,lon:-95.3414},
   DTW:{lat:42.2124,lon:-83.3534},  MSP:{lat:44.8848,lon:-93.2223},  MCO:{lat:28.4312,lon:-81.3081},
@@ -7187,6 +6806,19 @@ const AIRPORT_COORDS = {
 // add 0.5h for taxi+climb+descend buffer. Returns null if either airport
 // has no coords on file (e.g. tiny regional in our coord table — let it
 // pass the filter rather than hide it). Same-airport returns 0.
+function driveHoursTo(originAp, lat, lon) {
+  const a = AIRPORT_COORDS[originAp];
+  if (!a || typeof lat !== "number" || typeof lon !== "number") return null;
+  const toRad = d => d * Math.PI / 180;
+  const R = 3958.8;
+  const dLat = toRad(lat - a.lat);
+  const dLon = toRad(lon - a.lon);
+  const sa = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(a.lat)) * Math.cos(toRad(lat)) * Math.sin(dLon / 2) ** 2;
+  const miles = 2 * R * Math.asin(Math.min(1, Math.sqrt(sa)));
+  if (miles < 15) return 0.3;
+  return miles / 50;
+}
+
 function flightHours(originAp, destAp) {
   if (!originAp || !destAp) return null;
   if (originAp === destAp) return 0;
@@ -7249,7 +6881,7 @@ const AIRPORT_CITY = {
   CMH:"Columbus",RSW:"Fort Myers",CHS:"Charleston",SAV:"Savannah",JAX:"Jacksonville",
   BUR:"Burbank",CLT:"Charlotte",IND:"Indianapolis",CVG:"Cincinnati",TUS:"Tucson",
   OKC:"Oklahoma City",MEM:"Memphis",SDF:"Louisville",PBI:"West Palm Beach",
-  BOI:"Boise",GEG:"Spokane",BHM:"Birmingham",RIC:"Richmond",PDX:"Portland",
+  BOI:"Boise",GEG:"Spokane",BHM:"Birmingham",RIC:"Richmond",PDX:"Portland",RDM:"Bend / Redmond",MMH:"Mammoth Lakes",
   YYZ:"Toronto",YUL:"Montreal",YEG:"Edmonton",YOW:"Ottawa",
   MHT:"Manchester",CRW:"Charleston",GUC:"Gunnison",GPI:"Kalispell",BTV:"Burlington",ALB:"Albany",
 
@@ -7614,18 +7246,9 @@ function useCloudSync() {
         });
         useCloudSync._authListenerAttached = true;
       }
-      // Optional name + phone get attached to auth.users.user_metadata so the
-      // info is recoverable from Supabase even if the user_data jsonb gets
-      // wiped. They also live in localStorage peakly_profile and sync that way.
-      const data = {};
-      if (profileMeta?.name)  data.full_name = profileMeta.name;
-      if (profileMeta?.phone) data.phone     = profileMeta.phone;
       const { error } = await client.auth.signInWithOtp({
         email,
-        options: {
-          emailRedirectTo: window.location.origin + "/peakly/",
-          ...(Object.keys(data).length ? { data } : {}),
-        },
+        options: { emailRedirectTo: window.location.origin + "/peakly/" },
       });
       if (error) throw error;
       setStatus("checking_email");
@@ -7841,6 +7464,15 @@ function SkeletonCard() {
 // loading state — never a blank, and never a number that could be read as a
 // confirmed fare. After it settles: a live price, or a clearly marked estimate.
 function FarePrice({ flight, pending, size = 14, tone = "dark" }) {
+  const cLive = tone === "light" ? "#fff" : "#222";
+  const cEst = tone === "light" ? "rgba(255,255,255,0.9)" : "#717171";
+  if (flight?.driveHours != null && flight.driveHours <= 6) {
+    const h = Math.max(1, Math.round(flight.driveHours));
+    return <span style={{ fontSize:size, fontWeight:800, color:cLive, fontFamily:F }}>Drive · {h}h</span>;
+  }
+  if (!flight?.from) {
+    return <span style={{ fontSize:Math.max(10, size - 2), fontWeight:700, color:cEst, fontFamily:F }}>Set airport</span>;
+  }
   if (pending && !flight?.live) {
     const c = tone === "light" ? "rgba(255,255,255,0.9)" : "#888";
     return (
@@ -7851,14 +7483,24 @@ function FarePrice({ flight, pending, size = 14, tone = "dark" }) {
     );
   }
   if (flight?.live) {
-    return <span style={{ fontSize:size, fontWeight:800, color: tone === "light" ? "#fff" : "#222", fontFamily:F }}>${flight.price}</span>;
+    const note = flight.weekendTrip ? "" : (flight.nights > 4 ? "" : "");
+    return <span style={{ fontSize:size, fontWeight:800, color:cLive, fontFamily:F }}>${flight.price}{note}</span>;
   }
-  const est = tone === "light" ? "rgba(255,255,255,0.9)" : "#717171";
+  if (flight?.price == null) {
+    return <span style={{ fontSize:Math.max(10, size - 2), fontWeight:700, color:cEst, fontFamily:F }}>Set airport</span>;
+  }
   return (
-    <span style={{ fontSize:size, fontWeight:700, color:est, fontFamily:F }}>
-      ~${flight?.price} <span style={{ fontSize:Math.max(9, size - 4), fontWeight:800, letterSpacing:0.2 }}>estimate</span>
+    <span style={{ fontSize:size, fontWeight:700, color:cEst, fontFamily:F }}>
+      ~${flight.price} <span style={{ fontSize:Math.max(9, size - 4), fontWeight:800, letterSpacing:0.2 }}>estimate</span>
     </span>
   );
+}
+function FareNote({ flight }) {
+  if (!flight || (flight.driveHours != null && flight.driveHours <= 6) || !flight.from) return null;
+  const style = { fontSize:10, fontWeight:700, color:"#888", fontFamily:F, lineHeight:1.3 };
+  if (flight.live && flight.nights > 4) return <div style={style}>cheapest trip · {flight.nights} nights</div>;
+  if (flight.live) return <div style={style}>round trip · 1 adult</div>;
+  return <div style={style}>typical fare · round trip</div>;
 }
 function onPhotoError(e, title, category) {
   const img = e.target;
@@ -7956,7 +7598,7 @@ function ListingCardImpl({ listing, wishlists, onToggle, onOpen, alertedIds, onA
           };
           return (
             <div style={{
-              position: "absolute", top: 12, left: 12, right: 12,
+              position: "absolute", top: 12, left: 12, right: 48,
               display: "flex", gap: 6, alignItems: "center", flexWrap: "nowrap",
             }}>
               {ready ? (
@@ -7976,13 +7618,12 @@ function ListingCardImpl({ listing, wishlists, onToggle, onOpen, alertedIds, onA
                 lineHeight: 1.25,
               }}>
                 <span style={{
-                  display: "-webkit-box",
-                  WebkitLineClamp: 2,
-                  WebkitBoxOrient: "vertical",
+                  display: "block",
                   overflow: "hidden",
-                  wordBreak: "break-word",
+                  whiteSpace: "nowrap",
+                  textOverflow: "ellipsis",
                 }}>
-                  {listing.conditionLabel}
+                  {(listing.conditionLabel || "").split(" · ").slice(0, 2).join(" · ")}
                 </span>
               </div>
             </div>
@@ -8001,10 +7642,10 @@ function ListingCardImpl({ listing, wishlists, onToggle, onOpen, alertedIds, onA
           {listing.location}
           {listing.breakType && <span style={{ marginLeft:6, fontSize:10, fontWeight:700, color:"#0284c7", background:"#e0f2fe", borderRadius:4, padding:"1px 5px", textTransform:"capitalize", letterSpacing:0.3 }}>{listing.breakType} break</span>}
         </div>
-        {listing.bestWindow && (
+        {listing.weekendPeriod && (
           <div style={{ marginTop:5 }}>
             <span style={{ fontSize:10, color:"#0284c7", fontWeight:700, fontFamily:F, background:"#e0f2fe", borderRadius:6, padding:"2px 6px", display:"inline-block" }}>
-              Best: {listing.bestWindow.day} · {listing.bestWindow.score}/100
+              This weekend · {listing.weekendPeriod}
             </span>
           </div>
         )}
@@ -8018,6 +7659,7 @@ function ListingCardImpl({ listing, wishlists, onToggle, onOpen, alertedIds, onA
             <div style={{ display:"flex", alignItems:"baseline", gap:5 }}>
               <FarePrice flight={listing.flight} pending={listing.farePending} size={14} />
             </div>
+            <FareNote flight={listing.flight} />
             {listing.flight.live && listing.flight.depDate && listing.flight.retDate && (
               <div style={{ fontSize:10, fontWeight:600, color:"#888", fontFamily:F, lineHeight:1.35 }}>
                 {shortDate(listing.flight.depDate)} → {shortDate(listing.flight.retDate)}
@@ -8033,7 +7675,7 @@ function ListingCardImpl({ listing, wishlists, onToggle, onOpen, alertedIds, onA
               whiteSpace:"nowrap",
             }}>
               <span style={{ fontSize:11 }}>✈️</span>
-              <span style={{ fontSize:11, fontWeight:800, color:"white", fontFamily:F }}>Book</span>
+              <span style={{ fontSize:11, fontWeight:800, color:"white", fontFamily:F }}>Aviasales</span>
             </div>
           </a>
         </div>
@@ -8096,7 +7738,7 @@ function FeaturedCardImpl({ listing, wishlists, onToggle, onOpen, priority }) {
             background:"rgba(255,255,255,0.15)", backdropFilter:"blur(8px)",
             borderRadius:8, padding:"3px 8px", color:"white", fontSize:11, fontWeight:600, fontFamily:F,
             border:"1px solid rgba(255,255,255,0.2)", display:"inline-block",
-          }}>{listing.conditionLabel}</span>
+          }}>{(listing.conditionLabel || "").split(" · ").slice(0, 2).join(" · ")}</span>
         </div>
       </div>
       <div style={{ padding:"12px 14px 14px" }}>
@@ -8120,7 +7762,7 @@ function FeaturedCardImpl({ listing, wishlists, onToggle, onOpen, priority }) {
             onClick={e => { e.stopPropagation(); haptic("heavy"); if (window.plausible) plausible('book_click', {props: {venue: listing.title, category: listing.category}}); }} style={{ textDecoration:"none" }}>
             <div className="pressable" style={{ background:"linear-gradient(135deg,#1a56db,#0ea5e9)", borderRadius:20, padding:"8px 14px", minHeight:36, display:"flex", alignItems:"center", gap:4 }}>
               <span style={{ fontSize:11 }}>✈️</span>
-              <span style={{ fontSize:11, fontWeight:800, color:"white", fontFamily:F }}>Book</span>
+              <span style={{ fontSize:11, fontWeight:800, color:"white", fontFamily:F }}>Aviasales</span>
             </div>
           </a>
         </div>
@@ -8174,9 +7816,9 @@ function CompactCardImpl({ listing, wishlists, onToggle, onOpen, priority }) {
           <span style={{
             color:"#fff", fontSize:10, fontWeight:600, fontFamily:F, lineHeight:1.25,
             textShadow:"0 1px 3px rgba(0,0,0,0.8)",
-            display:"-webkit-box", WebkitLineClamp:2, WebkitBoxOrient:"vertical",
-            overflow:"hidden", wordBreak:"break-word",
-          }}>{listing.conditionLabel}</span>
+            display:"block", whiteSpace:"nowrap", textOverflow:"ellipsis",
+            overflow:"hidden",
+          }}>{(listing.conditionLabel || "").split(" · ").slice(0, 2).join(" · ")}</span>
         </div>
       </div>
 
@@ -8819,16 +8461,10 @@ function scoreVibeMatch(listings, text) {
     if (f.adrenaline && l.category === "beach") s -= 8;
 
     // ── social / crowd preference ───────────────────────────────────────────
-    if (f.solo   && l.reviews < 7000)  s += 14;
-    if (f.solo   && l.reviews > 20000) s -= 10;
-    if (f.social && l.reviews > 15000) s += 14;
-    if (f.nature && l.reviews < 8000)  s += 10;
-
     // ── budget / luxury ─────────────────────────────────────────────────────
     if (f.budget  && l.flight.price <= 450)  s += 22;
     if (f.budget  && l.flight.price >= 1100) s -= 16;
     if (f.luxury  && l.flight.price >= 700)  s += 12;
-    if (f.luxury  && l.reviews > 10000)      s += 6;
 
     // ── region match ────────────────────────────────────────────────────────
     if (f.asia      && ASIA_APS.has(l.ap))   s += 26;
@@ -8841,11 +8477,6 @@ function scoreVibeMatch(listings, text) {
     const corpus = `${l.title} ${l.location} ${(l.tags||[]).join(" ")}`.toLowerCase();
     const words = t.replace(/[^a-z\s]/g, " ").split(/\s+/).filter(w => w.length > 3);
     words.forEach(w => { if (corpus.includes(w)) s += 7; });
-
-    // ── rating quality signal ───────────────────────────────────────────────
-    // Halved from ×30 to ×15: a 0.15-star delta was swinging vibe by ±5 points,
-    // too noisy when ratings cluster between 4.6 and 4.9. Still a tiebreaker.
-    s += (l.rating - 4.85) * 15;
 
     return { ...l, vibeScore: Math.round(Math.max(0, s)) };
   });
@@ -9313,9 +8944,7 @@ function SyncStatusPill({ cloudSync }) {
 // Reuses cloudSync.signIn (magic link) so the auth path is identical to the
 // Profile flow; just shown contextually at the moment the user shows intent.
 function AccountModal({ open, intent, onClose, cloudSync, profile, setProfile }) {
-  const [name, setName]   = useState(profile?.name  || "");
   const [email, setEmail] = useState(profile?.email || "");
-  const [phone, setPhone] = useState(profile?.phone || "");
   const [busy, setBusy]   = useState(false);
   const [lastSentAt, setLastSentAt] = useState(0);
   const [now, setNow]     = useState(Date.now());
@@ -9338,12 +8967,9 @@ function AccountModal({ open, intent, onClose, cloudSync, profile, setProfile })
   }, [lastSentAt]);
   if (!open) return null;
   const cooldownMs = lastSentAt ? Math.max(0, 30000 - (now - lastSentAt)) : 0;
-  const trimmedName  = name.trim();
   const trimmedEmail = email.trim();
-  const trimmedPhone = phone.trim();
   const validEmail = trimmedEmail.includes("@") && trimmedEmail.length >= 5;
-  const validName  = trimmedName.length >= 2;
-  const canSend = !busy && validName && validEmail && cooldownMs === 0 && cloudSync?.enabled;
+  const canSend = !busy && validEmail && cooldownMs === 0 && cloudSync?.enabled;
   const send = async () => {
     if (!canSend) return;
     setBusy(true); setFeedback("");
@@ -9351,9 +8977,9 @@ function AccountModal({ open, intent, onClose, cloudSync, profile, setProfile })
     // sign-in finishes. Cloud sync will mirror this to user_data.data once
     // the user comes back signed in.
     if (setProfile) {
-      setProfile(p => ({ ...p, name: trimmedName, email: trimmedEmail, phone: trimmedPhone || (p.phone || "") }));
+      setProfile(p => ({ ...p, email: trimmedEmail }));
     }
-    const r = await cloudSync.signIn(trimmedEmail, { name: trimmedName, phone: trimmedPhone });
+    const r = await cloudSync.signIn(trimmedEmail);
     setBusy(false);
     if (!r?.ok) setFeedback(r?.error || "Couldn't send. Try again.");
     else {
@@ -9377,12 +9003,13 @@ function AccountModal({ open, intent, onClose, cloudSync, profile, setProfile })
   // an otherwise-unchanged "Done ✓" primary action, since the user did get a
   // working link on the first send.
   const sent = lastSentAt > 0;
-  const headline = intent === "save"  ? "Save it."
-                 : intent === "alert" ? "Get the alert."
-                 :                      "Save it. Get the alert.";
-  const sub      = intent === "save"  ? "We'll keep your favorite spots saved across every device — just your email, no password."
-                 : intent === "alert" ? "We'll shoot an email your way every time your favorite spots are firing..."
-                 :                      "We'll save your spots and shoot you an email every time they're firing.";
+  const headline = intent === "save"    ? "Save it."
+                 : intent === "alert"   ? "Get the alert."
+                 : intent === "account" ? "Create your account."
+                 :                        "Save it.";
+  const sub      = intent === "alert"
+                 ? "We'll send a push notification when your spots are firing. Just your email, no password."
+                 : "We'll keep your spots saved across devices — just your email, no password.";
   const inputStyle = {
     width:"100%", padding:"13px 14px", borderRadius:14,
     border:"1.5px solid #e8e8e8", fontSize:14, fontFamily:F, color:"#222", background:"#fafafa", boxSizing:"border-box",
@@ -9409,22 +9036,12 @@ function AccountModal({ open, intent, onClose, cloudSync, profile, setProfile })
           </div>
 
           <div style={{ display:"flex", flexDirection:"column", gap:10, marginTop:18 }}>
-            <input type="text" autoComplete="name" placeholder="Full name"
-              value={name} onChange={e => setName(e.target.value)} disabled={busy}
-              autoFocus
-              style={inputStyle}
-            />
             <input type="email" inputMode="email" autoComplete="email" placeholder="you@email.com"
               value={email} onChange={e => setEmail(e.target.value)} disabled={busy}
+              autoFocus
+              onKeyDown={e => { if (e.key === "Enter") send(); }}
               style={inputStyle}
             />
-            <div>
-              <input type="tel" inputMode="tel" autoComplete="tel" placeholder="Phone (optional)"
-                value={phone} onChange={e => setPhone(e.target.value)} disabled={busy}
-                onKeyDown={e => { if (e.key === "Enter") send(); }}
-                style={inputStyle}
-              />
-            </div>
           </div>
 
           {/* Once the link is actually sent, "Done" replaces "Create account" as
@@ -9768,6 +9385,11 @@ function MapView({ listings, profile, onOpenDetail }) {
           Loading map…
         </div>
       )}
+      <div style={{ position:"absolute", left:10, bottom:10, zIndex:500, background:"rgba(255,255,255,0.94)", borderRadius:10, padding:"6px 8px", display:"flex", gap:8, fontFamily:F, fontSize:10, fontWeight:800, color:"#333" }}>
+        <span><span style={{ color:"#22c55e" }}>●</span> GO</span>
+        <span><span style={{ color:"#eab308" }}>●</span> MAYBE</span>
+        <span><span style={{ color:"#ef4444" }}>●</span> WAIT</span>
+      </div>
     </div>
   );
 }
@@ -9800,8 +9422,8 @@ function ScoringExplainer() {
         </div>
         <div style={{ fontSize:12.5, color:"#555", fontFamily:F, lineHeight:1.55, marginBottom:10 }}>
           Every spot gets a 0–100 score for the <b>Fri–Mon window</b> — live weather
-          for the best 2 days, weighted with real flight prices from your airport.
-          If the 7-day forecast can't back a weekend, we say so instead of guessing.
+          for the best 2 days, with a live fare when we have one and a typical fare otherwise.
+          If the forecast can't back that weekend, we say so instead of guessing.
         </div>
         <button onClick={dismiss} className="pressable" style={{
           background:"#0284c7", border:"none", borderRadius:10, padding:"9px 18px",
@@ -10023,33 +9645,6 @@ function ExploreTab({ listings, loading, wishlists, onToggle, alertedIds, onAler
 
   return (
     <div style={{ display:"flex", flexDirection:"column", flex:1, overflow:"hidden", position:"relative" }}>
-      {/* Inline venue search — above category pills */}
-      <div style={{ padding:"6px 12px 4px", background:"#fff", borderBottom:"1px solid #f0f0f0", flexShrink:0 }}>
-        <div style={{ position:"relative", display:"flex", alignItems:"center" }}>
-          <span style={{ position:"absolute", left:10, color:"#aaa", fontSize:13, pointerEvents:"none" }}>🔍</span>
-          <input
-            type="search"
-            placeholder="Search venues…"
-            value={inlineQuery}
-            onChange={e => setInlineQuery(e.target.value)}
-            style={{
-              width:"100%", padding:"7px 28px 7px 30px",
-              border:"1.5px solid", borderColor: inlineQuery ? "#0284c7" : "#e5e5e5",
-              borderRadius:12, fontSize:14, fontFamily:F, color:"#222",
-              background:"#fafafa", outline:"none", boxSizing:"border-box",
-            }}
-          />
-          {inlineQuery && (
-            <button onClick={() => setInlineQuery("")} style={{ position:"absolute", right:8, background:"none", border:"none", color:"#bbb", cursor:"pointer", fontSize:18, padding:"0 2px", lineHeight:1, fontFamily:F }}>×</button>
-          )}
-        </div>
-        {searchActive && (
-          <div style={{ fontSize:11, color:"#888", fontFamily:F, fontWeight:600, marginTop:3, paddingLeft:2 }}>
-            {inlineFiltered.length} result{inlineFiltered.length !== 1 ? "s" : ""}
-          </div>
-        )}
-      </div>
-
       {/* Unified toolbar — weekend window on the left, category pills on the
           right. The List/Map toggle moved to a floating FAB further down so
           this strip can shrink to a single tighter row. */}
@@ -10078,16 +9673,16 @@ function ExploreTab({ listings, loading, wishlists, onToggle, alertedIds, onAler
               transition:"transform 0.6s ease",
             }}>⟲</span>
           </button>
-          <div style={{ display:"flex", gap:8, flex:1, minWidth:0 }}>
+          <div style={{ display:"flex", gap:8, flex:"1 1 auto", minWidth:0, overflowX:"auto", scrollbarWidth:"none", WebkitOverflowScrolling:"touch" }}>
             {visibleCats.map(c => (
               <button key={c.id} className={"pill" + (activeCat === c.id ? " pill-selected" : "")}
                 onClick={() => { setActiveCat(c.id); setVisibleCount(30); setInlineQuery(""); if (c.id !== "skiing") setSearch(s => ({...s, skiPass:""})); haptic(); }}
                 aria-label={`Filter by ${c.label}`}
                 aria-pressed={activeCat === c.id}
                 style={{
-                  flex: 1, minWidth:0,
-                  padding:"9px 8px", borderRadius:14, cursor:"pointer",
-                  whiteSpace:"nowrap", overflow:"hidden", textOverflow:"ellipsis", textAlign:"center",
+                  flex: "0 0 auto",
+                  padding:"9px 14px", borderRadius:14, cursor:"pointer",
+                  whiteSpace:"nowrap", textAlign:"center",
                   background: activeCat === c.id ? "#0284c7" : "#f5f5f5",
                   color: activeCat === c.id ? "#fff" : "#555",
                   border:"1.5px solid", borderColor: activeCat === c.id ? "#0284c7" : "transparent",
@@ -10141,7 +9736,7 @@ function ExploreTab({ listings, loading, wishlists, onToggle, alertedIds, onAler
       )}
 
       {viewMode === "map" && (
-        <MapView listings={listings} profile={profile} onOpenDetail={onOpenDetail} />
+        <MapView listings={gridListings} profile={profile} onOpenDetail={onOpenDetail} />
       )}
       <div ref={scrollRef} style={{ flex:1, overflowY:"auto", WebkitOverflowScrolling:"touch", touchAction:"pan-y", display: viewMode === "map" ? "none" : "block" }}>
 
@@ -10198,10 +9793,10 @@ function ExploreTab({ listings, loading, wishlists, onToggle, alertedIds, onAler
             <span style={{ fontSize:16, flexShrink:0 }}>📍</span>
             <div style={{ flex:1, minWidth:0 }}>
               <div style={{ fontSize:12, fontWeight:800, color:"#92400e", fontFamily:F, lineHeight:1.2 }}>
-                Showing flights from JFK
+                Pick a home airport
               </div>
               <div style={{ fontSize:11, color:"#a16207", fontFamily:F, marginTop:1 }}>
-                Tap to set your home airport for accurate prices
+                We won't guess New York. Fares wait until you choose.
               </div>
             </div>
             <span style={{ fontSize:14, color:"#92400e", fontWeight:900, flexShrink:0 }}>›</span>
@@ -10224,7 +9819,7 @@ function ExploreTab({ listings, loading, wishlists, onToggle, alertedIds, onAler
           const hero = heroPick;
           const weatherLoaded = hero.conditionLabel !== "Checking conditions…";
           const verdict = getGoVerdict(hero.conditionScore);
-          const heroCity = AIRPORT_CITY[profile?.homeAirport] || profile?.homeAirport || "New York";
+          const heroCity = AIRPORT_CITY[profile?.homeAirport] || profile?.homeAirport || "home";
           return (
             <div style={{ margin:"10px 12px 0", borderRadius:16, overflow:"hidden",
               background:"#fff",
@@ -10240,7 +9835,7 @@ function ExploreTab({ listings, loading, wishlists, onToggle, alertedIds, onAler
                   <div style={{ position:"absolute", inset:0, background:"linear-gradient(to top, rgba(0,0,0,0.55) 0%, transparent 55%)" }} />
                   <div style={{ position:"absolute", bottom:10, left:14 }}>
                     <div style={{ fontSize:11, fontWeight:700, color:"#fff", fontFamily:F, textTransform:"uppercase", letterSpacing:"0.06em", textShadow:"0 1px 4px rgba(0,0,0,0.5)" }}>
-                      Your best window right now
+                      This weekend
                     </div>
                   </div>
                   {weatherLoaded && (
@@ -10255,7 +9850,7 @@ function ExploreTab({ listings, loading, wishlists, onToggle, alertedIds, onAler
                   <div style={{ minWidth:0, flex:1 }}>
                     {!hero.photo && (
                       <div style={{ fontSize:11, fontWeight:700, color: weatherLoaded ? verdict.color : "#aaa", fontFamily:F, textTransform:"uppercase", letterSpacing:"0.06em" }}>
-                        Your best window right now
+                        This weekend
                       </div>
                     )}
                     <div style={{ fontSize:20, fontWeight:900, color:"#222", fontFamily:F, marginTop:hero.photo ? 0 : 4, lineHeight:1.2 }}>
@@ -10264,7 +9859,7 @@ function ExploreTab({ listings, loading, wishlists, onToggle, alertedIds, onAler
                     <div style={{ fontSize:12, color:"#717171", fontFamily:F, marginTop:2 }}>{hero.location}</div>
                     {hero.weekendConfidence === "medium" && (
                       <div style={{ fontSize:10, color:"#a16207", fontFamily:F, fontWeight:700, marginTop:4, background:"#fef3c7", display:"inline-block", padding:"2px 7px", borderRadius:6 }}>
-                        5-day forecast — may shift
+                        Forecast still firming up
                       </div>
                     )}
                   </div>
@@ -10309,8 +9904,10 @@ function ExploreTab({ listings, loading, wishlists, onToggle, alertedIds, onAler
                     {hero.flight.live && hero.flight.depDate && hero.flight.retDate && (
                       <div style={{ fontSize:10, fontWeight:700, color:"#0284c7", fontFamily:F, marginTop:2, whiteSpace:"nowrap" }}>
                         {shortDate(hero.flight.depDate)} → {shortDate(hero.flight.retDate)}
+                        {hero.flight.nights > 4 ? ` · ${hero.flight.nights} nights` : ""}
                       </div>
                     )}
+                    <FareNote flight={hero.flight} />
                   </div>
                 </div>
                 {/* CTA row */}
@@ -10339,7 +9936,7 @@ function ExploreTab({ listings, loading, wishlists, onToggle, alertedIds, onAler
               inside the hero card's Flights box). ── */}
         {timeAgo && !loading && cloudSync?.enabled && (
           <div style={{ padding:"8px 14px 0", display:"flex", justifyContent:"flex-end", gap:8, alignItems:"center" }}>
-            <SyncStatusPill cloudSync={cloudSync} />
+            {cloudSync?.status && cloudSync.status !== "signed_out" ? <SyncStatusPill cloudSync={cloudSync} /> : null}
           </div>
         )}
 
@@ -10365,7 +9962,7 @@ function ExploreTab({ listings, loading, wishlists, onToggle, alertedIds, onAler
                 </div>
                 <div style={{ fontSize:11, color:"#717171", fontFamily:F, marginTop:1 }}>
                   {carouselUseFallback
-                    ? "Forecast still firming up — early picks for the next weekend"
+                    ? "Early picks for the next weekend"
                     : "Best Fri–Mon windows · spontaneous trips, bookable now"}
                 </div>
               </div>
@@ -11571,7 +11168,7 @@ function ProfileTab({ profile, setProfile, onShowOnboarding, cloudSync, openAcco
           <div style={{ fontSize:15, color:"#555", fontFamily:F, marginTop:12, lineHeight:1.5 }}>
             Push alerts the moment your spots peak. Wishlists synced across devices. No password.
           </div>
-          <button onClick={() => openAccountModal && openAccountModal({ intent: "alert" })} className="pressable" style={{
+          <button onClick={() => openAccountModal && openAccountModal({ intent: "account" })} className="pressable" style={{
             width:"100%", marginTop:22,
             background:"#0284c7", color:"#fff", border:"none", borderRadius:14,
             padding:"15px 18px", fontSize:15, fontWeight:800, fontFamily:F, cursor:"pointer",
@@ -12008,7 +11605,7 @@ function OnboardingSheet({ profile, setProfile, cloudSync, setImportToast, onClo
 
   return (
     <>
-      <div className="backdrop" onClick={onClose} style={{ position:"fixed", inset:0, background:"rgba(0,0,0,0.55)", zIndex:200 }} />
+      <div className="backdrop" style={{ position:"fixed", inset:0, background:"rgba(0,0,0,0.55)", zIndex:200 }} />
       <div className="sheet" style={{
         position:"fixed", bottom:0, left:"50%", transform:"translateX(-50%)",
         width:"min(430px,100vw)", background:"#fff", borderRadius:"28px 28px 0 0",
@@ -12053,7 +11650,7 @@ function OnboardingSheet({ profile, setProfile, cloudSync, setImportToast, onClo
                 { dot:"#16a34a", text: profile?.homeAirport
                     ? `Cheap flights from ${AIRPORT_CITY[profile.homeAirport] || profile.homeAirport}`
                     : "Cheap flights from your home airport" },
-                { dot:"#d97706", text: ALERTS_AVAILABLE ? "Strike alerts the moment your spots peak" : "Save your spots & sync across devices" },
+                { dot:"#d97706", text: ALERTS_AVAILABLE ? "Get a push when your spots peak" : "Save your spots & sync across devices" },
               ].map(({ dot, text }, i) => (
                 <div key={i} style={{ display:"flex", alignItems:"center", gap:14 }}>
                   <span style={{ width:8, height:8, borderRadius:"50%", background:dot, flexShrink:0 }} />
@@ -12137,18 +11734,18 @@ function OnboardingSheet({ profile, setProfile, cloudSync, setImportToast, onClo
 
         {/* Nav — single button now that onboarding is one screen. */}
         <div style={{ padding:"28px 24px 8px" }}>
-          <button onClick={complete} className="pressable" style={{
-            width:"100%", background:"linear-gradient(135deg,#0284c7,#38bdf8)", border:"none", borderRadius:16, padding:"18px 0",
-            color:"white", fontSize:16, fontWeight:900, fontFamily:F, cursor:"pointer",
-            boxShadow:"0 4px 18px rgba(2,132,199,0.30)",
+          <button onClick={complete} disabled={!airport} className="pressable" style={{
+            width:"100%", background: airport ? "linear-gradient(135deg,#0284c7,#38bdf8)" : "#d4d4d4", border:"none", borderRadius:16, padding:"18px 0",
+            color:"white", fontSize:16, fontWeight:900, fontFamily:F, cursor: airport ? "pointer" : "default",
+            boxShadow: airport ? "0 4px 18px rgba(2,132,199,0.30)" : "none",
           }}>
-            Get Started
+            {airport ? "Get Started" : "Pick a home airport"}
           </button>
-          <div style={{ textAlign:"center", paddingTop:10 }}>
-            <button onClick={onClose} style={{ background:"none", border:"none", fontSize:12, color:"#bbb", fontFamily:F, cursor:"pointer" }}>
-              Skip for now
-            </button>
-          </div>
+          {!airport && (
+            <div style={{ textAlign:"center", paddingTop:10, fontSize:12, color:"#888", fontFamily:F }}>
+              Choose where you fly from. Prices stay blank until you do.
+            </div>
+          )}
         </div>
       </div>
     </>
@@ -12239,24 +11836,8 @@ function ScoreBreakdown({ listing }) {
             </div>
           ) : (
             <>
-              <ScoreRow label="Conditions" weight="75 pts" value={conditionsNorm} explain={conditionsExplain} />
-              {listing.weekendHeadline && listing.weekendHeadline.score >= conditionsNorm + 4 && (
-                <ScoreRow
-                  label="Headline day"
-                  weight={listing.weekendHeadline.name}
-                  value={listing.weekendHeadline.score}
-                  explain={listing.weekendHeadline.label || "The single best day in the window"}
-                />
-              )}
-              {listing.weekendHalfWidth >= 4 && listing.weekendLo != null && (
-                <ScoreRow
-                  label="Score range"
-                  weight={`±${listing.weekendHalfWidth}`}
-                  value={null}
-                  explain={`${listing.weekendLo}–${listing.weekendHi} given current forecast horizon`}
-                />
-              )}
-              {isEstimate ? (
+              <ScoreRow label="This weekend" weight="the score on the card" value={conditionsNorm} explain={conditionsExplain} />
+              {listing.flight?.live !== true ? (
                 <div style={{ fontSize:11, color:"#888", fontFamily:F, padding:"8px 0 4px", fontStyle:"italic", lineHeight:1.5 }}>
                   Flight pricing isn't live yet — score reflects conditions only.
                 </div>
@@ -12449,6 +12030,7 @@ function VenueDetailSheet({ listing, rawWx, rawMar, wishlists, onToggle, onClose
     hi:    d.temperature_2m_max?.[i]  ?? "--",
     lo:    d.temperature_2m_min?.[i]  ?? "--",
     precip:d.precipitation_sum?.[i]   ?? 0,
+    snow:  d.snowfall_sum?.[i]        ?? 0,
     wind:  d.wind_speed_10m_max?.[i]  ?? 0,
     code:  d.weather_code?.[i]        ?? 0,
     uv:    d.uv_index_max?.[i]        ?? null,
@@ -12565,7 +12147,7 @@ function VenueDetailSheet({ listing, rawWx, rawMar, wishlists, onToggle, onClose
           {/* Score + flight */}
           <div style={{ display:"flex", gap:10, marginBottom:14 }}>
             <div style={{ flex:1, background: listing.conditionScore >= 85 ? "#f0f9ff" : listing.conditionScore >= 70 ? "#fff7ed" : "#f7f7f7", borderRadius:14, padding:"12px 14px" }}>
-              <div style={{ fontSize:10, fontWeight:700, color:"#aaa", fontFamily:F, textTransform:"uppercase", letterSpacing:"0.06em", marginBottom:3 }}>Conditions now</div>
+              <div style={{ fontSize:10, fontWeight:700, color:"#aaa", fontFamily:F, textTransform:"uppercase", letterSpacing:"0.06em", marginBottom:3 }}>This weekend</div>
               <div>
                 <div style={{ fontSize:22, fontWeight:900, color: listing.conditionScore >= 85 ? "#ff385c" : listing.conditionScore >= 70 ? "#ea580c" : "#555", fontFamily:F }}>{listing.conditionScore}</div>
                 <div style={{ fontSize:11, color:"#888", fontFamily:F, marginTop:2, lineHeight:1.4 }}>{listing.conditionLabel}</div>
@@ -12575,6 +12157,7 @@ function VenueDetailSheet({ listing, rawWx, rawMar, wishlists, onToggle, onClose
               <div style={{ fontSize:10, fontWeight:700, color:"#aaa", fontFamily:F, textTransform:"uppercase", letterSpacing:"0.06em", marginBottom:3 }}>Flight from {listing.flight.from}</div>
               <div style={{ fontSize:22, fontWeight:900, color:"#16a34a", fontFamily:F }}>
                 <FarePrice flight={listing.flight} pending={listing.farePending} size={22} />
+                <FareNote flight={listing.flight} />
               </div>
               {listing.flight.live && listing.flight.depDate && listing.flight.retDate && (
                 <div style={{ fontSize:11, fontWeight:700, color:"#16a34a", fontFamily:F, marginTop:2, whiteSpace:"nowrap" }}>
@@ -12606,6 +12189,7 @@ function VenueDetailSheet({ listing, rawWx, rawMar, wishlists, onToggle, onClose
                         ☀️{Math.round(f.uv)}
                       </div>
                     )}
+                    {f.snow > 0.1 && <div style={{ fontSize:9, color:"#0369a1", fontWeight:700, fontFamily:F, marginTop:1 }}>❄️{Math.round(f.snow * 0.394)}"</div>}
                     {f.precip > 1 && <div style={{ fontSize:9, color:"#3b82f6", fontWeight:600, fontFamily:F, marginTop:1 }}>💧{Math.round(f.precip)}"</div>}
                   </div>
                 ))}
@@ -13170,7 +12754,7 @@ function GuidesTab({ listings, onOpenDetail, wishlists, onToggle }) {
     { id: "beach", title: "Beach Guides" },
   ];
 
-  const featured = [...listings].sort((a, b) => (b.rating || 0) - (a.rating || 0)).slice(0, 5);
+  const featured = [...listings].sort((a, b) => (b.weekendScore || b.conditionScore || 0) - (a.weekendScore || a.conditionScore || 0)).slice(0, 5);
 
   const blurbs = {
     skiing: "Snow conditions, resort breakdowns & budget tips",
@@ -13556,8 +13140,8 @@ function App() {
           console.warn("[Peakly] Capacitor push registration failed:", err);
         }
       })();
-    } else if ("serviceWorker" in navigator && "PushManager" in window) {
-      // Web — register service worker for web push (VAPID keys needed server-side to actually send)
+    } else if ("serviceWorker" in navigator && "PushManager" in window && !window.Capacitor?.isNativePlatform?.()) {
+      // Web only. The iOS bundle has no /peakly/sw.js, so registering it 404s on every launch.
       navigator.serviceWorker.register("/peakly/sw.js").then((reg) => {
         // Token will be obtained when backend calls pushManager.subscribe() with VAPID public key
         try { localStorage.setItem("peakly_push_token", "web-sw-registered"); } catch {}
@@ -13652,29 +13236,32 @@ function App() {
     // at 1000 venues every 10 minutes that's 144K/day theoretical, but the
     // 2hr proxy cache means real upstream traffic is ~12 cold + 0 warm per
     // hour. Plenty of headroom.
-    const BATCH_SIZE = 100;
-    const THROTTLE_MS = 500;
+    const BATCH_SIZE = 4;
+    const THROTTLE_MS = 400;
     const PRIORITY_COUNT = Math.min(200, VENUES.length);
     const priority  = VENUES.slice(0, PRIORITY_COUNT);
     const remaining = VENUES.slice(PRIORITY_COUNT);
 
     const runBatch = async (batchSlice) => {
-      const results = await Promise.allSettled(
-        batchSlice.map(async v => {
-          const needsMarine = v.category === "beach";
-          const [wxR, marR] = await Promise.allSettled([
-            fetchWeather(v.lat, v.lon),
-            needsMarine ? fetchMarine(v.lat, v.lon) : Promise.resolve(null),
-          ]);
-          return { id: v.id, wx: wxR.status === "fulfilled" ? wxR.value : null, marine: marR.status === "fulfilled" ? marR.value : null };
-        })
-      );
-      results.forEach(r => {
-        if (r.status === "fulfilled") {
-          wxRef.current[r.value.id] = r.value.wx;
-          marRef.current[r.value.id] = r.value.marine;
-        }
-      });
+      for (let i = 0; i < batchSlice.length; i += 4) {
+        const slice = batchSlice.slice(i, i + 4);
+        const results = await Promise.allSettled(
+          slice.map(async v => {
+            const needsMarine = v.category === "beach";
+            const [wxR, marR] = await Promise.allSettled([
+              fetchWeather(v.lat, v.lon),
+              needsMarine ? fetchMarine(v.lat, v.lon) : Promise.resolve(null),
+            ]);
+            return { id: v.id, wx: wxR.status === "fulfilled" ? wxR.value : null, marine: marR.status === "fulfilled" ? marR.value : null };
+          })
+        );
+        results.forEach(r => {
+          if (r.status === "fulfilled") {
+            wxRef.current[r.value.id] = r.value.wx;
+            marRef.current[r.value.id] = r.value.marine;
+          }
+        });
+      }
     };
 
     // ── First-paint tier: 12 venues, rendered the moment they land ──
@@ -13737,6 +13324,11 @@ function App() {
   // so a slow Travelpayouts round cannot hold a spinner or flood the WebView.
   useEffect(() => {
     let alive = true;
+    if (!profile.homeAirport) {
+      setDuffelPrices({});
+      setFlightsLoading(false);
+      return;
+    }
     const apToVenues = {};
     VENUES.forEach(v => {
       if (!apToVenues[v.ap]) apToVenues[v.ap] = [];
@@ -13765,7 +13357,7 @@ function App() {
       if (!flushHandle) flushHandle = setTimeout(flush, 400);
     };
     const quote = (ap, origin) =>
-      fetchTravelpayoutsPrice(origin, ap, departDate, undefined, { dates: [departDate] })
+      fetchTravelpayoutsPrice(origin, ap, departDate, addDaysISO(departDate, 3), { dates: [departDate] })
         .then(result => {
           if (!alive || result == null) return;
           if (apPrices[ap] == null || result.price < apPrices[ap].price) {
@@ -13810,8 +13402,9 @@ function App() {
   // changes — weather lands, prices land, home airport changes.
   const listings = React.useMemo(() => VENUES.map(v => {
     const { score, label, period } = scoreVenue(v, wxData[v.id], marData[v.id], scoreDayIndex);
-    const estimate1  = getFlightDeal(v.ap, profile.homeAirport || "JFK");
-    const estimate2  = profile.homeAirport2 ? getFlightDeal(v.ap, profile.homeAirport2 || "JFK") : null;
+    const homeAp = profile.homeAirport || "";
+    const estimate1  = homeAp ? getFlightDeal(v.ap, homeAp) : { price: null, normal: null, pct: 0, from: "", isEstimate: true };
+    const estimate2  = profile.homeAirport2 ? getFlightDeal(v.ap, profile.homeAirport2) : null;
     const estimate   = estimate2 && estimate2.price < estimate1.price ? estimate2 : estimate1;
     const duffelData = duffelPrices[v.id];
     // A "live" fare we last saw >14 days ago is no longer a real-time signal —
@@ -13837,18 +13430,22 @@ function App() {
     // those left almost every card on the ~$ estimate, which read as "fares
     // never load." The card prints the fare's actual dates.
     const duffelWrongLength = duffelTripDays != null && (duffelTripDays < 2 || duffelTripDays > 16);
+    const driveH = homeAp ? driveHoursTo(homeAp, v.lat, v.lon) : null;
     const flight     = duffelData != null && !duffelStale && !duffelWrongLength
       ? {
           price:   duffelData.price,
           normal:  estimate.normal,
-          pct:     Math.max(0, Math.round((1 - duffelData.price / estimate.normal) * 100)),
-          from:    profile.homeAirport || "JFK",
+          pct:     estimate.normal ? Math.max(0, Math.round((1 - duffelData.price / estimate.normal) * 100)) : 0,
+          from:    homeAp,
           live:    true,
           foundAt: duffelData.foundAt || null,
           depDate: duffelData.departDate || null,
           retDate: duffelData.returnDate || null,
+          nights:  duffelTripDays,
+          weekendTrip: duffelTripDays != null && duffelTripDays >= 2 && duffelTripDays <= 4,
+          driveHours: driveH,
         }
-      : { ...estimate, from: estimate.from || profile.homeAirport || "JFK", live: false, foundAt: null, depDate: null, retDate: null };
+      : { ...estimate, from: homeAp, live: false, foundAt: null, depDate: null, retDate: null, nights: null, weekendTrip: false, driveHours: driveH };
     // Find best window in the 7-day forecast
     let bestDay = 0, bestScore = score;
     const vWx = wxData[v.id], vMar = marData[v.id];
@@ -13863,19 +13460,20 @@ function App() {
       const d = new Date(); d.setDate(d.getDate() + i);
       dayNames.push(d.toLocaleDateString("en-US",{weekday:"short",month:"short",day:"numeric"}));
     }
-    const bestWindow = bestDay === 0 && bestScore === score ? null : { day: dayNames[bestDay] || ("Day " + bestDay), score: bestScore };
+    const bestWindow = null;
 
-    // Front-page weekend window score (Fri–Mon, best 2 consecutive days).
-    // conditionScore stays for the detail-sheet 7-day view.
-    // scoreWeekendDeal fuses weekend conditions + flight pricing into one
-    // 0–100 deal score (live flights only; null when estimate or low confidence).
-    const deal = scoreWeekendDeal(v, vWx, vMar, new Date(), profile.homeAirport || "JFK", flight);
+    // The number on the card is the Fri–Mon weekend score, not a different
+    // day's score and not a day outside that window.
+    const deal = scoreWeekendDeal(v, vWx, vMar, new Date(), homeAp || "JFK", flight);
     const wknd = deal.conditions;
+    const weekendReady = !!(vWx && typeof wknd.score === "number" && wknd.label && wknd.label !== "Loading…");
+    const shownScore = weekendReady ? Math.round(wknd.score) : score;
+    const shownLabel = weekendReady ? wknd.label : label;
 
     const uv = wxData[v.id]?.daily?.uv_index_max?.[scoreDayIndex] ?? null;
     return {
       ...v,
-      conditionScore: score, conditionLabel: label, period, flight, bestWindow, flightsLoading,
+      conditionScore: shownScore, conditionLabel: shownLabel, period, flight, bestWindow, flightsLoading,
       // The number is always on the card. A saved fare or the typical-price
       // estimate renders on the first paint; a live fare replaces it later.
       // Gating this on a timer left iPhone cards on "Loading fares…" past 10s

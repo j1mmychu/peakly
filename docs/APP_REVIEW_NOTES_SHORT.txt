@@ -30,7 +30,7 @@ EXTERNAL SERVICES
 • Apple Push Notification service — optional, only after permission.
 • Apple Core Location — one shot, to suggest the home airport. Not in the background.
 • Maps — OpenStreetMap tiles (tile.openstreetmap.org). Leaflet is inside the binary.
-• Photos — Unsplash License (https://unsplash.com/license). Not official resort photos.
+• Photos — Wikimedia Commons (CC BY / CC BY-SA / CC0 / public domain), credited in Profile → Photo credits. Not official resort photos.
 No payment processor, no AI or LLM API (vibe search is on-device keyword matching), no ad SDK. Plausible and Sentry are website-only and are not in the iOS app.
 
 REGIONS
@@ -39,7 +39,7 @@ One binary, English, same behavior in every App Store region. Global catalog. Pr
 LICENSING
 Weather: Open-Meteo, CC BY 4.0, attributed in Profile. Not a paid snow product.
 Maps: © OpenStreetMap contributors, ODbL.
-Photos: Unsplash License. Names only identify places.
+Photos: Wikimedia Commons (CC BY / CC BY-SA), credited in Profile → Photo credits. Names only identify places.
 Fares: Travelpayouts affiliate data. We do not claim airline content.
 No gambling, health, finance, or children’s product. No extra trademark license.
 The app is free. There is no in-app purchase to configure.

@@ -2412,18 +2412,18 @@
     },
     "mt-bachelor": {
       "file": "mt-bachelor.jpg",
-      "bytes": 72228,
-      "sourceUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9c/Mt._Bachelor_Ski_Resort%2C_Oregon_%282014%29_-_17.JPG/960px-Mt._Bachelor_Ski_Resort%2C_Oregon_%282014%29_-_17.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+      "bytes": 15540,
+      "sourceUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/60/Mt._Bachelor%2C_Oregon%2C_early_morning.jpg/960px-Mt._Bachelor%2C_Oregon%2C_early_morning.jpg",
       "source": "Wikimedia Commons",
-      "artist": "Another Believer",
-      "license": "CC BY-SA 4.0",
-      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+      "artist": "Bonnie Moreland",
+      "license": "Public domain",
+      "licenseUrl": "https://creativecommons.org/publicdomain/mark/1.0/",
       "photographerUrl": "",
-      "description": "Mt. Bachelor Ski Resort, Oregon (2014)",
+      "description": "Snow-covered Mt. Bachelor at dawn, Oregon",
       "venue": "Mt. Bachelor",
       "location": "Oregon, USA",
-      "reason": "metadata names this place",
-      "decision": "kept"
+      "reason": "winter photo of the mountain, replacing a summer chairlift",
+      "decision": "replaced"
     },
     "sugar-bowl": {
       "file": "sugar-bowl.jpg",
