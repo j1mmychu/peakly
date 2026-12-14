@@ -44,7 +44,7 @@ const REQUIRED_PHRASES = [
   "SafetyWing",
   "Core Location",
   "OpenStreetMap",
-  "Unsplash",
+  "Wikimedia",
   "CC BY 4.0",
   "every App Store region",
   "no in-app purchase",

@@ -138,7 +138,24 @@ The hotel confirm button now carries `data-url` so the dates on the outbound lin
 
 ## Iteration 5
 
-Not started.
+The TestFlight workflow on main (run 49184582380, Dec 13) failed in 9 seconds at `node scripts/asc.mjs self-test` with `Review notes are missing: Unsplash`. PR #28 had already switched the photo credit to Wikimedia Commons. The required phrase is now `Wikimedia`. After that change the same file was 4051 UTF-8 bytes, which the next line of the check would have rejected, so the short notes were tightened (the widget sentence came out, and the how-to no longer tells a reviewer to pick JFK). `node scripts/asc.mjs check-notes` and `node scripts/asc.mjs self-test` both pass. Notes are 3911 characters. The workflow was not dispatched. Signing, secrets, and App Store Connect were not changed.
+
+A 430px confirmation click looked for a button named "Get Started" before an airport was selected. That button correctly reads "Pick a home airport" until one is chosen, then "Get Started". That is the onboarding rule from PR #28, not a new break.
+
+| | count |
+|---|---|
+| Fixed this iteration | 1 |
+| Still broken | 4 |
+| New bugs | 0 |
+| Regressions | 0 |
+
+### Still broken, carried out of the loop
+
+- **#30 / #8 / #38 / C1** No resort-reported snow. OnTheSnow and Mammoth's snow-report URLs 404. A weather-service point forecast is not a resort base or a lift count, so the card stays on "Base: no report" and the thin-snow and lifts-open caps do not run.
+- **#4 / #12** Date matching and `found_at` are in `server/proxy.js`. They do nothing until that file is copied to the VPS and `pm2 restart peakly-proxy` is run.
+- **#9** Live fare coverage was not raised. Estimates stay labeled.
+- **#34** The first live fare was not timed on a phone. This sandbox cannot call the fare API from the page (CORS). Estimates are on the card immediately, and "Loading live prices…" was absent 5.5s after the feed mounted.
+
 
 
 

@@ -5,12 +5,11 @@ Peakly tells adults which ski resort or beach is worth a flight this weekend. It
 
 HOW TO USE
 No account is required. Browsing works signed out.
-First launch asks for location once, only to suggest the nearest home airport. Decline is fine: pick an airport (JFK) and tap Get Started.
+First launch asks for location once, only to suggest the nearest home airport. Decline is fine: pick any airport and tap Get Started. It stays off until one is chosen.
 Explore is the ranked weekend list. Skiing and Beach filters are at the top.
 Open a card for the weekend score, why that score, a short forecast, and a flight price. Book opens the airline or hotel site in the browser. Peakly never takes payment.
 The heart saves the place on the device. Profile holds the optional account, saved places, and Delete account.
 Alerts are optional and send a push only after notification permission. The rest of the app does not depend on them.
-The home-screen widget (WidgetKit) shows the top weekend pick. It is in this binary. Adding it is optional.
 
 DEMO LOGIN
 There is no password and no shared demo account. Sign-in is a one-time magic link from Supabase. Enter any inbox you can open on the device, then tap the link. The recording shows that sign-in, then deletion.
