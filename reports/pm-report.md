@@ -1,96 +1,111 @@
-# Peakly PM Report v240 — 2026-12-13 (LAUNCH DAY +56, App Review: **T-0. TODAY IS THE LAST DAY.**)
+# Peakly PM Report v241 — 2026-12-14 (LAUNCH DAY +57, App Review: **T+1 — SKI WINDOW STATUS UNKNOWN**)
 
-**Status: 🔴 RED — Dec 13 is the final deadline for the App Review reply. This is the last report that can say "do it today." After today, the submission auto-closes. The ski peak window (Dec 23–Jan 6) closes with it.**
+**Status: 🔴 RED — Dec 13 App Review reply deadline has passed. If Jack did not reply to submission `468d466e`, the submission auto-closes and the Christmas ski window is gone. The only way to know: open App Store Connect. If it's still open, reply NOW. VPS is Day 125 and now has a critical new dependency (`snow.js`) that will crash pm2 on restart unless both files are copied.**
 
-> **Stale prompt notice — Day 68:** Stored cron prompt says "182 venues, 12 categories, Peakly Pro $9/mo, Sentry DSN empty." Reality: **404 venues (134 skiing / 270 beach), 2 categories, Pro cut, Sentry live, BASE_PRICES 100%.** Jack: 2-minute fix in the Claude.ai interface. This notice stays in every report until it's fixed.
+> **Stale prompt notice — Day 69:** Stored cron prompt says "182 venues, 12 categories, Peakly Pro $9/mo, Sentry DSN empty." Reality: **404 venues (134 skiing / 270 beach), 2 categories, Pro cut, Sentry live, BASE_PRICES 100%.** Jack: 2-minute fix in the Claude.ai interface. This notice stays in every report until it's fixed.
 
 ---
 
-## Shipped Since Last Report (v239 → v240)
+## Shipped Since Last Report (v240 → v241)
 
 | Commit | What | Right call? |
 |--------|------|-------------|
-| `dd3a299` | Content report Dec 13 — GREEN 94/100, 404 venues/0 dupes/100% photos+BASE_PRICES, 15 lateSeason, 5 new venue objects queued (Val d'Isère/Courchevel/Playa del Carmen/Seminyak/Niseko). | ✅ Routine. |
-| `12a7a19` | DevOps report Dec 13 — YELLOW, App Review T-0, all integrity checks green, 26 stale remote branches. | ✅ Routine. |
+| `82509ea` | PR #29 — Audit loop: date labels on scores/fares, correct 2026–27 pass tags, stop offering Mammoth flights (drive-only), fix filter layout at 390px. | ✅ **Yes.** Accuracy work. Date labels fix the most common confusion: "is this score for this weekend or next?" Pass tags prevent a skiing-specific credibility hole over Christmas. |
+| `ca6bfde` | PR #30 — Real resort snow reports from MtnPowder + SNOTEL depth within 8 miles. Never a model base estimate. server/snow.js added (322 lines), server/ski-venues.json (806 lines of resort mappings). | ✅ **Yes, with a caveat.** This is the highest-impact quality improvement of the quarter for ski venues. Live base depth from actual resort reports beats Open-Meteo modeled snowfall every time. The caveat: it ships dead (`/api/snow` returns 500 until Jack deploys snow.js to VPS). The code shipped on a Sunday before the VPS was updated. |
+| `7a810d3` | PR #31 — Calm resort card (single score), fix iOS sign-in (proxy instead of direct WebKit), batch weekend fares (`/api/flights/batch`). | ✅ **Yes.** iOS sign-in fix is real user-facing friction on the platform that needs App Store approval. Batch fares reduce latency. |
+| `c662c7c`+`7385ac5` | PR #28 — Fix build 8 audit: privacy, weekend fares, scores, Bachelor pick. | ✅ **Yes.** Accuracy bugs. |
+| `7fdca2a` | DevOps report Dec 14 — YELLOW, 30 stale branches, all integrity checks green. | ✅ Routine. |
+| `0dc5bd6` | Content report Dec 14 — GREEN 94/100, 404 venues clean. | ✅ Routine. |
 
-**24-hour assessment:** Zero code changes. Correct. The catalog is at 404 venues, all integrity checks green, Sentry live, BASE_PRICES 100%. The app is in the best shape it has ever shipped in. The only thing that matters today is not in this repo.
+**24-hour assessment:** Four PRs merged since v240. The repo is active — Jack is working. Quality of the work is high: snow reports, date labels, and iOS sign-in are all things that matter for the Christmas window. The problem is the deployment gap. Three significant PRs are live in GitHub but dead on the VPS. And the VPS redeploy is now more complex than it was yesterday: `snow.js` and `ski-venues.json` are new dependencies — a bare `proxy.js` copy + pm2 restart will crash the proxy.
 
 ---
 
 ## Overnight Activity Assessment
 
-Three things happened since v239, in order of importance:
+### What Jack actually built over the last 24 hours
 
-1. **App Review deadline is NOW.** `468d466e-ab22-4db5-bc51-d897a9bcfb8e` has been sitting at Guideline 2.1 — information needed — for over a month. The reply is written. `docs/APP_REVIEW_NOTES_SHORT.txt` is paste-ready. The screen recordings are logged in `docs/APP_REVIEW_NOTES.md`. This is a copy-paste action, not a code action. If it doesn't go today, the submission auto-closes and the Christmas ski window is gone. That is a ~$3K–$10K opportunity cost (App Store installs during peak ski week at any realistic conversion).
+Jack merged 3 PRs in a single day (Dec 13). That's real output. The decisions were right:
 
-2. **Content confirms 5 new venues staged (Val d'Isère, Courchevel, Playa del Carmen, Seminyak, Niseko).** DEFER. Same call as v239. No venue touches the catalog until App Review returns a verdict. Val d'Isère and Courchevel would be strong additions for Christmas week — but not today.
+- **PR #29 (date labels):** Surfaces when users most needed clarity. A score labeled "this weekend (Dec 20–22)" is 10x more trustworthy than an unlabeled number.
+- **PR #30 (snow reports):** This is the killer feature for a ski app in December. Whistler's card showing real base depth + open lifts instead of a model estimate is the credibility upgrade that makes the Reddit post possible.
+- **PR #31 (iOS sign-in fix):** Removes friction on the exact platform Apple is reviewing. Every reviewer sees iOS.
 
-3. **26 stale remote branches accumulating.** DEFER. Post-App Review housekeeping. The only risk is a confused future session treating a stale `cursor/` branch as current work — low probability.
+### What's broken
+
+The gap between repo and VPS means:
+- `/api/snow` returns 500 for every ski venue card that requests it
+- `/api/flights/batch` may behave differently than the old `/api/flights` endpoint depending on what's on VPS
+- iOS sign-in fix (proxy route) is in app.jsx but the proxy it calls doesn't have that route yet
+
+The app works because there's fallback logic everywhere. But the ski season's headline feature — real snow reports — is showing "no report" on every venue. That's the state users see today.
 
 ---
 
 ## Bug Triage
 
-### 🔴 P0 — App Review reply: today is the absolute last day
+### 🔴 P0 — App Review status unknown (Jack-only action, check immediately)
 
 Submission `468d466e-ab22-4db5-bc51-d897a9bcfb8e` — Guideline 2.1, information needed.
 
-**What to do:**
-1. Open App Store Connect → My Apps → Peakly → Resolution Center
-2. Paste contents of `docs/APP_REVIEW_NOTES_SHORT.txt` (< 4000 chars, verified)
-3. Attach screen recordings per `docs/APP_REVIEW_NOTES.md` shot list
-4. Send
+The Dec 13 deadline was yesterday. Two scenarios:
 
-**Timeline math:**
-- Send today (Dec 13) → review Dec 18–22 → Christmas approval possible (~35% odds)
-- Miss today → auto-close → re-queue → January at earliest → ski peak window fully missed
-- Each day of delay since Nov 15 has cost ~1–2 days of ski-season organic App Store traffic
+**Scenario A — Jack replied Dec 13:** Still in the window. Review takes 2–5 days. Christmas approval (~35% odds) is still possible. No action needed here.
 
-**No code change, no build, no git push resolves this. It's a human action.**
+**Scenario B — Jack did NOT reply:** The submission has auto-closed or is about to. Opening App Store Connect takes 60 seconds. If it's still open, reply NOW. `docs/APP_REVIEW_NOTES_SHORT.txt` is paste-ready. The review text exists. This is a copy-paste action.
 
-### 🟡 P1 — VPS Day 124 undeployed
+**Either way, Jack needs to open App Store Connect and confirm status before anything else.**
 
-Committed proxy.js fixes that are inert on the server:
-- `forecast_days:14` — two-weekend scoring silently capped at 1 week
-- `capacitor://localhost` CORS — iOS native calls fail outright
-- `DELETE` CORS method — alert deletion silently broken since launch
-- Rate limiter last-XFF fix — rate limiter bypassable
+### 🔴 P0 — VPS redeploy is now more complex, and `/api/snow` is dead
 
-**5-minute fix after the App Review reply:**
+The VPS redeploy command has changed since yesterday. It now requires THREE files:
+
 ```bash
-scp server/proxy.js root@198.199.80.21:/opt/peakly-proxy/proxy.js
-ssh root@198.199.80.21 "pm2 restart peakly-proxy"
-curl -s https://peakly-api.duckdns.org/health
+# From local machine:
+scp server/proxy.js server/snow.js server/ski-venues.json root@198.199.80.21:/opt/peakly-proxy/
+ssh root@198.199.80.21 "cd /opt/peakly-proxy && pm2 restart peakly-proxy"
+curl -s https://peakly-api.duckdns.org/health | jq .
 ```
-Verify: uptime resets, `forecast_days:14` in health response.
 
-### ⚠️ Housekeeping — 26 stale remote branches
+**A proxy.js-only copy will crash pm2** because `proxy.js` now `require('./snow')` and `snow.js` is not on VPS yet. Verify after restart: health response should include snow coverage stats.
 
-26 `claude/` and `cursor/` branches. No urgency. Cleanup after App Review:
+Until this deploy lands: every ski venue card shows "no report" for base depth. That's the product's biggest new feature shipping as "broken."
+
+### 🟡 P1 — 30 stale remote branches (up from 26 yesterday)
+
+Four new branches appeared: `claude/analyze-test-coverage-WVIsT`, `claude/redesign-front-page-EndKs`, `claude/review-peakly-ux-UQ0Qu`, `claude/simplify-alerts-page-2ejGB`. These are likely exploratory agent runs. No urgency, but the number is growing — post-App Review cleanup is a 5-minute job:
+
 ```bash
 git branch -r | grep -E 'origin/(claude|cursor)/' | sed 's|origin/||' | xargs git push origin --delete
 ```
-Scan before deleting — verify no unmerged work you want.
 
-### ✅ CLOSED — AIRPORT_COORDS, BASE_PRICES, Sentry, brace balance, venue dupes
+Scan before running — verify no unmerged work in the cursor branches (some had real code).
 
-All closed. Never re-open. App is structurally clean.
+### ✅ Closed This Week
+
+- AIRPORT_COORDS 100% — closed
+- BASE_PRICES 100% — closed  
+- Sentry live — closed
+- Venue dupes 0 — closed
+- Brace balance clean — closed
+- lateSeason 15 venues — correct
+- GEAR_ITEMS 0 — correct (Amazon cut for v1)
 
 ---
 
 ## Priority List
 
-### 1. SHIP — App Review reply (Jack-only, today, non-negotiable)
+### 1. SHIP — App Review: check status NOW, reply if still open (Jack-only, 10 minutes)
 
-No code. No build. 10 minutes. If this doesn't happen today, the ski season launch is January at best.
+This is the only action that moves the 90-day projection. Everything else is table stakes.
 
-### 2. SHIP — VPS redeploy (Jack-only, same session, 5 minutes)
+### 2. SHIP — VPS redeploy with all three files (Jack-only, 10 minutes)
 
-Do this immediately after sending the App Review reply. Two-weekend scoring comes back live. iOS CORS unblocks. Alert deletion works. It has been 124 days. The window is today while Jack is already on the computer.
+PR #30's snow reports are the Christmas feature. They show "no report" until Jack deploys. Run the 3-file scp + pm2 restart. The proxy must restart clean — verify with `/health`.
 
-### 3. DEFER — 5 queued venues (Val d'Isère, Courchevel, Playa del Carmen, Seminyak, Niseko)
+### 3. DEFER — Photos pipeline
 
-After App Review result. These are strong adds — Courchevel and Val d'Isère are peak Christmas ski destinations. Stage them, don't ship them until the submission clears.
+~346 of 404 venues still showing generic stock. This is the Reddit launch gate. It's not the Christmas App Store gate. Sequence: App Review clears → VPS redeploy → photos → Reddit post. Don't skip steps.
 
 ---
 
@@ -98,11 +113,11 @@ After App Review result. These are strong adds — Courchevel and Val d'Isère a
 
 | Decision | Verdict | Reasoning |
 |----------|---------|-----------|
-| Add 5 queued ski/beach venues before App Review | **DEFER** | Zero code ships until Apple responds. The catalog at 404 is not the reason we don't have an app. |
-| Clean up 26 stale remote branches | **DEFER** | Post-App Review housekeeping. No urgency, no risk. |
-| Tags thin-coverage fix (Content flagged 70% of beach venues have only 2 tags) | **DEFER** | Tags power search/filter UX. Real fix, but not the launch gate. Queue for post-App Review sprint. |
-| JSON-LD structured data | **CUT until 500 users** | SEO is 94/100. The constraint on the 90-day projection isn't search traffic — it's App Store + Reddit. JSON-LD doesn't move the needle before 500 users. |
-| Photos: 346 of 404 venues still showing generic stock | **P1 post-App Review** | This is the Reddit launch quality gate. Whistler's card shows a beach. That kills the post. Run `UNSPLASH_KEY=... node scripts/photos-fetch.mjs` after App Review clears, before Reddit post. |
+| Add 5 staged venues (Val d'Isère, Courchevel, Playa del Carmen, Seminyak, Niseko) | **DEFER** | No code ships until App Review returns. Val d'Isère and Courchevel would be strong Christmas adds. Stage them, don't ship them. |
+| Peakly Pro revival | **CUT** | Still cut. <1K MAU. No revenue gap justifies reopening this. |
+| SRI hashes on CDN scripts | **DEFER until 1K MAU** | Real security hardening. Wrong time. Babel inline eval risk means this needs a careful test. |
+| Tags thin-coverage (190 beach venues with 2 tags) | **DEFER** | P2. Tags power search/filter but users aren't hitting the filter wall at current MAU. Post-launch sprint. |
+| JSON-LD structured data | **CUT until 500 users** | SEO is 94/100. App Store + Reddit is the growth lever at this stage, not structured data. |
 
 ---
 
@@ -110,10 +125,10 @@ After App Review result. These are strong adds — Courchevel and Val d'Isère a
 
 | Feature | Rejected Because |
 |---------|-----------------|
-| Any new venue category | Surfing was cut with deliberation. No category comes back without a real product call and a scoring-algorithm review. |
-| Peakly Pro revival | Cut for v1. No revenue gap at <1K MAU justifies reopening this. |
-| Hotels in deal score | Deferred to v2 since May 2026. Still deferred. The simplicity moat is the product. |
-| SRI on CDN scripts + CSP meta | Medium risk (could break Babel inline eval). Real security hardening, wrong time — do it when MAU > 1K and the app is stable. |
+| Re-enabling categories beyond ski + beach | Cut with deliberation on 2026-05-03. No product call has changed this. |
+| Hotels in deal score | Deferred to v2 since May 2026. The simplicity is the product. |
+| Any new analytics instrumentation | At <100 MAU, more instruments don't tell you more. Build what matters, not dashboards. |
+| iOS widget Xcode wiring | Still needs 15-min one-time Xcode GUI step. Real. But App Review takes priority over features. |
 
 ---
 
@@ -121,32 +136,29 @@ After App Review result. These are strong adds — Courchevel and Val d'Isère a
 
 **90-day projection (through mid-March 2027): 5K–8K users**
 
-What has to be true for 8K, not 5K:
+What has to be true for 8K, not 5K — updated view:
 
-1. **App Review clears before Christmas (~35% if reply sent today, ~0% if missed).** The ski peak window Dec 23–Jan 6 is worth 3× the organic App Store traffic of any other week this quarter.
+1. **App Review clears and the app ships.** Every other item is downstream of this.
+2. **Snow reports land (VPS redeploy happens today).** This is the differentiator for Christmas week. A ski app showing real base depth from MtnPowder + SNOTEL in December is a credible product. A ski app showing "no report" is not.
+3. **Reddit launch post in first week of January.** The post needs: (a) App Store listing live, (b) real snow reports working, (c) photos not obviously wrong. Currently 2 of 3.
+4. **Photos pipeline runs before the Reddit post.** Whistler's card showing a beach kills the post. `UNSPLASH_KEY` is the only blocker. This has been deferred 57 days. It is now the critical path item between App Review approval and Reddit launch.
 
-2. **Reddit launch post lands first week of January.** Target: r/skiing (2.1M members), r/travel (11M members), r/snowboarding (450K). A single well-received post with real weekend scores is the primary growth vector. This requires the App Store listing to exist so the post has somewhere to send iOS users.
-
-3. **Photos are real before the Reddit post.** ~346 venues show generic stock unrelated to the actual venue. Whistler's card shows a beach photo. That's the credibility hole that kills the post. `scripts/photos-fetch.mjs` exists. `UNSPLASH_KEY` is the only blocker. This needs to happen in the week between App Review result and the Reddit post.
-
-4. **VPS redeploy lands today.** Two-weekend scoring is the product's core promise in January. Users in January are comparing weekend options (Christmas vs NYE vs Jan 2 weekend). A single-weekend view is a weakened product.
-
-**What doesn't move the needle:** adding venues (catalog is excellent at 404), more affiliate streams, structured data, branch cleanup. Those are table stakes already met or genuinely low-leverage at <1K MAU.
+**What the last 24 hours changed about this projection:** PR #30 (snow reports) is the most significant quality leap in the last 2 months. If it ships on the VPS today, the Christmas window product is materially better. The 90-day projection improves from 5K to the 6K–7K range if snow reports + App Store approval + Reddit post land in sequence.
 
 ---
 
 ## One Product Risk Nobody Is Talking About
 
-**The photos problem will kill the Reddit post, and nobody has acted on it in 56 days.**
+**The VPS redeploy complexity just doubled, and it's sitting undeployed at the worst possible time.**
 
-Every PM report since v183 has noted that ~346 of 404 venues show generic stock photos unrelated to their venue. Whistler shows a beach. Bora Bora shows a European mountain. The pipeline exists (`scripts/photos-fetch.mjs → photos-review.mjs → photos-apply.mjs`). The only blocker is `UNSPLASH_KEY`.
+PR #30 added `server/snow.js` (322 lines) and `server/ski-venues.json` (806 lines of resort mappings). These are hard dependencies — `proxy.js` now `require('./snow')` at the top level. A developer or future automated session who copies only `proxy.js` to the VPS (the documented deploy command) will crash pm2. The proxy goes down. All weather, flight, and snow data stops working. The app falls back to direct Open-Meteo (weather still works) but flights and snow reports go dark.
 
-The Reddit launch is the primary growth lever for the 90-day projection. The post's credibility lives or dies on what a user sees when they tap "Whistler" or "Bora Bora" after clicking the link. Generic stock kills social proof instantly — the upvotes stop, the comments turn critical, and the organic App Store installs never materialize.
+This isn't hypothetical. The documented deploy command in every PM report since v239 says `scp server/proxy.js root@...`. That command is now wrong. It needs to be `scp server/proxy.js server/snow.js server/ski-venues.json root@...`.
 
-App Review → VPS redeploy → photos → Reddit post. That's the ship sequence. The photos step has been deferred for 56 days. It is now the critical path item between App Store approval and the Reddit launch.
+The fix is updating the documentation and the VPS deploy. But if someone runs the old command before reading this report, the proxy crashes.
 
-**Get the Unsplash key into the environment and run the pipeline the same day App Review clears.**
+**Action: Jack, when you SSH to redeploy, copy all three files. The old one-liner is wrong.**
 
 ---
 
-*Report generated: 2026-12-13 by PM agent v240*
+*Report generated: 2026-12-14 by peakly-pm agent (automated)*
