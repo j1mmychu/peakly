@@ -14,7 +14,7 @@ if (typeof Sentry !== "undefined" && Sentry.init) {
 
 // Build stamp — bump in lockstep with sw.js CACHE_NAME on each ship.
 // Rendered in Profile footer so "what version am I on?" takes 1 second.
-const PEAKLY_BUILD = "20261214b";
+const PEAKLY_BUILD = "20261214c";
 
 // ─── Cloud sync (Supabase) — lazy-loaded ──────────────────────────────────────
 // Sync is "configured" when both URL + anon key are set. The Supabase JS lib
@@ -5532,10 +5532,6 @@ function scoreVenue(venue, wx, marine, dayIndex) {
       // resort snow report, so it must not cap the score. A reported base,
       // when one exists, is applied by the caller.
       if (isRain || isFreezingRain) score = Math.min(score, 55);
-      if (typeof venue.reportedBaseIn === "number" && venue.reportedBaseIn < 12) score = Math.min(score, 48);
-      if (typeof venue.liftsOpen === "number" && typeof venue.liftsTotal === "number" && venue.liftsTotal > 0) {
-        if (venue.liftsOpen / venue.liftsTotal < 0.4) score = Math.min(score, 50);
-      }
 
       const conditionTag = (isFreezingRain ? " · FREEZING RAIN"
                          : isThunder ? " · ⚡ thunder"
@@ -5545,9 +5541,25 @@ function scoreVenue(venue, wx, marine, dayIndex) {
                          : isSnow ? " · snowing"
                          : "")
                          + (inLateSeason ? " · late season" : "");
-      const baseBit = typeof venue.reportedBaseIn === "number"
-        ? `${venue.reportedBaseIn}" reported base`
-        : "Base: no report";
+      const snowWhen = iso => {
+        if (!iso) return "";
+        const d = new Date(iso.length === 10 ? iso + "T12:00:00Z" : iso);
+        if (Number.isNaN(d.getTime())) return "";
+        return d.toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+      };
+      const baseWhen = snowWhen(venue.snowReportedAt);
+      const liftWhen = snowWhen(venue.liftsReportedAt);
+      const liftBit = (typeof venue.liftsOpen === "number" && typeof venue.liftsTotal === "number")
+        ? `${venue.liftsOpen} of ${venue.liftsTotal} lifts${venue.liftsSource ? ` (${venue.liftsSource}${liftWhen ? ", reported " + liftWhen : ""})` : ""}`
+        : "";
+      let baseBit = "Base: no report";
+      if (typeof venue.reportedBaseIn === "number") {
+        baseBit = `${venue.reportedBaseText || venue.reportedBaseIn + '"'} reported base (${venue.snowSource || "resort report"}${baseWhen ? ", reported " + baseWhen : ""})`;
+      } else if (typeof venue.snotelIn === "number") {
+        const measured = snowWhen(venue.snotelAt);
+        baseBit = `Base: no report (snow depth ${venue.snotelIn}" at SNOTEL ${venue.snotelName}, ${venue.snotelMiles} mi away${measured ? ", measured " + measured : ""})`;
+      }
+      if (liftBit) baseBit = `${baseBit}, ${liftBit}`;
       label = snow > 0
         ? `Forecast ${sIn}" new snow · ${baseBit} · ${tempMax}°F${conditionTag}`
         : `${baseBit} · ${tempMax}°F${gusts > 45 ? " · high wind" : conditionTag}`;
@@ -5557,6 +5569,13 @@ function scoreVenue(venue, wx, marine, dayIndex) {
       // a magic-number jump on top of the snow tier; bluebird should sweeten
       // an already-iconic day, not promote a marginal one to the top tier).
       if (bluebird) score += 5;
+      // Caps run after the bonuses so a +5 bluebird nudge cannot undo them.
+      // Only a resort-reported base counts. A SNOTEL station depth is labeled
+      // on the card and is not this number.
+      if (typeof venue.reportedBaseIn === "number" && venue.reportedBaseIn < 12) score = Math.min(score, 48);
+      if (typeof venue.liftsOpen === "number" && typeof venue.liftsTotal === "number" && venue.liftsTotal > 0) {
+        if (venue.liftsOpen / venue.liftsTotal < 0.4) score = Math.min(score, 50);
+      }
       period = isFreezingRain ? "Freezing rain — DO NOT ski"
              : isThunder ? "Thunderstorm — lifts will close"
              : wetSnow && snow >= 10 ? "Wet snow — heavy & sticky"
@@ -13193,6 +13212,7 @@ function App() {
   const [loading,      setLoading]      = useState(true);
   const [wxGaveUp, setWxGaveUp] = useState(false);
   const [tripWindow, setTripWindow] = useState("this");
+  const [snowById, setSnowById] = useState({});
   const [tripStart, setTripStart] = useState("");
   const [tripEnd, setTripEnd] = useState("");
   useEffect(() => {
@@ -13572,19 +13592,58 @@ function App() {
     };
   }, [profile.homeAirport, profile.homeAirport2, tripWindow, tripStart, tripEnd]);
 
+  useEffect(() => {
+    let alive = true;
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 8000);
+    fetch(`${FLIGHT_PROXY}/api/snow`, { signal: ctrl.signal })
+      .then(r => r.ok ? r.json() : null)
+      .then(j => { if (alive && j && j.success && j.reports) setSnowById(j.reports); })
+      .catch(() => {})
+      .finally(() => clearTimeout(timer));
+    return () => { alive = false; ctrl.abort(); };
+  }, []);
+
   // Compute day offset from selected start date (0=today, 1=tomorrow, etc.)
   const scoreDayIndex = 0;
+
+  // Resort snow is merged onto a copy. reportedBaseIn is only a resort
+  // report. A SNOTEL depth stays on snotelIn and is not scored as a base.
+  function withSnowReport(venue, report) {
+    if (!report) return venue;
+    const next = { ...venue };
+    if (typeof report.baseIn === "number") {
+      next.reportedBaseIn = report.baseIn;
+      next.reportedBaseText = report.baseText ? `${report.baseText}"` : `${report.baseIn}"`;
+      next.snowSource = report.baseSource || "MtnPowder";
+      next.snowReportedAt = report.baseReportedAt;
+    }
+    if (typeof report.liftsOpen === "number" && typeof report.liftsTotal === "number") {
+      next.liftsOpen = report.liftsOpen;
+      next.liftsTotal = report.liftsTotal;
+      next.liftsSource = report.liftsSource || "MtnPowder";
+      next.liftsReportedAt = report.liftsReportedAt;
+    }
+    if (typeof report.snotelIn === "number" && typeof report.baseIn !== "number") {
+      next.snotelIn = report.snotelIn;
+      next.snotelName = report.snotelName;
+      next.snotelMiles = report.snotelMiles;
+      next.snotelAt = report.snotelAt;
+    }
+    return next;
+  }
 
   // Enrich venues with live scores + flight prices. Memoized so that random
   // App-level state changes (search input keystrokes, modal open/close) don't
   // recompute scoreVenue O(n) times. Recomputes only when an actual input
   // changes — weather lands, prices land, home airport changes.
   const listings = React.useMemo(() => VENUES.map(v => {
+    const live = withSnowReport(v, snowById[v.id]);
     let score, label, period;
     if (!wxData[v.id] && wxGaveUp) {
       score = 0; label = "Conditions unavailable"; period = "No forecast";
     } else {
-      const scored = scoreVenue(v, wxData[v.id], marData[v.id], scoreDayIndex);
+      const scored = scoreVenue(live, wxData[v.id], marData[v.id], scoreDayIndex);
       score = scored.score; label = scored.label; period = scored.period;
     }
     const homeAp = profile.homeAirport || "";
@@ -13639,7 +13698,7 @@ function App() {
     const vWx = wxData[v.id], vMar = marData[v.id];
     if (vWx?.daily) {
       for (let di = 0; di < 7; di++) {
-        const ds = scoreVenue(v, vWx, vMar, di).score;
+        const ds = scoreVenue(live, vWx, vMar, di).score;
         if (ds > bestScore) { bestScore = ds; bestDay = di; }
       }
     }
@@ -13654,7 +13713,7 @@ function App() {
     // day's score and not a day outside that window.
     const win = selectedWindow(tripWindow, tripStart, tripEnd);
     const scoreDate = new Date((win.start || "") + "T12:00:00");
-    const deal = scoreWeekendDeal(v, vWx, vMar, scoreDate, homeAp || "JFK", flight, tripStart ? "custom" : "this");
+    const deal = scoreWeekendDeal(live, vWx, vMar, scoreDate, homeAp || "JFK", flight, tripStart ? "custom" : "this");
     const wknd = deal.conditions;
     const weekendReady = !!(vWx && typeof wknd.score === "number" && wknd.label && wknd.label !== "Loading…");
     const shownScore = weekendReady ? Math.round(wknd.score) : score;
@@ -13662,7 +13721,7 @@ function App() {
 
     const uv = wxData[v.id]?.daily?.uv_index_max?.[scoreDayIndex] ?? null;
     return {
-      ...v,
+      ...live,
       conditionScore: shownScore, conditionLabel: shownLabel, period, flight, bestWindow, flightsLoading,
       // The number is always on the card. A saved fare or the typical-price
       // estimate renders on the first paint; a live fare replaces it later.
@@ -13694,7 +13753,7 @@ function App() {
       dealPriceRatio: deal.priceRatio,
       dealIsEstimate: deal.isEstimate,
     };
-  }), [wxData, marData, duffelPrices, profile.homeAirport, profile.homeAirport2, scoreDayIndex, flightsLoading, wxGaveUp, tripWindow, tripStart, tripEnd]);
+  }), [wxData, marData, duffelPrices, profile.homeAirport, profile.homeAirport2, scoreDayIndex, flightsLoading, wxGaveUp, tripWindow, tripStart, tripEnd, snowById]);
 
   const firingCount = React.useMemo(() => listings.filter(l => l.conditionScore >= 90).length, [listings]);
 
