@@ -5911,15 +5911,22 @@ function candidateWeekends(today) {
 }
 
 // Front-page entry: score the next ~2 weekends and recommend the best one.
-function scoreWeekend(venue, wx, marine, todayDate) {
+function scoreWeekend(venue, wx, marine, todayDate, which) {
   // Only consider weekends the forecast actually covers — a stale 7-day cache
   // drops the 2nd weekend until it refreshes (graceful; behaves like before).
   const horizon = wx?.daily?.time?.length ?? 0;
   // Carry wkIdx explicitly: if the first weekend drops out (dates outside the
   // venue's forecast), positional indexing would relabel weekend 2 as "this".
-  const weekends = candidateWeekends(todayDate)
+  let weekends = candidateWeekends(todayDate)
     .map((idxs, wkIdx) => ({ wkIdx, indices: remapToVenueDays(idxs, todayDate, wx) }))
     .filter(w => w.indices.length >= 1 && Math.max(...w.indices) < horizon);
+  if (which === "next") {
+    const later = weekends.filter(w => w.wkIdx === 1);
+    if (later.length) weekends = later;
+  } else if (which === "this" || which === "custom") {
+    const soon = weekends.filter(w => w.wkIdx === 0);
+    if (soon.length) weekends = soon;
+  }
   if (!wx?.daily || weekends.length === 0) {
     return { score:50, label:"Loading…", period:"", days:"", confidence:"low", weekendWhich:"this", weekendFriISO:null };
   }
@@ -5946,8 +5953,8 @@ function scoreWeekend(venue, wx, marine, todayDate) {
 // prices only — estimates surface an "estimate" badge instead of a deal claim,
 // and "low" forecast confidence never produces a unified score (don't sell
 // certainty we don't have). Returns {score, conditions, priceRatio, isEstimate, label}.
-function scoreWeekendDeal(venue, wx, marine, today, homeAirport, flight) {
-  const conditions = scoreWeekend(venue, wx, marine, today);
+function scoreWeekendDeal(venue, wx, marine, today, homeAirport, flight, which) {
+  const conditions = scoreWeekend(venue, wx, marine, today, which);
   // The only fare we fetch is for THIS weekend's Friday. If the recommended
   // weekend is next weekend, fusing conditions with this-weekend's price would
   // claim a "deal" priced for the wrong trip. Surface conditions only (no deal
@@ -7707,7 +7714,7 @@ function ListingCardImpl({ listing, wishlists, onToggle, onOpen, alertedIds, onA
         )}
         {listing.weekendConfidence === "medium" && (
           <div style={{ fontSize:10, color:"#a16207", fontFamily:F, fontWeight:700, marginTop:4 }}>
-            5-day forecast — may shift
+            {listing.scoreDates ? `${listing.scoreDates} · forecast can still shift` : "Forecast can still shift"}
           </div>
         )}
         <div style={{ marginTop:8, display:"flex", alignItems:"center", justifyContent:"space-between" }}>
@@ -9577,8 +9584,7 @@ function ExploreTab({ listings, loading, wishlists, onToggle, alertedIds, onAler
   // conditions…" forever — the grid still renders (spots + estimate fares).
   const weatherDown = !loading && activeListings.length > 0 &&
     activeListings.every(l => l.conditionLabel === "Checking conditions…");
-  const bestPool = (activeCat === "all" ? activeListings : activeListings.filter(l => l.category === activeCat))
-    .filter(l => venueOnPass(l, search.skiPass));
+  const bestPool = applyFilters(activeListings, activeCat, filters, search, profile?.homeAirport);
   // Exact-fares-only mode: prefer live-priced venues for the hero; fall back
   // to estimate-priced venues only when no live ones are available (cold load
   // / proxy down / TP coverage gap) so the front page never goes blank.
@@ -9758,7 +9764,7 @@ function ExploreTab({ listings, loading, wishlists, onToggle, alertedIds, onAler
               fontFamily:F,
             }}
           >
-            <span style={{ fontSize:11, fontWeight:800, color:"#0c4a6e", whiteSpace:"nowrap", overflow:"hidden", textOverflow:"ellipsis" }}>{tripStart ? "Your dates" : (tripWindow === "next" ? "Next weekend" : "This weekend")} · {weekendLabel}</span>
+            <span style={{ fontSize:11, fontWeight:800, color:"#0c4a6e", whiteSpace:"nowrap", overflow:"hidden", textOverflow:"ellipsis" }}>{tripStart ? "Your dates" : (tripWindow === "next" ? "Next weekend" : "This weekend")} · {heroPick?.scoreDates || weekendLabel}</span>
             <span style={{
               fontSize:12, color:"#0284c7", fontWeight:800, flexShrink:0,
               transform: pullRefreshing ? "rotate(360deg)" : "none",
@@ -9962,7 +9968,7 @@ function ExploreTab({ listings, loading, wishlists, onToggle, alertedIds, onAler
                     <div style={{ fontSize:12, color:"#717171", fontFamily:F, marginTop:2 }}>{hero.location}</div>
                     {hero.weekendConfidence === "medium" && (
                       <div style={{ fontSize:10, color:"#a16207", fontFamily:F, fontWeight:700, marginTop:4, background:"#fef3c7", display:"inline-block", padding:"2px 7px", borderRadius:6 }}>
-                        Forecast still firming up
+                        {hero.scoreDates ? `${hero.scoreDates} · forecast can still shift` : "Forecast can still shift"}
                       </div>
                     )}
                   </div>
@@ -10116,7 +10122,7 @@ function ExploreTab({ listings, loading, wishlists, onToggle, alertedIds, onAler
                         // horizon. wide halfWidth on high-confidence = model itself
                         // hedging (high precip-prob with ~0mm forecast).
                         if (l.weekendConfidence === "medium") {
-                          return <div style={{ fontSize:9, color:"#a16207", fontFamily:F, marginTop:3 }}>· 5-day forecast — may shift</div>;
+                          return <div style={{ fontSize:9, color:"#a16207", fontFamily:F, marginTop:3 }}>{l.scoreDates || "These dates"} · forecast can still shift</div>;
                         }
                         if (l.weekendHalfWidth >= 8) {
                           return <div style={{ fontSize:9, color:"#a16207", fontFamily:F, marginTop:3 }}>· forecast wobble (±{l.weekendHalfWidth})</div>;
@@ -10198,7 +10204,7 @@ function ExploreTab({ listings, loading, wishlists, onToggle, alertedIds, onAler
             {isAll ? "All experiences" : catLabel}
           </div>
           <div style={{ fontSize:13, color:"#717171", marginTop:2, fontFamily:F }}>
-            {loading ? "Fetching live conditions…" : `${gridListings.length} spots`}
+            {loading ? "Fetching live conditions…" : `${filtered.length} spot${filtered.length === 1 ? "" : "s"}`}
           </div>
         </div>
 
@@ -10226,10 +10232,15 @@ function ExploreTab({ listings, loading, wishlists, onToggle, alertedIds, onAler
                   const hasFlightCap = !!filters.maxFlightHrs;
                   const hasPriceCap = filters.maxPrice < 2000;
                   const onSpecificCat = activeCat !== "all";
-                  const heading = (hasFlightCap || hasPriceCap || onSpecificCat || search.skiPass)
+                  const onlyHero = heroPick && filtered.length > 0;
+                  const heading = onlyHero
+                    ? "Only one match"
+                    : (hasFlightCap || hasPriceCap || onSpecificCat || search.skiPass)
                     ? "No matches with these filters"
                     : "Nothing great this weekend";
-                  const sub = hasFlightCap
+                  const sub = onlyHero
+                    ? `${heroPick.title} matches these filters. Nothing else does.`
+                    : hasFlightCap
                     ? `Nothing within ${filters.maxFlightHrs} hours from ${profile?.homeAirport || "your airport"}. Try expanding your range.`
                     : onSpecificCat
                       ? `Quiet for ${catLabel.toLowerCase()} this weekend. Other categories may be firing.`
@@ -13318,7 +13329,7 @@ function App() {
         const p = JSON.parse(localStorage.getItem("peakly_profile") || "{}");
         const airports = p.homeAirports?.length ? p.homeAirports : (p.homeAirport ? [p.homeAirport] : []);
         return airports[0] || "";
-      } catch { return "JFK"; }
+      } catch { return ""; }
     })(),
     fromAirport2: (() => {
       try {
@@ -13327,6 +13338,10 @@ function App() {
       } catch { return ""; }
     })(),
   }));
+  useEffect(() => {
+    if (!profile.homeAirport) return;
+    setSearch(s => s.fromAirport ? s : { ...s, fromAirport: profile.homeAirport });
+  }, [profile.homeAirport]);
 
   // Fetch weather in batches to avoid API rate limits
   // First batch (50) loads immediately for visible venues, rest load in background
@@ -13627,7 +13642,7 @@ function App() {
     const scoreDate = tripStart
       ? new Date(tripStart + "T12:00:00")
       : (tripWindow === "next" ? new Date(Date.now() + 7 * 86400000) : new Date());
-    const deal = scoreWeekendDeal(v, vWx, vMar, scoreDate, homeAp || "JFK", flight);
+    const deal = scoreWeekendDeal(v, vWx, vMar, scoreDate, homeAp || "JFK", flight, tripStart ? "custom" : tripWindow);
     const wknd = deal.conditions;
     const weekendReady = !!(vWx && typeof wknd.score === "number" && wknd.label && wknd.label !== "Loading…");
     const shownScore = weekendReady ? Math.round(wknd.score) : score;
@@ -14137,7 +14152,11 @@ function App() {
               // If exactly one activity selected, switch the tab pill to it; otherwise stay on "all"
               if (s.activities?.length === 1) setActiveCat(s.activities[0]);
               else setActiveCat("all");
-              setProfile(p => ({ ...p, homeAirport: s.fromAirport, homeAirport2: s.fromAirport2 || "" }));
+              setProfile(p => ({
+                ...p,
+                homeAirport: s.fromAirport || p.homeAirport,
+                homeAirport2: s.fromAirport2 || p.homeAirport2 || "",
+              }));
             }}
             onClose={() => setShowSearch(false)}
             listings={listings}

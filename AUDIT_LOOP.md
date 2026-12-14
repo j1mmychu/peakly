@@ -55,4 +55,38 @@ Verified in the browser. No page errors. `./sw.js` did not 404 (the old `/peakly
 
 ## Iteration 2
 
+Re-ran the LA shopper path after the iteration 1 findings. Viewport 390×844. No page errors.
+
+| | count |
+|---|---|
+| Fixed this iteration | 5 |
+| Still broken | 6 |
+| New bugs | 0 |
+| Regressions | 0 |
+
+### Fixed
+
+- **N1 / R1** Plan a trip no longer clears the home airport when Flying from is blank. The search state picks up the airport chosen in onboarding. After Apply, fares still say "from Los Angeles".
+- **N2** The hero uses the same `applyFilters` result as the grid (destination, budget, max flight, pass). Searching Mammoth shows Mammoth Mountain, not Kitzbühel.
+- **N3 / #21** With "This weekend" selected, the scorer uses that weekend only. Header and card both read `Fri Dec 18 – Mon Dec 21`.
+- **#33** Mammoth from LAX shows `Drive · 5h` and does not offer a Flights button. Condition line is `Base: no report`, not a fake base depth. The 8-hour cap keeps it (the drive is about 5 hours).
+- **#24 / #25** The medium-confidence chip now names the dates (`Fri Dec 18 – Mon Dec 21 · forecast can still shift`) instead of a dateless "Forecast still firming up" / "5-day forecast — may shift".
+- Empty grid copy no longer says nothing is within 8 hours when the hero is that match. The count says "1 spot".
+
+### Still broken
+
+- **#4 / #12** Server date matching and `found_at` are in `server/proxy.js` and are not on the VPS until Jack copies the file and runs `pm2 restart peakly-proxy`.
+- **#8 / #30 / #38 / C1** Still no resort snow report. Caps for thin snow and closed lifts do not run. A mountain can rank on the forecast alone.
+- **#9** Live fare coverage is unchanged. Cards show a labeled estimate until a live fare arrives.
+- **#34** First live fare was not timed against the production API from this sandbox (CORS blocks `127.0.0.1`).
+- **#37** "Checking conditions…" remains until the forecast returns, then "Conditions unavailable" after 8 seconds if it never does. Not left on the loading label at 13 seconds in code; not held on screen for 13 seconds in this run.
+
+### Checked, not broken
+
+- Alerts tab does not promise email. Templates are push-style condition alerts. Get Started stays disabled until an airport is chosen.
+- Search sheet still opens with Budget, Max flight time, and Vibe.
+
+## Iteration 3
+
 Not started.
+
