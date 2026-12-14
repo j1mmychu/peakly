@@ -1,0 +1,58 @@
+# Audit loop — build 20261214b
+
+Independent re-audit follow-up after PR #28. One branch. Not merged.
+Playwright/Chromium, iPhone widths 390×844 and 430×844, home airport LAX, web bundle from `scripts/build-ios.mjs`. Screenshots: `/tmp/peakly-loop/iter1/` (`390-feed.png`, `390-ikon.png`, `390-sheet.png`, `390-mammoth.png`, and the 430 set).
+
+Pass tags were checked against the 2026-27 Ikon Pass destination list (ikonpass.com), the Epic Pass resort list (epicpass.com), the Mountain Collective 2026-27 announcement (27 resorts), and the Indy Pass 2026-27 list. Snow inches are not invented: the card says "Base: no report" until a resort report is cached.
+
+## Iteration 1
+
+Verified in the browser. No page errors. `./sw.js` did not 404 (the old `/peakly/sw.js` registration is gone, and the native app skips registration).
+
+| | count |
+|---|---|
+| Fixed this iteration | 16 |
+| Still broken | 8 |
+| New bugs | 3 |
+| Regressions | 1 |
+
+### Fixed
+
+- **#7** "Flight pricing isn't live yet" renders only when `flight.live !== true`. A live fare that is not a Fri–Mon trip says the fare is on the card and is not mixed into the score.
+- **#18** Category pills are on their own row. At 390 and 430, All / Skiing / Beach are fully inside the viewport (right edges 59 / 136 / 213). Photo chips sit `right: 116` so they clear the share, alert, and save buttons, and they wrap instead of drawing through those buttons. The map button moved to the left so it no longer covers the right-hand card.
+- **#20** Service worker registers at `./sw.js`. No 404 on launch of the built bundle. Capacitor still skips the worker.
+- **#21 (partial)** Every scored card carries an explicit range (`Fri Dec 18 – Mon Dec 21` style) from the weekend that was scored. See "still broken": the header and the card can name different weekends.
+- **#31** Ikon filter applies to the hero pool and the grid. With Ikon on, the first screen was Kitzbühel (Ikon). Mt Hood Meadows and Whistler were not in that view.
+- **#32 (partial)** Wrong tags from the re-audit are corrected, and a full pass over the 134 ski resorts against the 2026-27 lists changed the ones that disagreed: Alyeska, Appi Kogen, Madarao, Thredbo, Mt Hutt, Mt Buller, St. Moritz → Ikon; Rusutsu, Courchevel, Zell am See, Lech/Zürs, St. Anton, Saalbach, Falls Creek, Mt Hotham → Epic; Sugar Bowl → Mountain Collective; Mt Shasta → Indy; Big White and Engelberg → no major pass. Resorts on both Ikon and Mountain Collective keep Ikon as the primary tag and also match the Collective filter (Alta, Jackson, Snowbasin, Sun Valley, Taos, Aspen, Snowbird, Big Sky, Chamonix, Niseko, Revelstoke, Sunday River, Sugarloaf, Sun Peaks, Lake Louise, Valle Nevado, Remarkables, Coronet Peak, Mt Buller, Grand Targhee, Sugar Bowl).
+- **#33 (code)** Mammoth is Bishop (BIH) with no scheduled-flight offer. MMH and BIH are in `NO_SCHEDULED_AIRPORTS`. The card and the detail button show drive hours instead of an Aviasales link. The browser run did not reach that card (see N1).
+- **#35** A live fare that is not Fri–Mon is labeled with the weekday span and the night count (`Mon–Thu round trip · N nights`), not as a plain round trip.
+- **#36** Map pins and list badges both use `getGoVerdict(conditionScore)` on the same filtered listings.
+- **#39** December ski estimates use a 2.6× seasonal multiplier (January–March 1.7×). Estimates stay labeled "estimate".
+- **#40 / C4 (partial)** Header has This weekend / Next weekend plus Depart and Return date inputs. Fares and hotel check-in/out follow those dates. Scores still come from the two-weekend picker (see still broken).
+- **C5** Onboarding asks for a ski pass (Ikon / Epic / Indy / Mountain Collective / none), the choice is skippable, it is saved on the profile, and it becomes the default Explore filter. Ikon Base and Session blackout dates (Dec 26–30 2026, Jan 16–17 2027, Feb 13–14 2027) show on an Ikon resort when the trip overlaps them, labeled as Base/Session blackouts, not full-pass blackouts.
+- **Search sheet** opens from "Search venues". Budget, Max flight time, and Vibe are in the sheet. Vibe runs `scoreVibeMatch` and lists matches. Hotels links append `checkin` and `checkout`.
+
+### Still broken
+
+- **#4** The server prefers the requested depart/return and flags `exact: false` with the dates it actually found. It can still return a different trip when Travelpayouts has no exact Fri–Mon fare. The client prints those dates. Not re-proven against the live VPS, which does not have this `proxy.js` until it is copied and restarted.
+- **#8 / #30 / #38 / C1** Thin-snow and lifts-open caps run only when a resort report supplies `reportedBaseIn` or lift counts. There is no resort-report feed yet, so every mountain says "Base: no report" and the caps do not fire. Open-Meteo depth is not shown as base. A closed mountain can still rank high.
+- **#9** Live fare coverage was not raised. The first paint is the labeled estimate; live fares are one try, 4s, six at a time. Travelpayouts cache sparsity is unchanged.
+- **#12** Calendar `found_at` is `new Date().toISOString()` in `server/proxy.js`. The live VPS still runs the old file, so the one-hour-ahead stamp remains in production until deploy.
+- **#21** Header computed "This weekend · Fri, Dec 18 → Sun, Dec 20" while the card score was labeled "Fri Dec 25 – Mon Dec 28". `scoreWeekend` still picks the better of two weekends, so the number and the header are not the same trip.
+- **#24 / #25** Hero still has a confidence line ("Forecast still firming up" / "5-day forecast — may shift") in addition to the date range. Not removed this iteration.
+- **#34** Not re-timed against the live API from this sandbox (browser calls to the API are blocked by CORS on `127.0.0.1`). Estimates are on the card immediately (`farePending: false`).
+- **#37** "Checking conditions…" is still the label until a forecast arrives. `wxGaveUp` flips it to "Conditions unavailable" after 8s. The 2.5s screenshot still showed the loading label, which is expected. Not held to 13s in this run.
+
+### New bugs
+
+- **N1** Applying the search sheet writes `search.fromAirport` onto the profile. The sheet is not seeded with the airport chosen in onboarding, so Apply clears LAX. The feed then says "Pick a home airport" and "Set airport".
+- **N2** The hero is filtered by category and pass only. A destination search for Mammoth left Kitzbühel in the hero.
+- **N3** The header weekend ends on Sunday (the 7-day index clamp). The product window is Fri–Mon.
+
+### Regressions
+
+- **R1** N1 undoes the onboarding airport for anyone who opens Plan a trip and taps Show. Email-only sign-up, push alert copy, and the Get Started airport requirement itself still hold (Get Started stayed disabled until LAX was tapped).
+
+## Iteration 2
+
+Not started.

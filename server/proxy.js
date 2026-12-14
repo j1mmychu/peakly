@@ -157,7 +157,7 @@ async function _fetchCalendarEntries(origin, destination, month) {
         depart_date: d,
         return_date: (e.return_at || '').slice(0, 10) || null,
         price: e.price,
-        found_at: e.expires_at || null,
+        found_at: new Date().toISOString(),
         source: 'calendar',
       }));
   } catch { return []; }
