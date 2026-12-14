@@ -5719,6 +5719,18 @@ function upcomingFridayISO(today) {
   fri.setDate(fri.getDate() + daysToFri);
   return localISODate(fri);
 }
+// The trip the user actually picked. "Next weekend" is the Friday after the
+// coming one, not whatever day the forecast array happened to start on.
+function selectedWindow(which, tripStart, tripEnd, today = new Date()) {
+  if (tripStart) {
+    const end = tripEnd || addDaysISO(tripStart, 3);
+    return { start: tripStart, end, label: `${shortDate(tripStart)} – ${shortDate(end)}` };
+  }
+  let start = upcomingFridayISO(today);
+  if (which === "next") start = addDaysISO(start, 7);
+  const end = addDaysISO(start, 3);
+  return { start, end, label: `${shortDate(start)} – ${shortDate(end)}` };
+}
 
 // "2026-06-19" → "Fri Jun 19". Renders the actual TP-returned round-trip
 // dates under live prices so users see the exact window they're booking.
@@ -6651,9 +6663,10 @@ async function fetchSharedList(slug) {
 // Returns the TYPICAL price, not a fake "X% off" number. Users see honest
 // baseline data that the live fetch can then undercut if there's a real deal.
 // No more fabricated 28-75% discounts passed off as real prices.
-function getFlightDeal(ap, homeAirport = "JFK") {
+function getFlightDeal(venueOrAp, homeAirport = "JFK") {
   if (!homeAirport || typeof homeAirport !== "string" || homeAirport.trim().length < 3) homeAirport = "JFK";
-  const base = getTypicalPrice({ ap }, homeAirport);
+  const venue = typeof venueOrAp === "string" ? { ap: venueOrAp } : (venueOrAp || {});
+  const base = getTypicalPrice(venue, homeAirport, new Date());
   return {
     price: base,        // honest: the typical price
     normal: base,       // typical == price when no live data
@@ -9764,7 +9777,7 @@ function ExploreTab({ listings, loading, wishlists, onToggle, alertedIds, onAler
               fontFamily:F,
             }}
           >
-            <span style={{ fontSize:11, fontWeight:800, color:"#0c4a6e", whiteSpace:"nowrap", overflow:"hidden", textOverflow:"ellipsis" }}>{tripStart ? "Your dates" : (tripWindow === "next" ? "Next weekend" : "This weekend")} · {heroPick?.scoreDates || weekendLabel}</span>
+            <span style={{ fontSize:11, fontWeight:800, color:"#0c4a6e", whiteSpace:"nowrap", overflow:"hidden", textOverflow:"ellipsis" }}>{tripStart ? "Your dates" : (tripWindow === "next" ? "Next weekend" : "This weekend")} · {selectedWindow(tripWindow, tripStart, tripEnd).label}</span>
             <span style={{
               fontSize:12, color:"#0284c7", fontWeight:800, flexShrink:0,
               transform: pullRefreshing ? "rotate(360deg)" : "none",
@@ -13498,9 +13511,9 @@ function App() {
     });
     const origins = [profile.homeAirport || "JFK"];
     if (profile.homeAirport2) origins.push(profile.homeAirport2);
-    let departDate = tripStart || upcomingFridayISO(new Date());
-    if (!tripStart && tripWindow === "next") departDate = addDaysISO(departDate, 7) || departDate;
-    const returnDate = tripStart ? (tripEnd || addDaysISO(departDate, 3)) : addDaysISO(departDate, 3);
+    const win = selectedWindow(tripWindow, tripStart, tripEnd);
+    const departDate = win.start;
+    const returnDate = win.end;
     setDuffelPrices(readCachedFareMap(profile.homeAirport, profile.homeAirport2));
     setFlightsLoading(true);
 
@@ -13575,8 +13588,8 @@ function App() {
       score = scored.score; label = scored.label; period = scored.period;
     }
     const homeAp = profile.homeAirport || "";
-    const estimate1  = homeAp ? getFlightDeal(v.ap, homeAp) : { price: null, normal: null, pct: 0, from: "", isEstimate: true };
-    const estimate2  = profile.homeAirport2 ? getFlightDeal(v.ap, profile.homeAirport2) : null;
+    const estimate1  = homeAp ? getFlightDeal(v, homeAp) : { price: null, normal: null, pct: 0, from: "", isEstimate: true };
+    const estimate2  = profile.homeAirport2 ? getFlightDeal(v, profile.homeAirport2) : null;
     const estimate   = estimate2 && estimate2.price < estimate1.price ? estimate2 : estimate1;
     const duffelData = duffelPrices[v.id];
     // A "live" fare we last saw >14 days ago is no longer a real-time signal —
@@ -13639,10 +13652,9 @@ function App() {
 
     // The number on the card is the Fri–Mon weekend score, not a different
     // day's score and not a day outside that window.
-    const scoreDate = tripStart
-      ? new Date(tripStart + "T12:00:00")
-      : (tripWindow === "next" ? new Date(Date.now() + 7 * 86400000) : new Date());
-    const deal = scoreWeekendDeal(v, vWx, vMar, scoreDate, homeAp || "JFK", flight, tripStart ? "custom" : tripWindow);
+    const win = selectedWindow(tripWindow, tripStart, tripEnd);
+    const scoreDate = new Date((win.start || "") + "T12:00:00");
+    const deal = scoreWeekendDeal(v, vWx, vMar, scoreDate, homeAp || "JFK", flight, tripStart ? "custom" : "this");
     const wknd = deal.conditions;
     const weekendReady = !!(vWx && typeof wknd.score === "number" && wknd.label && wknd.label !== "Loading…");
     const shownScore = weekendReady ? Math.round(wknd.score) : score;
@@ -13666,11 +13678,9 @@ function App() {
       weekendRank: wknd.pick ?? wknd.score,
       weekendLabel: wknd.label,
       weekendPeriod: wknd.period,
-      scoreDates: tripStart
-        ? `${shortDate(tripStart)} – ${shortDate(tripEnd || addDaysISO(tripStart, 3))}`
-        : (wknd.weekendFriISO ? `${shortDate(wknd.weekendFriISO)} – ${shortDate(addDaysISO(wknd.weekendFriISO, 3))}` : ""),
-      tripDepart: tripStart || wknd.weekendFriISO || null,
-      tripReturn: tripStart ? (tripEnd || addDaysISO(tripStart, 3)) : (wknd.weekendFriISO ? addDaysISO(wknd.weekendFriISO, 3) : null),
+      scoreDates: win.label,
+      tripDepart: win.start || null,
+      tripReturn: win.end || null,
       weekendDays: wknd.days,
       weekendConfidence: wknd.confidence,
       weekendWhich: wknd.weekendWhich,

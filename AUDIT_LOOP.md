@@ -88,5 +88,36 @@ Re-ran the LA shopper path after the iteration 1 findings. Viewport 390×844. No
 
 ## Iteration 3
 
+Returning LAX user (onboarding already done), 390×844. No page errors. The splash no longer states a fake fare or temperature.
+
+| | count |
+|---|---|
+| Fixed this iteration | 4 |
+| Still broken | 5 |
+| New bugs | 0 |
+| Regressions | 0 |
+
+### Fixed
+
+- **Splash** The loading lines were invented conditions and fares (Mykonos 28° and $190 from LHR, Niseko $487, Chamonix $312). They now describe the product and do not state a price or a temperature.
+- **Next weekend dates** "Next weekend" had rendered Thu Dec 24 – Sun Dec 27 because the label followed the first forecast day. It now uses the Friday after the coming one: Fri Dec 25 – Mon Dec 28. This weekend stays Fri Dec 18 – Mon Dec 21. A custom depart of Dec 28 labels Mon Dec 28 – Thu Dec 31.
+- **#39** December ski estimates now include the 2.6× holiday multiplier. `getFlightDeal` was pricing from the airport code only, so the multiplier never ran. LAX→Redmond (Mt Bachelor) shows `~$468 estimate`, not the $180 annual mean. It is still labeled an estimate.
+- **Alta and Jackson Hole** Both show `Base: no report`, a labeled estimate from Los Angeles, and the Fri Dec 18 – Mon Dec 21 window. Neither offers a fake base depth.
+
+### Still broken
+
+- **#30 / #8 / #38 / C1** No resort-reported base, new snow, or lifts. The forecast snow is labeled "Forecast". Closed terrain is not in the score.
+- **#4 / #12** In `server/proxy.js`, not on the VPS.
+- **#9 / #34** Live coverage and the first-fare timer were not measured against production. The browser on this machine is blocked by CORS, and the cards show the estimate immediately.
+- **#37** A just-filtered Bachelor card still said "Checking conditions…" while the estimate was already up. That is the in-flight state, not a 13-second stall. It becomes "Conditions unavailable" if the forecast never arrives.
+
+### Checked
+
+- Map view mounted (Leaflet drew the pins) with no page error.
+- Pass counts on the ski row: Ikon 46, Epic 44, Indy 2, Collective 21, None 38. Collective includes resorts that are on both Ikon and Mountain Collective.
+
+## Iteration 4
+
 Not started.
+
 
