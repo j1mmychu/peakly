@@ -60,7 +60,7 @@ EXTERNAL SERVICES (core functionality)
 • Apple Push Notification service — optional condition alerts, only after the user allows notifications.
 • Apple Core Location — one-shot home-airport suggestion. Not used in the background.
 • Map tiles — OpenStreetMap data. The iOS build requests tiles from tile.openstreetmap.org. The website uses CARTO’s light basemap of the same data. The map library (Leaflet) is bundled inside the iOS app and is not loaded from a CDN there.
-• Venue photographs — Unsplash, hotlinked, under the Unsplash License (https://unsplash.com/license). They are not official resort photos.
+• Venue photographs — Wikimedia Commons (CC BY / CC BY-SA / CC0 / public domain), bundled in the app and credited in Profile → Photo credits. They are not official resort photos.
 
 Not used for core functionality on iOS: no payment processor, no AI or LLM API (the “vibe” search is on-device keyword matching over the built-in catalog), no third-party ad SDK. The website build loads Plausible (privacy analytics, no cookies) and Sentry (crash reports). Those scripts are stripped from the iOS bundle.
 
@@ -70,7 +70,7 @@ One binary, English UI, same behavior in every App Store region. The catalog is 
 LICENSING
 • Weather and marine data: Open-Meteo, CC BY 4.0. Attribution is in the app under Profile. Peakly is not affiliated with any resort, ski area, or national weather service, and it does not redistribute a paid snow product.
 • Maps: © OpenStreetMap contributors, ODbL. CARTO basemap on the website only.
-• Photographs: Unsplash License. Resort and beach names are used nominatively to identify places.
+• Photographs: Wikimedia Commons (CC BY / CC BY-SA), credited in Profile → Photo credits. Resort and beach names are used nominatively to identify places.
 • Flight prices and booking pages: Travelpayouts affiliate partnership. We do not claim the fares or the airline content as ours.
 • No regulated activity (no gambling, health, finance, or kids’ product) and no third-party trademark license is required for this use.
 
