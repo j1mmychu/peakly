@@ -6,6 +6,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const http2 = require('http2');   // APNs is HTTP/2-only; global fetch is HTTP/1.1
+const snow = require('./snow');
 
 const app = express();
 app.use(express.json({ limit: '16kb' }));
@@ -581,6 +582,10 @@ async function _proxyWeather(req, res, kind) {
 
 app.get('/api/weather', (req, res) => _proxyWeather(req, res, 'weather'));
 app.get('/api/marine',  (req, res) => _proxyWeather(req, res, 'marine'));
+app.get('/api/snow', (req, res) => {
+  const snap = snow.snapshot();
+  res.json({ success: true, fetchedAt: snap.fetchedAt, coverage: snap.coverage, reports: snap.reports });
+});
 
 // ─── Strike-alert polling worker + APNS push delivery ───────────────────────
 // 30-min poll cycle (configurable via ALERT_POLL_MINUTES). For each alert,
@@ -992,6 +997,8 @@ app.get('/health', (req, res) => {
     uptime: process.uptime(),
     alerts: _alerts.size,
     wx_cache_size: _wxCache.size,
+    snow: snow.snapshot().coverage,
+    snow_fetched_at: snow.snapshot().fetchedAt,
     wx_inflight: _wxInflight.size,
     poll: _pollStats,
     apns: _apnsConfigured() ? 'configured' : 'unconfigured',
@@ -1126,6 +1133,7 @@ setTimeout(() => {
 // ─── Start ────────────────────────────────────────────────────────────────────
 app.listen(PORT, '127.0.0.1', () => {
   console.log(`[proxy] Peakly proxy listening on 127.0.0.1:${PORT}`);
+  snow.start();
 });
 
 // Persist wx cache every 5 minutes — survives pm2 restart (Open #23)
