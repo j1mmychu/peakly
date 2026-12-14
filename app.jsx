@@ -12057,7 +12057,7 @@ function BookingConfirmSheet({ partner, url, label, kind, isEstimate, onConfirm,
           Peakly earns a small commission if you book through this link, at no extra cost to you. It does not affect search results or rankings.
         </div>
 
-        <button onClick={onConfirm} className="pressable" style={{
+        <button onClick={onConfirm} data-url={url} className="pressable" style={{
           width:"100%", background:"#222", border:"none", borderRadius:14,
           padding:"15px 0", color:"white", fontSize:14, fontWeight:900,
           fontFamily:F, cursor:"pointer", marginBottom:8,

@@ -118,6 +118,27 @@ Returning LAX user (onboarding already done), 390×844. No page errors. The spla
 
 ## Iteration 4
 
+390×844, returning LAX user, fresh web build. No page errors.
+
+| | count |
+|---|---|
+| Fixed this iteration | 1 |
+| Still broken | 4 |
+| New bugs | 0 |
+| Regressions | 0 |
+
+### Fixed / verified
+
+- **Budget** Setting the sheet slider to $400 applies a `Max $400` chip. The prices on screen were $396, $224, $361, $378, $241, $258. None were over $400.
+- **Hotels** The confirm step's Booking.com URL for the top card was `checkin=2026-12-18&checkout=2026-12-21` (the Fri–Mon window on the card). The flight button read `Flights · ~$988 estimate`.
+- **#34 / #37** "Loading live prices…" was gone from the page text 5.5s after the feed mounted. Cards already showed labeled estimates. CORS on this machine blocks the production fare API, so a live upgrade was not observed here.
+- **#30** OnTheSnow's Mammoth URL and Mammoth's own snow-report URL both returned 404. api.weather.gov returns a forecast point, not a resort base, lift count, or report date. Wiring that in would repeat the fake-base bug. The card stays on "Base: no report".
+
+The hotel confirm button now carries `data-url` so the dates on the outbound link can be checked without leaving the app.
+
+## Iteration 5
+
 Not started.
+
 
 
