@@ -14,7 +14,7 @@ if (typeof Sentry !== "undefined" && Sentry.init) {
 
 // Build stamp — bump in lockstep with sw.js CACHE_NAME on each ship.
 // Rendered in Profile footer so "what version am I on?" takes 1 second.
-const PEAKLY_BUILD = "20261214d";
+const PEAKLY_BUILD = "20261214e";
 
 // ─── Cloud sync (Supabase) — lazy-loaded ──────────────────────────────────────
 // Sync is "configured" when both URL + anon key are set. The Supabase JS lib
@@ -75,6 +75,45 @@ function ensureSupabase() {
     return _supabase;
   });
   return _supabaseLoadPromise;
+}
+
+// Direct magic-link send. WKWebView's fetch() throws "Load failed" when
+// Supabase's Cloudflare response sets a Partitioned cookie. XMLHttpRequest
+// with credentials off still gets the JSON, including from capacitor://localhost.
+function postOtpDirect(email, redirectTo) {
+  return new Promise((resolve, reject) => {
+    try {
+      const xhr = new XMLHttpRequest();
+      xhr.open("POST", SUPABASE_URL + "/auth/v1/otp");
+      xhr.withCredentials = false;
+      xhr.timeout = 8000;
+      xhr.setRequestHeader("apikey", SUPABASE_ANON_KEY);
+      xhr.setRequestHeader("Authorization", "Bearer " + SUPABASE_ANON_KEY);
+      xhr.setRequestHeader("Content-Type", "application/json");
+      xhr.onload = () => {
+        let payload = null;
+        try { payload = JSON.parse(xhr.responseText); } catch {}
+        resolve({ status: xhr.status, payload });
+      };
+      xhr.onerror = () => reject(new Error("network"));
+      xhr.ontimeout = () => reject(new Error("timeout"));
+      xhr.send(JSON.stringify({
+        email,
+        create_user: true,
+        email_redirect_to: redirectTo,
+      }));
+    } catch (e) { reject(e); }
+  });
+}
+function friendlySignInError(raw) {
+  const msg = String(raw || "");
+  if (/load failed|failed to fetch|networkerror|network request failed|aborted|timeout|^network$/i.test(msg)) {
+    return "Couldn't reach sign-in. Check your connection and try again.";
+  }
+  if (/rate limit/i.test(msg)) return "Too many sign-in emails. Wait a minute and try again.";
+  if (/invalid/i.test(msg)) return "That email doesn't look right.";
+  if (msg && msg.length < 140 && !/load failed/i.test(msg)) return msg;
+  return "Couldn't send the sign-in email. Try again in a moment.";
 }
 
 // Lazy-load Leaflet (CSS + JS) on demand — only the Map view needs it, so it
@@ -5552,7 +5591,7 @@ function scoreVenue(venue, wx, marine, dayIndex) {
       const liftBit = (typeof venue.liftsOpen === "number" && typeof venue.liftsTotal === "number")
         ? `${venue.liftsOpen} of ${venue.liftsTotal} lifts${venue.liftsSource ? ` (${venue.liftsSource}${liftWhen ? ", reported " + liftWhen : ""})` : ""}`
         : "";
-      let baseBit = "Base: no report";
+      let baseBit = venue.snowSoon ? "Snow report coming soon" : "Base: no report";
       if (typeof venue.reportedBaseIn === "number") {
         baseBit = `${venue.reportedBaseText || venue.reportedBaseIn + '"'} reported base (${venue.snowSource || "resort report"}${baseWhen ? ", reported " + baseWhen : ""})`;
       } else if (typeof venue.snotelIn === "number") {
@@ -6073,7 +6112,7 @@ function getFlightApiStatus() { return _flightApiStatus; }
 // nothing for a 1GB box, and serializing at 3 was the single biggest
 // contributor to "prices take forever": with ~10 priority airports × up to
 // 2 home airports = ~20 requests all queuing 3-at-a-time behind each other.
-const _flightSem = { count: 0, max: 6, queue: [] };
+const _flightSem = { count: 0, max: 12, queue: [] };
 function _flightAcquire() {
   return new Promise(resolve => {
     if (_flightSem.count < _flightSem.max) { _flightSem.count++; resolve(); }
@@ -6145,7 +6184,7 @@ async function fetchTravelpayoutsPrice(origin, destination, departDate, returnDa
 
   async function queryOnce(date) {
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 4000);
+    const timeout = setTimeout(() => controller.abort(), (opts && opts.timeoutMs) || 2500);
     try {
       let url = `${FLIGHT_PROXY}/api/flights`
         + `?origin=${encodeURIComponent(origin)}`
@@ -7321,10 +7360,19 @@ function useCloudSync() {
       const redirectTo = (typeof window !== "undefined" && window.Capacitor?.isNativePlatform?.())
         ? "capacitor://localhost/"
         : (window.location.origin + (String(window.location.pathname || "").startsWith("/peakly") ? "/peakly/" : "/"));
-      const native = !!(typeof window !== "undefined" && window.Capacitor?.isNativePlatform?.());
-      if (native) {
+      // The library parses the magic-link return. Don't block the send on it.
+      ensureSupabase().then(client => {
+        if (!client || useCloudSync._authListenerAttached) return;
+        client.auth.onAuthStateChange((_evt, session) => {
+          setUser(session?.user || null);
+          if (!session) setStatus("signed_out");
+        });
+        useCloudSync._authListenerAttached = true;
+      }).catch(() => {});
+      let sent = false;
+      try {
         const ctrl = new AbortController();
-        const timer = setTimeout(() => ctrl.abort(), 8000);
+        const timer = setTimeout(() => ctrl.abort(), 2500);
         let response;
         try {
           response = await fetch(`${FLIGHT_PROXY}/api/auth/otp`, {
@@ -7334,25 +7382,19 @@ function useCloudSync() {
             signal: ctrl.signal,
           });
         } finally { clearTimeout(timer); }
-        const payload = await response.json().catch(() => null);
-        if (!response.ok || !payload?.success) {
-          throw new Error(payload?.error || "Couldn't send the sign-in email. Try again in a moment.");
+        if (response.ok) {
+          const payload = await response.json().catch(() => null);
+          sent = !!(payload && payload.success);
         }
-      } else {
-      const client = await ensureSupabase();
-      if (!client) throw new Error("Supabase failed to load");
-      if (!useCloudSync._authListenerAttached) {
-        client.auth.onAuthStateChange((_evt, session) => {
-          setUser(session?.user || null);
-          if (!session) setStatus("signed_out");
-        });
-        useCloudSync._authListenerAttached = true;
-      }
-        const { error } = await client.auth.signInWithOtp({
-          email,
-          options: { emailRedirectTo: redirectTo },
-        });
-        if (error) throw error;
+      } catch {}
+      // Old VPS has no /api/auth/otp (404). Send the same request straight
+      // to Supabase. XHR, not fetch, so iOS WebKit doesn't throw "Load failed".
+      if (!sent) {
+        const direct = await postOtpDirect(email, redirectTo);
+        if (!(direct.status >= 200 && direct.status < 300)) {
+          const msg = direct.payload?.msg || direct.payload?.error_description || direct.payload?.message || direct.payload?.error;
+          throw new Error(msg || "Couldn't send the sign-in email. Try again in a moment.");
+        }
       }
       setStatus("checking_email");
       logEvent("cloud_sync", { stage: "magic_link_sent" });
@@ -7361,10 +7403,7 @@ function useCloudSync() {
       setStatus("error");
       const raw = String(e?.message || e || "");
       logEvent("cloud_sync_error", { stage: "sign_in", message: raw });
-      const friendly = /load failed|failed to fetch|networkerror|network request failed|aborted|timeout/i.test(raw)
-        ? "Couldn't reach sign-in. Check your connection and try again."
-        : (raw && raw.length < 140 && !/load failed/i.test(raw) ? raw : "Couldn't send the sign-in email. Try again in a moment.");
-      return { ok: false, error: friendly };
+      return { ok: false, error: friendlySignInError(raw) };
     }
   }, []);
 
@@ -12984,6 +13023,7 @@ function App() {
   const [wxGaveUp, setWxGaveUp] = useState(false);
   const [tripWindow, setTripWindow] = useState("this");
   const [snowById, setSnowById] = useState({});
+  const [snowSoon, setSnowSoon] = useState(false);
   const [tripStart, setTripStart] = useState("");
   const [tripEnd, setTripEnd] = useState("");
   useEffect(() => {
@@ -13171,7 +13211,9 @@ function App() {
   }, []);
 
   const fetchInitialWeather = useCallback(async (isRefresh = false) => {
-    if (!isRefresh) setLoading(true);
+    // Names and fare estimates paint immediately. Scores fill in as each
+    // forecast arrives; they do not wait on prices or on the rest of the catalog.
+    if (!isRefresh) setLoading(false);
 
     // ── Step 0: paint from cache SYNCHRONOUSLY (0 network, 0 await) ──
     // fetchWeather already caches per-coord in localStorage for 2h. Reading it
@@ -13235,12 +13277,12 @@ function App() {
     // cold start. Twelve venues fill the hero + the first screen of cards, and
     // they resolve in about a second. Everything else streams in behind it.
     const FIRST_PAINT = Math.min(12, priority.length);
-    if (FIRST_PAINT > 0) {
-      await runBatch(priority.slice(0, FIRST_PAINT));
+    for (let i = 0; i < FIRST_PAINT; i += 4) {
+      await runBatch(priority.slice(i, i + 4));
       setWxData({...wxRef.current});
       setMarData({...marRef.current});
       setLoading(false);
-      setWxLastUpdated(new Date());
+      if (i === 0) setWxLastUpdated(new Date());
     }
 
     // ── Priority tier (rest of the top 200, streams in behind first paint) ──
@@ -13420,9 +13462,16 @@ function App() {
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), 8000);
     fetch(`${FLIGHT_PROXY}/api/snow`, { signal: ctrl.signal })
-      .then(r => r.ok ? r.json() : null)
-      .then(j => { if (alive && j && j.success && j.reports) setSnowById(j.reports); })
-      .catch(() => {})
+      .then(r => {
+        if (!r.ok) return null;
+        return r.json().catch(() => null);
+      })
+      .then(j => {
+        if (!alive) return;
+        if (j && j.success && j.reports) setSnowById(j.reports);
+        else setSnowSoon(true);
+      })
+      .catch(() => { if (alive) setSnowSoon(true); })
       .finally(() => clearTimeout(timer));
     return () => { alive = false; ctrl.abort(); };
   }, []);
@@ -13462,6 +13511,7 @@ function App() {
   // changes — weather lands, prices land, home airport changes.
   const listings = React.useMemo(() => VENUES.map(v => {
     const live = withSnowReport(v, snowById[v.id]);
+    if (snowSoon && typeof live.reportedBaseIn !== "number" && typeof live.snotelIn !== "number") live.snowSoon = true;
     let score, label, period;
     if (!wxData[v.id] && wxGaveUp) {
       score = 0; label = "Conditions unavailable"; period = "No forecast";
@@ -13576,7 +13626,7 @@ function App() {
       dealPriceRatio: deal.priceRatio,
       dealIsEstimate: deal.isEstimate,
     };
-  }), [wxData, marData, duffelPrices, profile.homeAirport, profile.homeAirport2, scoreDayIndex, flightsLoading, wxGaveUp, tripWindow, tripStart, tripEnd, snowById]);
+  }), [wxData, marData, duffelPrices, profile.homeAirport, profile.homeAirport2, scoreDayIndex, flightsLoading, wxGaveUp, tripWindow, tripStart, tripEnd, snowById, snowSoon]);
 
   const firingCount = React.useMemo(() => listings.filter(l => l.conditionScore >= 90).length, [listings]);
 
