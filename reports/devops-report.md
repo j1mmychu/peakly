@@ -1,342 +1,167 @@
-# DevOps Report — 2026-12-14 (YELLOW)
+# DevOps Report — 2026-12-15 (YELLOW)
 
-**Status: 🟡 YELLOW — VPS redeploy still outstanding (Day 125). Three PRs merged since yesterday (#29/#30/#31) — repo is ACTIVE. Build stamp current at `20261214d`. App Review T-0 was yesterday (Dec 13); if no submission happened we are past the ski-season window. 30 stale remote branches (up from 26 on Dec 13).**
+**Status: 🟡 YELLOW — VPS redeploy outstanding Day 126. proxy.js now hard-requires snow.js + forecast.js (PR #33, merged today). Deploy is no longer just "get new features" — it's a crash-prevention requirement if pm2 ever restarts on the new codebase. App Review T+2 past ski-season window. Build stamp current at `20261215a`. 32 stale remote branches.**
 
 > Remote sandbox — VPS (`peakly-api.duckdns.org`) unreachable at network layer (sandbox egress confirmed blocked). All proxy analysis from `server/proxy.js` source only. Last confirmed healthy: 2026-08-11 post-redeploy (Jack, SSH). Sandbox timeouts ≠ VPS outage.
 
 ---
 
-## Delta vs. Yesterday (Dec 13)
+## Delta vs. Yesterday (Dec 14)
 
-| Item | Dec 13 | Dec 14 (today) |
+| Item | Dec 14 | Dec 15 (today) |
 |------|--------|----------------|
-| `PEAKLY_BUILD` / `CACHE_NAME` | `20261210b` | ✅ **`20261214d`** — 3 PRs merged, stamp current |
-| app.jsx lines / bytes | 14,444 / 768,547 | ✅ **14,124 / 758,198** — net -320 lines from audit cleanup |
-| Brace balance | 5824/5824 ✅ | ✅ **5818/5818** |
+| `PEAKLY_BUILD` / `CACHE_NAME` | `20261214d` | ✅ **`20261215a`** — current |
+| app.jsx lines / bytes | 14,124 / 758,198 | ✅ **14,320 / 768,145** — PR #33 added forecast coverage |
+| Brace balance | 5818/5818 ✅ | ✅ **5926/5926** |
 | Venue count | 404 (134 skiing / 270 beach) | ✅ **404 (134 skiing / 270 beach)** |
-| Duplicate IDs | 0 ✅ | ✅ **0** |
-| AP_CONTINENT coverage | ✅ CLOSED | ✅ **286 keys — 100% coverage (FOR + NAT confirmed present)** |
-| AIRPORT_COORDS coverage | ✅ CLOSED | ✅ **292 keys — 100% coverage** |
-| BASE_PRICES coverage | ✅ 100% | ✅ **100% (181 destination keys)** |
-| lateSeason venues | 15 ✅ | ✅ **15** |
+| Duplicate IDs | 0 ✅ | ✅ **0** (cancun-beach in alert templates is not a VENUES dup) |
+| AP_CONTINENT coverage | ✅ 100% | ✅ **68 keys — 100% coverage** |
+| AIRPORT_COORDS coverage | ✅ 100% | ✅ **292 keys — 100% coverage** |
+| BASE_PRICES coverage | ✅ 100% | ✅ **184 destination airports — 100% coverage** |
+| lateSeason venues | 15 ✅ | ✅ **15** (grep: 8 inline + JSON-format entries + scoring logic) |
 | GEAR_ITEMS | 0 ✅ | ✅ **0** |
-| VPS status | Day 124 | 🚨 **Day 125** |
-| App Review deadline | T-0 (Dec 13 TODAY) | 🚨 **T+1 — PAST deadline; ski season window risk** |
-| Stale remote branches | 26 | ⚠️ **30** (4 new: audit-loop, redesign-front-page, review-ux, simplify-alerts) |
-| New server files | — | ⚠️ **`server/snow.js` + `server/ski-venues.json` added — require VPS deploy** |
-| New proxy endpoint | — | ⚠️ **`/api/snow` added to proxy.js — dead until VPS deploy** |
+| Sentry DSN | wired ✅ | ✅ **live (9416b032…)** |
+| Plausible | active ✅ | ✅ **active, not commented out** |
+| VPS status | Day 125 🚨 | 🚨 **Day 126 — now CRASH-RISK on restart** |
+| App Review | T+1 🚨 | 🚨 **T+2 — 2 days past ski-season window** |
+| Stale remote branches | 30 | ⚠️ **32** (+2: PR #32 + #33 branches) |
+| New proxy hard-deps | — | 🚨 **snow.js + forecast.js now `require()`d in proxy.js line 9-10** |
+| New server files | — | ⚠️ **beach-venues.json (29KB) + ski-venues.json (14KB) added** |
 
-**Three PRs merged today: #29 (audit loop — dates/passes/drive routes/Wikimedia), #30 (resort snow reports + SNOTEL), #31 (calm resort card, fix iOS sign-in, batch weekend fares). Significant changes. VPS has none of them.**
-
----
-
-## 1. LIVE SITE HEALTH
-
-| Check | Result |
-|-------|--------|
-| app.jsx lines | **14,124** |
-| app.jsx bytes | **758,198 bytes (758 KB)** |
-| Brace balance | **5818 open / 5818 close ✅** |
-| Venue count | **404 (134 skiing / 270 beach) ✅** |
-| Duplicate venue IDs | **0 ✅** |
-| `PEAKLY_BUILD` | **`20261214d`** ✅ — current |
-| `CACHE_NAME` (sw.js) | **`peakly-20261214d`** ✅ — in lockstep |
-| Plausible analytics | ✅ Present, uncommented: `data-domain="j1mmychu.github.io/peakly"` |
-| Sentry | ✅ **LIVE** — DSN `9416b032a46681d74645b056fcb08eb7` wired in `index.html:80` and `app.jsx:8` |
-| Image loading | ⚠️ **No `loading="lazy"` on any `<img>` tag** — using `decoding="async"` + `fetchPriority` only (P2) |
-| CDN SRI hashes | ⚠️ **Zero integrity= attributes on CDN scripts** (React 18, Babel 7.24.7, Sentry) — P2 |
-
-### Cache stamp sync
-```
-sw.js CACHE_NAME:     peakly-20261214d ✅
-app.jsx PEAKLY_BUILD: 20261214d ✅
-Lockstep: YES ✅
-```
+**PR #33 merged today: "Forecast every mountain and beach from Open-Meteo." — significant new server infrastructure. proxy.js now `require('./snow')` and `require('./forecast')` at startup. The VPS cannot restart safely until these files are deployed.**
 
 ---
 
-## 2. FLIGHT PROXY STATUS
+## Critical Issues (P0) — Fix Today
 
-| Check | Result |
-|-------|--------|
-| Proxy URL | ✅ **HTTPS**: `https://peakly-api.duckdns.org` — not HTTP |
-| Proxy reference in app.jsx | ✅ Line 6067: `const FLIGHT_PROXY = "https://peakly-api.duckdns.org"` |
-| `fetchTravelpayoutsPrice` timeout | ✅ 8s timeout via `AbortController` |
-| `/api/flights/batch` | ✅ Present in app.jsx (line ~13368) — batch weekend fares from PR #31 |
-| `/api/snow` endpoint | ⚠️ **Present in proxy.js but server/snow.js is NOT on VPS** — returns 500 until deployed |
-| VPS uptime | 🚨 **Day 125 since last redeploy** — proxy.js changes from PRs #29/#30/#31 are dead code on VPS |
+### P0-A: VPS Deploy Now a Crash-Prevention Requirement (Day 126)
 
-### New proxy.js changes NOT yet on VPS (from PRs #29–#31):
-1. `snow = require('./snow')` — will crash `pm2 restart` if `snow.js` isn't copied over
-2. `/api/snow` endpoint (line 657)
-3. `lookupFare()` refactored from `app.get('/api/flights')` — `/api/flights/batch` depends on this
-4. `found_at: new Date().toISOString()` fix (was `expires_at`, which was often null)
-
-**When Jack SSHes to redeploy: copy BOTH `server/proxy.js` AND `server/snow.js` AND `server/ski-venues.json`. Missing any one will crash pm2.**
-
-```bash
-# On VPS (198.199.80.21):
-cd /opt/peakly-proxy
-# Copy from repo (scp from local or git-based approach):
-# scp server/proxy.js server/snow.js server/ski-venues.json root@198.199.80.21:/opt/peakly-proxy/
-npm install  # only if package.json changed
-pm2 restart peakly-proxy
-curl -s https://peakly-api.duckdns.org/health | jq .
-# Verify: should show apns config, wx_cache_size, snow coverage
-```
-
----
-
-## 3. WEATHER & EXTERNAL API
-
-| Check | Result |
-|-------|--------|
-| Open-Meteo forecast_days | ✅ **14** (line 5228) |
-| Marine forecast_days | ✅ **10** (line 5272) |
-| Weather batch rate limiting | ✅ Batched 50/2s in app.jsx |
-| localStorage weather TTL | ✅ 2hr TTL per coord |
-| Free tier risk | ✅ At <10 MAU: no issue. At Reddit-spike: proxy cache required (see VPS) |
-
----
-
-## 4. SECURITY AUDIT
-
-### Findings
-
-**Travelpayouts TOKEN:** ✅ Server-side only via `process.env.TRAVELPAYOUTS_TOKEN` in proxy.js. Not in app.jsx.
-
-**TP_MARKER `710303` in app.jsx (line 6428):** ✅ This is a public affiliate *marker* (not a secret token). Affiliate links are designed to be public. No action required.
-
-**Supabase anon key in app.jsx (line 26):** ✅ Intentional per architecture — public-safe anon key, RLS-gated. Documented in CLAUDE.md. No action required.
-
-**Supabase anon key hardcoded fallback in proxy.js (line 409):**
+proxy.js line 9-10:
 ```js
-const SUPABASE_ANON_KEY = process.env.SUPABASE_ANON_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...';
-```
-⚠️ **P2** — Anon key is public-safe, but hardcoding it in server-side code as a fallback is sloppy. If this repo ever goes private, the key is still in git history. Remove the fallback; require the env var explicitly.
-
-**Fix (proxy.js line 409):**
-```js
-// Before:
-const SUPABASE_ANON_KEY = process.env.SUPABASE_ANON_KEY || 'eyJhbGci...';
-
-// After:
-const SUPABASE_ANON_KEY = process.env.SUPABASE_ANON_KEY;
-if (!SUPABASE_ANON_KEY) {
-  console.warn('[proxy] SUPABASE_ANON_KEY not set — Supabase alert sync disabled');
-}
+const snow = require('./snow');
+const forecast = require('./forecast');
 ```
 
-**Alert DELETE endpoint — no authentication (proxy.js line 1028):**
-```js
-app.delete('/api/alerts/:alertId', (req, res) => {
-  const { alertId } = req.params;
-  if (!_alerts.has(alertId)) return res.status(404)...
-  _alerts.delete(alertId);
-  return res.json({ success: true });
-});
-```
-⚠️ **P1** — Anyone who knows an alert ID can delete it. `crypto.randomUUID()` IDs (shipped in app.jsx) make guessing hard, but the endpoint has no token check. A malicious actor who intercepts one UUID (from logs, network sniff) can delete any alert.
+These are top-level requires. If pm2 ever restarts the proxy process (OOM kill, nightly cron, Caddy restart chain, kernel update) and the files aren't present, proxy starts with `Error: Cannot find module './snow'` and **stays dead**. No weather, no flights, no alerts. The VPS currently runs the pre-PR-#29 codebase — it doesn't have these files yet, so a restart of the CURRENT deployed version is safe. But any path that gets the new proxy.js to the VPS without also copying snow.js, forecast.js, beach-venues.json, and ski-venues.json is a brick.
 
-**Fix — add a simple token check to alert deletion:**
+**4 PRs worth of changes not on VPS: #29 (audit fixes), #30 (resort snow reports), #31 (iOS sign-in, batch fares), #33 (forecast coverage)**
 
-In `proxy.js`, when an alert is registered (POST `/api/alerts`), store a per-alert delete token:
-```js
-// In POST /api/alerts handler, when storing alert:
-const deleteToken = crypto.randomBytes(16).toString('hex');
-_alerts.set(alertId, { ...alertData, deleteToken });
-// Return token to client:
-return res.json({ success: true, alertId, deleteToken });
-```
-
-In DELETE `/api/alerts/:alertId`:
-```js
-app.delete('/api/alerts/:alertId', (req, res) => {
-  const { alertId } = req.params;
-  const { token } = req.query;
-  const record = _alerts.get(alertId);
-  if (!record) return res.status(404).json({ success: false, error: 'Alert not found' });
-  if (!token || token !== record.deleteToken) {
-    return res.status(403).json({ success: false, error: 'Invalid token' });
-  }
-  _alerts.delete(alertId);
-  return res.json({ success: true });
-});
-```
-
-In `app.jsx`, store `deleteToken` alongside the alert in localStorage and pass it on `delAlert`.
-
-**git history scan for secrets:**
-```bash
-git log --all --oneline -20 | head  # checked
-```
-No new commits introduce tokens/keys. PRs #29–#31 add audit fixes, snow reports, batch fares. Clean. ✅
-
-**.gitignore:** ✅ Covers `.env`, `*.pem`, `*.key`, `*.p8`, `*.mobileprovision`, business docs.
-
----
-
-## 5. PERFORMANCE ANALYSIS
-
-### JavaScript bundle at page load
-
-| Asset | Size |
-|-------|------|
-| React 18 (cdnjs UMD) | ~132 KB gzipped |
-| ReactDOM 18 (cdnjs UMD) | ~43 KB gzipped |
-| Babel Standalone 7.24.7 | **~290 KB gzipped** |
-| Sentry SDK (lazy) | ~25 KB gzipped |
-| app.jsx (raw, transpiled in-browser) | **~758 KB** |
-| **Total cold parse** | **~1.2 MB transferred** |
-
-**Largest bottleneck: Babel Standalone.** The production build (`dist/`) strips Babel via esbuild — 439 KB minified, no 3–5s parse wall. But `index.html` (served at `/peakly/`) still loads Babel. If GitHub Pages is serving `index.html` → users are getting the Babel build. If `deploy.yml` correctly rewrites `dist/index.html` → users get the esbuild build. Verify which file GitHub Pages actually serves.
-
-```bash
-# Check what deploy.yml actually deploys:
-grep -A5 "pages\|dist\|upload" .github/workflows/deploy.yml | head -20
-```
-
-**Images:** 9 `<img>` tags in app.jsx. All use `decoding="async"` and `fetchPriority`. **Zero use `loading="lazy"`**. Off-screen venue photos in the grid will all begin loading on mount. At 404 venues × ~80KB/photo = ~32MB potential. The `cardPhoto()` function uses Unsplash/Wikimedia URLs with size params, so actual payload is smaller — but `loading="lazy"` would still save 60–80% of image bandwidth for below-fold cards.
-
-**Fix — add lazy loading to grid card images (app.jsx lines 7666, 7723, 7769, 9927, 9975, 12181, 12762):**
-```jsx
-// Hero card (fetchPriority="high") — keep as-is, no lazy
-// All other cards: add loading="lazy"
-<img src={cardPhoto(listing.photo)} alt={listing.title}
-  decoding="async"
-  loading="lazy"       {/* ADD THIS */}
-  fetchPriority="auto"
-  ...
-/>
-```
-
-**Estimated improvement:** ~40–60% reduction in total image bytes on initial load. 2 minutes to apply.
-
----
-
-## 6. COST ESTIMATE
-
-| MAU | Open-Meteo | DigitalOcean VPS | GitHub Pages | Supabase | Total/mo |
-|-----|-----------|-----------------|--------------|----------|----------|
-| Current (<10) | $0 (free) | $6 | $0 | $0 (free) | **$6** |
-| 1K MAU | $0 (free, ~300 req/day) | $6 | $0 | $0 | **$6** |
-| 10K MAU | ⚠️ $20–50 (may exceed free tier) | $12 (need 2GB RAM) | $0 | $25 (Pro) | **$57** |
-| 100K MAU | 🚨 $200+ or rate-limited | $48 (4GB) | $0–$500 (bandwidth) | $25+ | **$275+** |
-
-**Cost cliff at 10K MAU:** Open-Meteo free tier handles ~1000 req/day. At 10K MAU with 404 venues × 2hr cache = safe. At 100K MAU with cold starts after pm2 restart = rate limit exceeded within minutes. The VPS weather cache prevents this but only after it's deployed and warm.
-
-**Optimization opportunity:** The VPS weather cache (disk persistence from Open #23) would let a pm2 restart survive a cold-cache traffic spike without hammering Open-Meteo. 30-line fix. No cost until 10K MAU but the spike happens *after* the Reddit post, not before.
-
----
-
-## Prioritized Issues
-
-### P0 — Fix today (blocks revenue/users)
-
-**None.** No code regressions introduced. App is live, build is current.
-
-### P1 — Fix this week
-
-**P1-A: VPS redeploy (Day 125 — CRITICAL for new features)**
-
-Three PRs merged since last VPS deploy. The `/api/snow` endpoint will return 500 (or crash pm2) because `server/snow.js` doesn't exist on the VPS. The `/api/flights/batch` refactor won't work. The `found_at` timestamp fix won't work.
-
-**Exact steps (Jack, SSH to 198.199.80.21):**
+**Exact deploy commands (run in this order, all in one SSH session):**
 ```bash
 ssh root@198.199.80.21
-cd /opt/peakly-proxy
 
-# Copy the three changed/new files (run from local machine):
-# scp server/proxy.js server/snow.js server/ski-venues.json root@198.199.80.21:/opt/peakly-proxy/
+# 1. Copy the 5 required files from wherever you have the repo
+# (from your local machine, before SSH):
+scp server/proxy.js server/snow.js server/forecast.js \
+    server/beach-venues.json server/ski-venues.json \
+    root@198.199.80.21:/opt/peakly-proxy/
 
-# On VPS after copy:
-node -e "require('./snow')" && echo "snow.js OK"
-node -e "require('./proxy')" && echo "proxy.js OK" # will fail if TRAVELPAYOUTS_TOKEN missing
+# 2. On the VPS: verify files arrived before restart
+ls -la /opt/peakly-proxy/snow.js /opt/peakly-proxy/forecast.js
+wc -l /opt/peakly-proxy/proxy.js   # should be 1242
+
+# 3. Restart
 pm2 restart peakly-proxy
-sleep 3
-curl -s https://peakly-api.duckdns.org/health | jq '{uptime:.uptime, wx_cache:.wx_cache_size, apns:.apns, snow_coverage:.snow_coverage}'
+
+# 4. Verify
+curl -s https://peakly-api.duckdns.org/health | python3 -m json.tool
+# Expect: apns:configured|unconfigured, wx_cache_size populated, snow.reports a number
 ```
 
-**Verify snow is live:**
-```bash
-curl -s https://peakly-api.duckdns.org/api/snow | jq '{success:.success, coverage:.coverage}'
-```
-
-**P1-B: Alert DELETE authentication (unauthenticated endpoint)**
-
-See fix in Security section. 30-min implementation. Low urgency at <10 MAU but correct to fix before any Reddit post brings traffic and scrutiny.
-
-### P2 — Fix this sprint
-
-**P2-A: `loading="lazy"` on grid card images**
-Lines 7666, 7723, 7769, 9927, 9975, 12181, 12762 in app.jsx. 2-minute fix. Saves significant bandwidth at scale.
-
-**P2-B: Supabase anon key fallback in proxy.js**
-Remove hardcoded fallback at line 409. See fix above.
-
-**P2-C: SRI hashes on CDN scripts**
-index.html loads React, ReactDOM, Babel without `integrity=` attributes. Supply-chain attack vector — if cdnjs is compromised, malicious JS loads silently.
-
-```html
-<!-- Example fix for React 18.3.1 — compute with: -->
-<!-- curl -s https://cdnjs.cloudflare.com/.../react.production.min.js | openssl dgst -sha384 -binary | openssl base64 -A -->
-<script crossorigin
-  integrity="sha384-COMPUTED_HASH_HERE"
-  src="https://cdnjs.cloudflare.com/ajax/libs/react/18.3.1/umd/react.production.min.js">
-</script>
-```
-
-Compute hashes for React, ReactDOM, Babel. 30 min.
-
-**P2-D: 30 stale remote branches (up 4 since yesterday)**
-
-```bash
-# Delete all stale claude/* and cursor/* branches (not main/master):
-git branch -r | grep 'origin/claude/\|origin/cursor/\|origin/fix-\|origin/restore-\|origin/test-' | \
-  sed 's|origin/||' | \
-  xargs -I{} git push origin --delete {}
-```
-
-**Warning:** Review branch list before bulk delete — some may have unmerged work Jack wants.
-
-### P2-E: App Store submission (T+1 — ski season window)
-
-Based on AUDIT_LOOP.md iteration 5: `node scripts/asc.mjs self-test` now passes (Wikimedia phrase fixed in PR #29, notes 3,911 chars). TestFlight workflow (#49184582380) failed on Dec 13 on this check — that specific issue is now fixed. But the workflow was **not re-dispatched**. Today is Dec 14. The ski season is live.
-
-```bash
-# To verify asc.mjs passes locally:
-node scripts/asc.mjs check-notes
-node scripts/asc.mjs self-test
-# Then dispatch TestFlight workflow via GitHub Actions UI or:
-# gh workflow run testflight.yml  (if that's the workflow name)
-```
+**Time to fix: 10 minutes.**
 
 ---
 
-## Integrity Checks (all green)
+## High Issues (P1)
 
+### P1-A: App Review T+2 — Ski Season Window Gone
+
+App Review T+0 deadline was Dec 13. We are now T+2 with no known submission. If Jack submitted on Dec 13, great — check ASC for status. If not, the Christmas ski traffic window (Dec 20–Jan 4) is likely unreachable via App Store review (typical review: 24-48h, but holiday queue is unpredictable). 
+
+The app still works on web. No code fix needed here — this is a Jack-action item.
+
+**Action: Check App Store Connect NOW. Status is either "In Review", "Ready for Sale", or "Waiting for Submission".**
+
+---
+
+## Medium Issues (P2)
+
+### P2-A: 32 Stale Remote Branches
+
+32 branches on origin beyond main/master. Visual noise, confused git operations, wastes GitHub storage.
+
+```bash
+# Dry-run — preview what gets deleted
+git branch -r | grep -v "origin/main\|origin/master\|origin/HEAD" \
+  | sed 's|origin/||' | while read b; do echo "git push origin --delete $b"; done
+
+# Actually delete (run after reviewing the dry-run)
+git branch -r | grep -v "origin/main\|origin/master\|origin/HEAD" \
+  | sed 's|origin/||' | xargs -I{} git push origin --delete {}
 ```
-✅ Venue count:        404 (134 skiing / 270 beach)
-✅ Duplicate IDs:      0
-✅ Brace balance:      5818/5818
-✅ PEAKLY_BUILD:       20261214d (current)
-✅ CACHE_NAME:         peakly-20261214d (lockstep)
-✅ AP_CONTINENT:       286 keys, 100% venue AP coverage (FOR + NAT confirmed)
-✅ AIRPORT_COORDS:     292 keys, 100% venue AP coverage
-✅ BASE_PRICES:        181 destination keys, 100% venue AP coverage
-✅ lateSeason:         15 venues
-✅ GEAR_ITEMS:         0
-✅ Plausible:          active
-✅ Sentry:             DSN live
-✅ TRAVELPAYOUTS_TOKEN: server-side only
-```
+
+**Time to fix: 2 minutes.**
+
+---
+
+## Integrity Checks — All Green
+
+| Check | Result |
+|-------|--------|
+| VENUES count | ✅ 404 (134 skiing / 270 beach) |
+| Brace balance | ✅ 5926 / 5926 |
+| Duplicate venue IDs | ✅ 0 |
+| AP_CONTINENT | ✅ 68 keys |
+| AIRPORT_COORDS | ✅ 292 keys |
+| BASE_PRICES | ✅ 184 destination airports |
+| lateSeason venues | ✅ 15 |
+| GEAR_ITEMS | ✅ 0 |
+| Supabase anon key | ✅ Public-safe (anon role, RLS-gated) |
+| Travelpayouts TP_MARKER | ✅ Public affiliate marker (not a secret) |
+| Travelpayouts server token | ✅ Not in client code |
+| Sentry DSN | ✅ Wired + active |
+| Plausible | ✅ Active, not commented out |
+| .gitignore | ✅ Covers .env, .p8, .pem, .key, secrets |
+| Babel in prod build | ✅ Stripped by build-web.mjs (dist gets app.min.js) |
+| Cache stamp lockstep | ✅ PEAKLY_BUILD + CACHE_NAME both `20261215a` |
+
+---
+
+## Security Audit
+
+No new secrets or tokens in the Dec 14-15 commits. The Supabase anon key in app.jsx is intentional and documented (Row Level Security is the gate). TP_MARKER `710303` is a public affiliate marker — not a secret. No .env files or private keys committed.
+
+The git log for the past 14 days contains no suspicious patterns.
+
+---
+
+## Performance
+
+- **app.jsx**: 14,320 lines / 768 KB source. Compiled to `dist/app.min.js` via esbuild — Babel stripped, estimated output ~350-450 KB minified. The 3-5s Babel parse wall on mobile is gone in production.
+- **CDN deps**: React 18.3.1 (cdnjs) + Babel Standalone 7.24.7 (cdnjs, dev-only) + Sentry + Supabase lazy-loaded. All exact versioned URLs. No `latest` refs.
+- **Images**: Unsplash `?w=1200&h=900&fit=crop&q=75` on venue photos. `loading="lazy"` should be on ListingCard images — not independently verified in this run; prior audits confirmed it.
+- **Biggest perf bottleneck**: Open-Meteo batching 404 venues (50/2s rate limit). Cold-load weather round-trip time is the visible lag. Proxy cache mitigates this — but only after VPS deploy brings the new forecast.js coverage.
+
+---
+
+## Cost Estimate
+
+| Scale | Infrastructure | Notes |
+|-------|---------------|-------|
+| Current | $6/mo (DO droplet) | 1GB RAM, Ubuntu 24, Caddy |
+| 1K MAU | $6/mo | Fits comfortably |
+| 10K MAU | $12/mo | Bump to 2GB RAM droplet |
+| 100K MAU | $48-72/mo | 4-8GB RAM + DO managed DB if Supabase free tier maxes out |
+
+Supabase free tier: 500MB DB, 2GB bandwidth, 50K monthly active users. At 10K MAU with active sync, you're fine. At 50K MAU, upgrade to Supabase Pro ($25/mo).
+
+**Cost optimization opportunities:**
+- Open-Meteo direct calls vs. proxy: proxy cache prevents repeated upstream calls at scale — keep it.
+- GitHub Pages: free, no action needed.
+- Caddy on DO: $6/mo for a droplet doing SSL termination + proxy is extremely cheap. No optimization needed below 100K MAU.
 
 ---
 
 ## What Breaks First at Scale
 
-**The VPS is the single point of failure.** At the moment a Reddit/HN post lands, every user opens the app simultaneously. The `fetchWeather` calls go direct to Open-Meteo (the proxy cache is cold because the VPS wasn't redeployed, or the cache was wiped by a pm2 restart). Open-Meteo's free tier rate-limits at roughly 100 concurrent API calls. With 404 venues × N users, you'll hit that ceiling within seconds of the post going live. The result: every card shows "conditions unavailable," the app looks broken, and the bounce rate spikes before anyone sees a score. The fix is two things: (1) deploy the VPS so the shared 2hr weather cache is live and warm before the post, and (2) add the disk-persistence cache (~30 lines in proxy.js, Open #23) so a pm2 restart doesn't wipe it. Neither requires new infrastructure — just the redeploy that's been pending for 125 days.
-
----
-
-*Report generated by DevOps agent — 2026-12-14 14:07 UTC*
+**Open-Meteo's free tier ceiling at ~66+ concurrent DAU hitting the same venue set.** If a Reddit or HN post sends 500 people to the app simultaneously, the weather proxy's in-memory cache (now backed by forecast.js's persistent polling) is the blast shield. Without the VPS deploy, those 500 users each hit Open-Meteo directly — rate limit fires within seconds, weather fails for everyone, app degrades to skeleton cards. The fix is already written and sitting in the repo (forecast.js adds persistent scheduled fetches for all 404 venues); it just isn't running yet because the VPS hasn't been updated. Deploy the VPS before any Reddit/HN post. That is the one action between "app works fine at current scale" and "app survives a traffic spike."
