@@ -14,7 +14,7 @@ if (typeof Sentry !== "undefined" && Sentry.init) {
 
 // Build stamp — bump in lockstep with sw.js CACHE_NAME on each ship.
 // Rendered in Profile footer so "what version am I on?" takes 1 second.
-const PEAKLY_BUILD = "20261214e";
+const PEAKLY_BUILD = "20261215a";
 
 // ─── Cloud sync (Supabase) — lazy-loaded ──────────────────────────────────────
 // Sync is "configured" when both URL + anon key are set. The Supabase JS lib
@@ -5303,12 +5303,13 @@ async function fetchMarine(lat, lon) {
   // silently and beach venues were scoring without water-temp data.
   const url =
     `${MARINE}/marine?latitude=${lat}&longitude=${lon}` +
-    `&daily=sea_surface_temperature_max` +
+    `&daily=wave_height_max,swell_wave_height_max,swell_wave_period_max,` +
+    `swell_wave_direction_dominant,sea_surface_temperature_max` +
     // Marine model horizon is shorter than the weather model's; 14 risks a 400
     // that would silently drop the water-temp gate entirely (see the
     // ocean_temperature_max incident above). scoreVenue already falls back to
     // the most recent reading for days past the end.
-    `&forecast_days=10&timezone=auto`;
+    `&forecast_days=7&timezone=auto`;
   for (let attempt = 0; attempt < 3; attempt++) {
     try {
       const r = await fetch(url, { signal: controller.signal });
@@ -5597,6 +5598,15 @@ function scoreVenue(venue, wx, marine, dayIndex) {
       } else if (typeof venue.snotelIn === "number") {
         const measured = snowWhen(venue.snotelAt);
         baseBit = `Base: no report (snow depth ${venue.snotelIn}" at SNOTEL ${venue.snotelName}, ${venue.snotelMiles} mi away${measured ? ", measured " + measured : ""})`;
+      } else if (typeof venue.modelDepthIn === "number") {
+        const elev = typeof venue.modelElevationM === "number" ? `, ${venue.modelElevationM} m` : "";
+        baseBit = `Modeled depth ${venue.modelDepthIn}" (Open-Meteo${elev})`;
+      }
+      if (typeof venue.modelSnow7dIn === "number") {
+        baseBit += ` · 7-day snow ${venue.modelSnow7dIn}" · 72h ${venue.modelSnow72In ?? 0}" · 24h ${venue.modelSnow24In ?? 0}"`;
+      }
+      if (typeof venue.freezingLevelM === "number") {
+        baseBit += ` · freezing level ${venue.freezingLevelM} m`;
       }
       if (liftBit) baseBit = `${baseBit}, ${liftBit}`;
       label = snow > 0
@@ -5718,7 +5728,21 @@ function scoreVenue(venue, wx, marine, dayIndex) {
       const sunLabel = sunHrs >= 10 ? "Full sun" : sunHrs >= 7 ? "Mostly sunny" : sunHrs >= 4 ? "Partly cloudy" : "Overcast";
       const weatherTag = stormy ? " · storms" : rainy ? " · rain" : foggy ? " · fog" : "";
       const chillyTag = chillyWater ? " · chilly water" : "";
-      label = `UV ${uv} · ${tempMax}°F · ${sunLabel}${weatherTag}${chillyTag}`;
+      const waveM = atM(md?.wave_height_max);
+      const periodS = atM(md?.swell_wave_period_max);
+      const swellDir = atM(md?.swell_wave_direction_dominant);
+      const waveFt = waveM != null ? Math.round(waveM * 3.28084 * 10) / 10 : null;
+      const compass = ["N","NE","E","SE","S","SW","W","NW"];
+      const dirTxt = swellDir != null ? compass[Math.round((((swellDir % 360) + 360) % 360) / 45) % 8] : "";
+      const waveTag = waveFt != null
+        ? ` · waves ${waveFt} ft${periodS != null ? ` · swell ${Math.round(periodS)}s${dirTxt ? " " + dirTxt : ""}` : ""}`
+        : "";
+      const waterTag = waterTemp != null ? ` · water ${Math.round(waterTemp * 9 / 5 + 32)}°F` : "";
+      const tideNext = venue.tide && Array.isArray(venue.tide.predictions) ? venue.tide.predictions[0] : null;
+      const tideTag = tideNext && typeof tideNext.ft === "number"
+        ? ` · next ${tideNext.type === "H" ? "high" : tideNext.type === "L" ? "low" : "tide"} ${tideNext.ft} ft`
+        : "";
+      label = `UV ${uv} · ${tempMax}°F · ${sunLabel}${weatherTag}${chillyTag}${waveTag}${waterTag}${tideTag}`;
       period = (sunny || clear) && bestDays > 2 ? `${Math.min(bestDays, 7)}-day clear stretch`
              : (sunny || clear) ? "Clear today"
              : rainy            ? "Wet day — wait it out"
@@ -7682,6 +7706,33 @@ function ScoreBadge({ score, ready }) {
     }}>{known ? Math.round(score) : "–"}</div>
   );
 }
+function cardForecastLine(listing) {
+  if (!listing) return "";
+  if (listing.category === "skiing") {
+    const week = typeof listing.modelSnow7dIn === "number" ? `${listing.modelSnow7dIn}" snow next 7 days` : "";
+    if (typeof listing.reportedBaseIn === "number") {
+      const base = `${listing.reportedBaseText || listing.reportedBaseIn + '"'} base`;
+      return week ? `${base} · ${week}` : base;
+    }
+    if (typeof listing.snotelIn === "number") {
+      const base = `SNOTEL ${listing.snotelIn}"`;
+      return week ? `${base} · ${week}` : base;
+    }
+    if (typeof listing.modelDepthIn === "number") {
+      const depth = `Modeled depth ${listing.modelDepthIn}"`;
+      return week ? `${depth} · ${week}` : depth;
+    }
+    if (week) return week;
+    if (listing.snowSoon) return "Snow report coming soon";
+    return "";
+  }
+  if (typeof listing.waveFt === "number") {
+    const swell = typeof listing.swellSec === "number" ? ` · ${Math.round(listing.swellSec)}s swell` : "";
+    return `Waves ${listing.waveFt} ft${swell}`;
+  }
+  return "";
+}
+
 function cardFareLine(flight) {
   if (!flight) return "";
   if (flight.noFly || flight.driveHours != null) {
@@ -7722,6 +7773,11 @@ function ListingCardImpl({ listing, wishlists, onToggle, onOpen, alertedIds, onA
         {(listing.scoreDates || listing.weekendPeriod) && (
           <div style={{ marginTop:8, fontSize:13, fontWeight:700, color:"#0369a1", fontFamily:F }}>
             {listing.scoreDates || listing.weekendPeriod}
+          </div>
+        )}
+        {cardForecastLine(listing) && (
+          <div style={{ marginTop:4, fontSize:13, fontWeight:600, color:"#444", fontFamily:F, lineHeight:1.3 }}>
+            {cardForecastLine(listing)}
           </div>
         )}
         <div style={{ marginTop:10, display:"flex", alignItems:"center", justifyContent:"space-between", gap:10 }}>
@@ -7775,6 +7831,9 @@ function FeaturedCardImpl({ listing, wishlists, onToggle, onOpen, priority }) {
         </div>
         {(listing.scoreDates || listing.weekendPeriod) && (
           <div style={{ marginTop:6, fontSize:12, fontWeight:700, color:"#0369a1", fontFamily:F }}>{listing.scoreDates || listing.weekendPeriod}</div>
+        )}
+        {cardForecastLine(listing) && (
+          <div style={{ marginTop:4, fontSize:12, fontWeight:600, color:"#444", fontFamily:F }}>{cardForecastLine(listing)}</div>
         )}
         <div style={{ marginTop:8, display:"flex", justifyContent:"space-between", alignItems:"center" }}>
           <div style={{ fontSize:15, fontWeight:800, color:"#222", fontFamily:F }}>
@@ -7834,6 +7893,11 @@ function CompactCardImpl({ listing, wishlists, onToggle, onOpen, priority }) {
         {listing.bestWindow && (
           <div style={{ fontSize:10, color:"#0284c7", fontWeight:700, fontFamily:F, marginTop:2, overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>
             Peak: {listing.bestWindow.day}
+          </div>
+        )}
+        {cardForecastLine(listing) && (
+          <div style={{ fontSize:10, color:"#444", fontWeight:600, fontFamily:F, marginTop:2, overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>
+            {cardForecastLine(listing)}
           </div>
         )}
         <div style={{ marginTop:5, fontSize:11, fontWeight:800, color:"#222", fontFamily:F, whiteSpace:"nowrap", overflow:"hidden", textOverflow:"ellipsis" }}>
@@ -9873,6 +9937,9 @@ function ExploreTab({ listings, loading, wishlists, onToggle, alertedIds, onAler
                     {hero.scoreDates && (
                       <div style={{ fontSize:13, fontWeight:700, color:"#0369a1", fontFamily:F, marginTop:6 }}>{hero.scoreDates}</div>
                     )}
+                    {cardForecastLine(hero) && (
+                      <div style={{ fontSize:13, fontWeight:600, color:"#444", fontFamily:F, marginTop:4 }}>{cardForecastLine(hero)}</div>
+                    )}
                   </div>
                   {!hero.photo && weatherLoaded && <GoVerdictBadge score={hero.conditionScore} size="lg" />}
                 </div>
@@ -9974,6 +10041,7 @@ function ExploreTab({ listings, loading, wishlists, onToggle, alertedIds, onAler
                         {cardFareLine(l.flight)}
                       </div>
                       {l.scoreDates && <div style={{ fontSize:10, color:"#0369a1", fontFamily:F, fontWeight:700, marginTop:2 }}>{l.scoreDates}</div>}
+                      {cardForecastLine(l) && <div style={{ fontSize:10, color:"#444", fontFamily:F, fontWeight:600, marginTop:2, overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>{cardForecastLine(l)}</div>}
                     </div>
                   </div>
                 );
@@ -10032,6 +10100,7 @@ function ExploreTab({ listings, loading, wishlists, onToggle, alertedIds, onAler
                         </span>
                         <span style={{ fontSize:10, color:"#666", fontFamily:F, fontWeight:700 }}>{l.weekendDays || ""}</span>
                       </div>
+                      {cardForecastLine(l) && <div style={{ fontSize:10, color:"#444", fontFamily:F, fontWeight:600, marginTop:3, overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>{cardForecastLine(l)}</div>}
                     </div>
                   </div>
                 );
@@ -13238,6 +13307,58 @@ function App() {
         setLoading(false);          // content is on screen — no spinner
       }
     } catch {}
+
+    // One cached bundle covers every mountain and beach. Estimates are
+    // already on screen (loading was cleared above). If this returns, scores
+    // use the same Open-Meteo fields scoreVenue already reads. A 404 or a
+    // timeout falls through to the per-venue fetches.
+    try {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 2000);
+      const r = await fetch(`${FLIGHT_PROXY}/api/forecast`, { signal: ctrl.signal });
+      clearTimeout(timer);
+      if (r.ok) {
+        const j = await r.json().catch(() => null);
+        if (j && j.success) {
+          const model = {};
+          const ski = j.ski || {};
+          for (const id of Object.keys(ski)) {
+            const row = ski[id];
+            if (row && row.daily) wxRef.current[id] = { daily: row.daily };
+            model[id] = {
+              modelDepthIn: row.modelDepthIn,
+              modelSnow24In: row.modelSnow24In,
+              modelSnow72In: row.modelSnow72In,
+              modelSnow7dIn: row.modelSnow7dIn,
+              modelElevationM: row.elevationM,
+              freezingLevelM: row.freezingLevelM,
+              modelSource: row.modelSource || "Open-Meteo",
+            };
+          }
+          const beach = j.beach || {};
+          for (const id of Object.keys(beach)) {
+            const row = beach[id];
+            if (row && row.daily) wxRef.current[id] = { daily: row.daily };
+            if (row && row.marine) marRef.current[id] = { daily: row.marine, tide: row.tide || null };
+            if (row && row.tide) model[id] = { ...(model[id] || {}), tide: row.tide };
+          }
+          if (Object.keys(model).length) {
+            setSnowById(prev => {
+              const next = { ...prev };
+              for (const id of Object.keys(model)) next[id] = { ...(next[id] || {}), ...model[id] };
+              return next;
+            });
+          }
+          setWxData({ ...wxRef.current });
+          setMarData({ ...marRef.current });
+          setLoading(false);
+          setWxLastUpdated(new Date());
+          const missing = VENUES.some(v => !wxRef.current[v.id] || (v.category === "beach" && !marRef.current[v.id]));
+          if (!missing) return;
+        }
+      }
+    } catch {}
+
     // Priority tier — top 200 venues cover hero + carousel + first-grid view.
     // VPS /api/weather has a shared 2hr cache so simultaneous coord dedup
     // absorbs the larger batch. Open-Meteo free tier is 10K calls/day; even
@@ -13255,6 +13376,9 @@ function App() {
         const slice = batchSlice.slice(i, i + 4);
         const results = await Promise.allSettled(
           slice.map(async v => {
+            if (wxRef.current[v.id] && (v.category !== "beach" || marRef.current[v.id])) {
+              return { id: v.id, wx: wxRef.current[v.id], marine: marRef.current[v.id] || null };
+            }
             const needsMarine = v.category === "beach";
             const [wxR, marR] = await Promise.allSettled([
               fetchWeather(v.lat, v.lon),
@@ -13468,8 +13592,13 @@ function App() {
       })
       .then(j => {
         if (!alive) return;
-        if (j && j.success && j.reports) setSnowById(j.reports);
-        else setSnowSoon(true);
+        if (j && j.success && j.reports) {
+          setSnowById(prev => {
+            const next = { ...prev };
+            for (const id of Object.keys(j.reports)) next[id] = { ...(next[id] || {}), ...j.reports[id] };
+            return next;
+          });
+        } else setSnowSoon(true);
       })
       .catch(() => { if (alive) setSnowSoon(true); })
       .finally(() => clearTimeout(timer));
@@ -13482,8 +13611,8 @@ function App() {
   // Resort snow is merged onto a copy. reportedBaseIn is only a resort
   // report. A SNOTEL depth stays on snotelIn and is not scored as a base.
   function withSnowReport(venue, report) {
-    if (!report) return venue;
     const next = { ...venue };
+    if (!report) return next;
     if (typeof report.baseIn === "number") {
       next.reportedBaseIn = report.baseIn;
       next.reportedBaseText = report.baseText ? `${report.baseText}"` : `${report.baseIn}"`;
@@ -13502,6 +13631,16 @@ function App() {
       next.snotelMiles = report.snotelMiles;
       next.snotelAt = report.snotelAt;
     }
+    if (typeof report.modelDepthIn === "number" || typeof report.modelSnow7dIn === "number") {
+      next.modelDepthIn = report.modelDepthIn;
+      next.modelSnow24In = report.modelSnow24In;
+      next.modelSnow72In = report.modelSnow72In;
+      next.modelSnow7dIn = report.modelSnow7dIn;
+      next.modelElevationM = report.modelElevationM;
+      next.freezingLevelM = report.freezingLevelM;
+      next.modelSource = report.modelSource || "Open-Meteo";
+    }
+    if (report.tide) next.tide = report.tide;
     return next;
   }
 
@@ -13511,7 +13650,14 @@ function App() {
   // changes — weather lands, prices land, home airport changes.
   const listings = React.useMemo(() => VENUES.map(v => {
     const live = withSnowReport(v, snowById[v.id]);
-    if (snowSoon && typeof live.reportedBaseIn !== "number" && typeof live.snotelIn !== "number") live.snowSoon = true;
+    const waveArr = marData[v.id]?.daily?.wave_height_max;
+    if (Array.isArray(waveArr) && typeof waveArr[0] === "number") {
+      live.waveFt = Math.round(waveArr[0] * 3.28084 * 10) / 10;
+    }
+    const swellArr = marData[v.id]?.daily?.swell_wave_period_max;
+    if (Array.isArray(swellArr) && typeof swellArr[0] === "number") live.swellSec = swellArr[0];
+    if (marData[v.id]?.tide) live.tide = marData[v.id].tide;
+    if (snowSoon && typeof live.reportedBaseIn !== "number" && typeof live.snotelIn !== "number" && typeof live.modelSnow7dIn !== "number") live.snowSoon = true;
     let score, label, period;
     if (!wxData[v.id] && wxGaveUp) {
       score = 0; label = "Conditions unavailable"; period = "No forecast";

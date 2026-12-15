@@ -7,6 +7,7 @@ const path = require('path');
 const crypto = require('crypto');
 const http2 = require('http2');   // APNs is HTTP/2-only; global fetch is HTTP/1.1
 const snow = require('./snow');
+const forecast = require('./forecast');
 
 const app = express();
 app.use(express.json({ limit: '16kb' }));
@@ -621,7 +622,9 @@ async function _proxyWeather(req, res, kind) {
           + `rain_sum,showers_sum,relative_humidity_2m_max,cloud_cover_max`
           + `&temperature_unit=fahrenheit&wind_speed_unit=mph&forecast_days=14&timezone=auto`
         : `https://marine-api.open-meteo.com/v1/marine?latitude=${latR}&longitude=${lonR}`
-          + `&daily=sea_surface_temperature_max&forecast_days=10&timezone=auto`;
+          + `&daily=wave_height_max,swell_wave_height_max,swell_wave_period_max,`
+          + `swell_wave_direction_dominant,sea_surface_temperature_max`
+          + `&forecast_days=7&timezone=auto`;
       await _omAcquire();
       let status, json;
       try {
@@ -657,6 +660,20 @@ app.get('/api/marine',  (req, res) => _proxyWeather(req, res, 'marine'));
 app.get('/api/snow', (req, res) => {
   const snap = snow.snapshot();
   res.json({ success: true, fetchedAt: snap.fetchedAt, coverage: snap.coverage, reports: snap.reports });
+});
+app.get('/api/forecast', (req, res) => {
+  const snap = forecast.snapshot();
+  if (!snap.fetchedAt) {
+    return res.status(503).json({ success: false, error: 'forecast not ready' });
+  }
+  const mountains = forecast.mountainCoverage(snow.snapshot().reports);
+  res.json({
+    success: true,
+    fetchedAt: snap.fetchedAt,
+    coverage: { ...snap.coverage, skiNeither: mountains.neither },
+    ski: snap.ski,
+    beach: snap.beach,
+  });
 });
 
 // ─── Strike-alert polling worker + APNS push delivery ───────────────────────
@@ -1064,13 +1081,25 @@ app.post('/api/waitlist', (req, res) => {
 
 // ─── Health check ─────────────────────────────────────────────────────────────
 app.get('/health', (req, res) => {
+  const snowSnap = snow.snapshot();
+  const fx = forecast.snapshot();
+  const mountains = forecast.mountainCoverage(snowSnap.reports);
   res.json({
     status: 'ok',
     uptime: process.uptime(),
     alerts: _alerts.size,
     wx_cache_size: _wxCache.size,
-    snow: snow.snapshot().coverage,
-    snow_fetched_at: snow.snapshot().fetchedAt,
+    // neither counts a mountain only when resort base, SNOTEL, and the
+    // Open-Meteo model are all missing. model is the Open-Meteo row count.
+    snow: { ...snowSnap.coverage, model: mountains.model, neither: mountains.neither },
+    snow_fetched_at: snowSnap.fetchedAt,
+    beaches: {
+      beaches: fx.coverage.beaches,
+      weather: fx.coverage.beachWeather,
+      marine: fx.coverage.beachMarine,
+      tides: fx.coverage.beachTides,
+    },
+    forecast_fetched_at: fx.fetchedAt,
     wx_inflight: _wxInflight.size,
     poll: _pollStats,
     apns: _apnsConfigured() ? 'configured' : 'unconfigured',
@@ -1206,6 +1235,7 @@ setTimeout(() => {
 app.listen(PORT, '127.0.0.1', () => {
   console.log(`[proxy] Peakly proxy listening on 127.0.0.1:${PORT}`);
   snow.start();
+  forecast.start();
 });
 
 // Persist wx cache every 5 minutes — survives pm2 restart (Open #23)
