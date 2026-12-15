@@ -14,7 +14,7 @@ if (typeof Sentry !== "undefined" && Sentry.init) {
 
 // Build stamp — bump in lockstep with sw.js CACHE_NAME on each ship.
 // Rendered in Profile footer so "what version am I on?" takes 1 second.
-const PEAKLY_BUILD = "20261215a";
+const PEAKLY_BUILD = "20261215b";
 
 // ─── Cloud sync (Supabase) — lazy-loaded ──────────────────────────────────────
 // Sync is "configured" when both URL + anon key are set. The Supabase JS lib
@@ -45,6 +45,35 @@ function _hasExistingSupabaseSession() {
 }
 function _hasMagicLinkCallbackInUrl() {
   return typeof window !== "undefined" && window.location.hash && window.location.hash.includes("access_token=");
+}
+
+// Confirmation and magic-link emails must never use the window's own origin.
+// A phone build used to send capacitor://localhost/, which is not a scheme
+// Mail can open, so Supabase fell back to the project Site URL (localhost:3000).
+const AUTH_WEB_REDIRECT = "https://j1mmychu.github.io/peakly/";
+const AUTH_APP_REDIRECT = "peakly://auth";
+function authEmailRedirect() {
+  if (typeof window !== "undefined" && window.Capacitor?.isNativePlatform?.()) return AUTH_APP_REDIRECT;
+  return AUTH_WEB_REDIRECT;
+}
+function authParamsFromUrl(url) {
+  if (!url || typeof url !== "string") return null;
+  const hashAt = url.indexOf("#");
+  const queryAt = url.indexOf("?");
+  const raw = hashAt >= 0 ? url.slice(hashAt + 1) : (queryAt >= 0 ? url.slice(queryAt + 1) : "");
+  if (!raw || !/access_token=|refresh_token=|\bcode=|error=/.test(raw)) return null;
+  const p = new URLSearchParams(raw);
+  const error = p.get("error_description") || p.get("error");
+  if (error) return { error };
+  const access_token = p.get("access_token");
+  const refresh_token = p.get("refresh_token");
+  const code = p.get("code");
+  if (!access_token && !code) return null;
+  return { access_token, refresh_token, code, type: p.get("type") || "" };
+}
+function authFragment(url) {
+  const hashAt = String(url || "").indexOf("#");
+  return hashAt >= 0 ? String(url).slice(hashAt + 1) : "";
 }
 
 // Lazy-load the Supabase JS UMD bundle. Returns a Promise that resolves to
@@ -105,6 +134,32 @@ function postOtpDirect(email, redirectTo) {
     } catch (e) { reject(e); }
   });
 }
+async function finishAuthFromUrl(url) {
+  const params = authParamsFromUrl(url);
+  if (!params) return null;
+  if (params.error) return params;
+  const client = await ensureSupabase();
+  if (!client) return { error: "Couldn't finish sign-in." };
+  try {
+    if (params.access_token && params.refresh_token) {
+      const { error } = await client.auth.setSession({
+        access_token: params.access_token,
+        refresh_token: params.refresh_token,
+      });
+      if (error) return { error: error.message || "Couldn't finish sign-in." };
+      return { ok: true, type: params.type };
+    }
+    if (params.code && client.auth.exchangeCodeForSession) {
+      const { error } = await client.auth.exchangeCodeForSession(params.code);
+      if (error) return { error: error.message || "Couldn't finish sign-in." };
+      return { ok: true, type: params.type };
+    }
+  } catch (e) {
+    return { error: e?.message || "Couldn't finish sign-in." };
+  }
+  return { error: "This confirmation link is missing a session." };
+}
+
 function friendlySignInError(raw) {
   const msg = String(raw || "");
   if (/load failed|failed to fetch|networkerror|network request failed|aborted|timeout|^network$/i.test(msg)) {
@@ -7381,9 +7436,7 @@ function useCloudSync() {
     if (!email || !email.includes("@")) return { ok: false, error: "Enter a valid email" };
     setStatus("syncing");
     try {
-      const redirectTo = (typeof window !== "undefined" && window.Capacitor?.isNativePlatform?.())
-        ? "capacitor://localhost/"
-        : (window.location.origin + (String(window.location.pathname || "").startsWith("/peakly") ? "/peakly/" : "/"));
+      const redirectTo = authEmailRedirect();
       // The library parses the magic-link return. Don't block the send on it.
       ensureSupabase().then(client => {
         if (!client || useCloudSync._authListenerAttached) return;
@@ -13056,6 +13109,33 @@ class ErrorBoundary extends React.Component {
 }
 
 // ─── app ──────────────────────────────────────────────────────────────────────
+function AuthConfirmSheet({ gate, onClose }) {
+  if (!gate) return null;
+  const native = typeof window !== "undefined" && window.Capacitor?.isNativePlatform?.();
+  const title = gate.error ? "Couldn't confirm" : (gate.done ? "You're confirmed" : "Confirming…");
+  const body = gate.error
+    ? "This link didn't finish. Open Peakly and request a new email from Profile."
+    : (gate.done
+      ? (native ? "Your account is signed in on this phone." : "Your account is ready. Open Peakly on your phone to use it there.")
+      : "Finishing the link from your email.");
+  return (
+    <div role="dialog" aria-label={title} style={{ position:"fixed", inset:0, zIndex:400, background:"rgba(0,0,0,0.45)", display:"flex", alignItems:"flex-end", justifyContent:"center" }}>
+      <div style={{ width:"100%", maxWidth:480, background:"#fff", borderRadius:"20px 20px 0 0", padding:"22px 20px calc(env(safe-area-inset-bottom, 0px) + 22px)", fontFamily:F }}>
+        <div style={{ fontSize:22, fontWeight:900, color:"#222", letterSpacing:"-0.03em" }}>{title}</div>
+        <div style={{ marginTop:8, fontSize:15, color:"#444", lineHeight:1.45 }}>{body}</div>
+        {gate.done && !gate.error && !native && gate.openUrl && (
+          <a href={gate.openUrl} style={{ display:"block", marginTop:16, textAlign:"center", background:"#0284c7", color:"#fff", fontWeight:800, fontFamily:F, textDecoration:"none", borderRadius:14, padding:"14px 16px", minHeight:48 }}>Open Peakly</a>
+        )}
+        {(gate.done || gate.error) && (
+          <button onClick={onClose} style={{ marginTop:10, width:"100%", background:"transparent", border:"none", color:"#717171", fontWeight:700, fontFamily:F, fontSize:15, padding:12, minHeight:44 }}>
+            {gate.done && !gate.error && !native ? "Continue in the browser" : "Close"}
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
 function App() {
   // Cloud sync — single instance lifted to App so Profile + Explore share state
   const cloudSync = useCloudSync();
@@ -14030,6 +14110,10 @@ function App() {
         if (!CapApp?.addListener) return;
         const handle = await CapApp.addListener("appUrlOpen", ({ url }) => {
           if (!url || url.indexOf("peakly://") !== 0) return;
+          if (authParamsFromUrl(url)) {
+            window.dispatchEvent(new CustomEvent("peakly-auth-callback", { detail: { url } }));
+            return;
+          }
           const id = (url.split("venue=")[1] || "").split("&")[0];
           if (!id) return;
           if (window.location.hash === `#venue-${id}`) {
@@ -14041,10 +14125,52 @@ function App() {
           window.location.hash = `#venue-${id}`;
         });
         remove = () => handle.remove();
+        if (CapApp.getLaunchUrl) {
+          const launched = await CapApp.getLaunchUrl();
+          if (launched?.url && authParamsFromUrl(launched.url)) {
+            window.dispatchEvent(new CustomEvent("peakly-auth-callback", { detail: { url: launched.url } }));
+          }
+        }
       } catch {}
     })();
     return () => { try { remove && remove(); } catch {} };
   // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const [authGate, setAuthGate] = useState(() => {
+    const href = typeof window !== "undefined" ? window.location.href : "";
+    const params = authParamsFromUrl(href);
+    if (!params) return null;
+    return {
+      pending: !params.error,
+      error: params.error || "",
+      done: !!params.error,
+      openUrl: AUTH_APP_REDIRECT + "#" + authFragment(href),
+    };
+  });
+  useEffect(() => {
+    let alive = true;
+    const apply = async (url) => {
+      const params = authParamsFromUrl(url);
+      if (!params) return;
+      const openUrl = AUTH_APP_REDIRECT + "#" + authFragment(url);
+      if (params.error) {
+        if (alive) setAuthGate({ pending: false, error: params.error, done: true, openUrl });
+        return;
+      }
+      if (alive) setAuthGate({ pending: true, error: "", done: false, openUrl });
+      const result = await finishAuthFromUrl(url);
+      if (!alive) return;
+      const failed = !!(result && result.error);
+      setAuthGate({ pending: false, error: failed ? result.error : "", done: !failed, openUrl });
+      if (!failed && window.location.hash.includes("access_token=")) {
+        try { history.replaceState(null, "", window.location.pathname + window.location.search); } catch {}
+      }
+    };
+    if (authParamsFromUrl(window.location.href)) apply(window.location.href);
+    const onDeep = (e) => { if (e?.detail?.url) apply(e.detail.url); };
+    window.addEventListener("peakly-auth-callback", onDeep);
+    return () => { alive = false; window.removeEventListener("peakly-auth-callback", onDeep); };
   }, []);
 
   // Handle shared-list deep link (?l=<slug>&r=<owner_id>)
@@ -14137,6 +14263,7 @@ function App() {
     return (
       <div className="pk-app" style={{ fontFamily:F }}>
         <div className="pk-shell">
+          <AuthConfirmSheet gate={authGate} onClose={() => setAuthGate(null)} />
           <SharedListView
             snapshot={sharedListView}
             listings={listings}
@@ -14155,6 +14282,7 @@ function App() {
   return (
     <div className="pk-app" style={{ fontFamily:F }}>
       <div className="pk-shell">
+        <AuthConfirmSheet gate={authGate} onClose={() => setAuthGate(null)} />
         {/* Toast — appears after a friend's list is imported via magic link */}
         {importToast && (
           <div className="bounce-in" style={{

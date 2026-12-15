@@ -408,23 +408,31 @@ app.post('/api/flights/batch', async (req, res) => {
 // Node does the same POST and the phone only talks to this proxy.
 const SUPABASE_URL = process.env.SUPABASE_URL || 'https://wsoqcfwkvvemtlddcgfc.supabase.co';
 const SUPABASE_ANON_KEY = process.env.SUPABASE_ANON_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Indzb3FjZndrdnZlbXRsZGRjZ2ZjIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzc5Mjk3ODQsImV4cCI6MjA5MzUwNTc4NH0.cgmOuuuYOTSmvHThPH3V6veSUn3u64kEFphgSrbYlVA';
+// Mail has to open this. capacitor://localhost and http://localhost:3000 do not.
+// The iOS app registers peakly:// (Info.plist). The live site is the fallback
+// and the only redirect a browser sign-in is allowed to use.
+const AUTH_WEB_REDIRECT = 'https://j1mmychu.github.io/peakly/';
+const AUTH_APP_REDIRECT = 'peakly://auth';
 const AUTH_REDIRECTS = new Set([
-  'capacitor://localhost/',
-  'capacitor://localhost/peakly/',
-  'https://j1mmychu.github.io/peakly/',
+  AUTH_APP_REDIRECT,
+  AUTH_WEB_REDIRECT,
   'https://peakly.app/',
   'https://www.peakly.app/',
-  'http://localhost:8000/',
-  'http://127.0.0.1:8000/',
 ]);
+function normalizeAuthRedirect(raw) {
+  const value = String(raw || '').trim();
+  if (AUTH_REDIRECTS.has(value)) return value;
+  return AUTH_WEB_REDIRECT;
+}
 app.post('/api/auth/otp', async (req, res) => {
   const email = String(req.body?.email || '').trim();
-  const redirectTo = String(req.body?.redirectTo || 'capacitor://localhost/');
+  const requested = String(req.body?.redirectTo || '');
+  const redirectTo = normalizeAuthRedirect(requested);
   if (!email.includes('@') || email.length < 5 || email.length > 200) {
     return res.status(400).json({ success: false, error: 'Enter a valid email' });
   }
-  if (!AUTH_REDIRECTS.has(redirectTo)) {
-    return res.status(400).json({ success: false, error: 'That return address is not allowed' });
+  if (redirectTo !== requested) {
+    console.log('[auth] replaced redirect with', redirectTo);
   }
   try {
     const r = await fetch(`${SUPABASE_URL}/auth/v1/otp`, {
