@@ -1,138 +1,157 @@
-# Peakly PM Report v242 — 2026-12-15 (LAUNCH DAY +58, App Review T+2, VPS Day 126)
+# Peakly PM Report v243 — 2026-12-16 (LAUNCH DAY +59, App Review T+3, VPS Day 127)
 
-**Status: 🔴 RED — VPS redeploy is now crash-prevention, not enhancement. proxy.js requires snow.js + forecast.js at startup. If pm2 ever restarts on the new codebase without those files, the proxy dies and takes weather, flights, and alerts with it. App Review is T+2 past the stated ski-season window. Christmas window is slipping.**
+**Status: 🔴 RED — VPS deploy is now Day 3 overdue. Snow/forecast scoring broken on live site. App Review T+3 past the ski window Jack stated. Christmas traffic starts Dec 20 — 4 days.**
 
-> **Stale prompt notice — Day 70:** Stored cron prompt says "182 venues, 12 categories, Peakly Pro $9/mo, Sentry DSN empty." Reality: **404 venues (134 skiing / 270 beach), 2 categories, Pro cut, Sentry live, BASE_PRICES 100%.** Jack: 2-minute fix in the Claude.ai interface. This notice stays in every report until it's fixed.
+> **Stale prompt notice — Day 71:** Stored cron prompt says "182 venues, 12 categories, Peakly Pro $9/mo, Sentry DSN empty." Reality: **404 venues (134 skiing / 270 beach), 2 categories, Pro cut, Sentry live, BASE_PRICES 100%.** Jack: 2-minute fix in the Claude.ai interface. This notice stays in every report until it's fixed.
 
 ---
 
-## Shipped Since Last Report (v241 → v242)
+## Shipped Since Last Report (v242 → v243)
 
 | Commit | What | Right call? |
 |--------|------|-------------|
-| `b7f7448` | PR #33 — Full Open-Meteo forecast coverage. Every ski venue gets labeled model depth + 7-day forecast. Every beach gets weather/waves/swell/water temp + NOAA tide where available. server/forecast.js (475 lines) + server/beach-venues.json (1622 lines). proxy.js now caches the bundle — scores from one request instead of hundreds. app.jsx +162 lines. | ✅ **Yes, right work. Wrong timing.** The forecast coverage is a genuine capability upgrade — bundled caching is better architecture than the per-venue fetch scatter. But it shipped to main before the VPS could receive it. The proxy now `require('./forecast')` at line 10 and the VPS doesn't have that file. This is the same pattern as PR #30 (snow.js). The repo is 4 PRs ahead of production. |
-| `8f01dea` | PR #32 — Fallback for phones still on the old proxy. | ✅ **Yes.** Defensive. Keeps the app working while the VPS catches up. |
+| `638f490` | PR #34 — Fix magic-link emails. Native iOS now uses `peakly://` return URL instead of `capacitor://localhost/` (which Mail can't open). Browser sign-in uses the live GitHub Pages URL. Proxy rewrites any rogue localhost address. +136 lines app.jsx, proxy.js updated. | ✅ **Yes, right call.** This was blocking magic-link auth on iOS. The sign-in flow was silently broken for anyone who tried on the TestFlight build — the confirmation email landed in their inbox with a link that opened nothing. This is a P0 for App Store. Ship it and deploy it. |
+| `163c94b` | Daily Content report (automated) | ✅ Routine |
+| `a5320ee` | Daily DevOps report (automated) | ✅ Routine |
 
-**24-hour assessment:** Jack is building fast. The decisions are right — forecast bundling, real snow reports, iOS sign-in fix, batch fares. The execution pattern is the problem: features land on main before the VPS catches up. The VPS is now a dependency bomb. The gap between repo and production is 4 PRs (PRs #29–#33) covering snow reports, forecast coverage, iOS sign-in, and batch fares. None of it is live for users.
+**24-hour assessment:** PR #34 is the most user-impacting fix of the week. Broken email auth means every user who tried to sign in and cloud-sync on iOS got a dead link. That's a silent trust killer. Good catch. Merged fast, deployed via GitHub Pages automatically. VPS piece of PR #34 (proxy.js rewrite logic) is in the 5-file deploy that's still sitting on Jack's desk.
 
 ---
 
-## Overnight Activity
+## Overnight Activity (Dec 15 → Dec 16)
 
-PR #33 merged Dec 14 at 21:38 PST. It's good work — NOAA tide data for US beach venues is a differentiator nobody else has. The bundled cache architecture (one request → all data) is the right call for performance.
+One PR merged. Zero VPS deploys. Zero App Review responses detected.
 
-The pattern to flag: proxy.js now has THREE external `require()` calls at startup:
-```js
-const snow = require('./snow');      // PR #30
-const forecast = require('./forecast');  // PR #33
-```
-
-Each PR that adds a server-side module without simultaneously deploying it widens the restart risk window. The VPS is operating normally right now because it's running the pre-PR-#29 codebase. But any event that triggers a pm2 restart (OOM kill, server reboot, Caddy chain restart) will start the NEW proxy.js — which will immediately crash looking for snow.js and forecast.js.
+The gap between GitHub Pages (up to date) and the VPS (3 PRs behind) keeps widening. The VPS is now carrying a proxy.js from before PR #34's proxy rewrite, which means the localhost→peakly:// URL correction isn't live server-side yet. iOS sign-in confirmation emails still redirecting to the old URL on the production backend.
 
 ---
 
 ## Bug Triage
 
-### 🔴 P0 — VPS deploy is now crash-prevention (5-file deploy required)
+### 🔴 P0-1 — VPS deploy: Day 3, now 5+ files required
 
-proxy.js (line 9-10) hard-requires snow.js and forecast.js at startup. The VPS does not have these files. The deploy command is now:
+proxy.js requires `./snow` and `./forecast` at startup (PR #30/33). Those files don't exist on the VPS. If pm2 restarts for any reason, the proxy dies and takes all scoring, weather, and flights with it. Additionally PR #34's proxy.js URL rewrite isn't live yet.
 
-```bash
-# From local machine (before SSH):
-scp server/proxy.js server/snow.js server/forecast.js \
-    server/beach-venues.json server/ski-venues.json \
-    root@198.199.80.21:/opt/peakly-proxy/
-
-# On VPS:
-ssh root@198.199.80.21
-cd /opt/peakly-proxy && pm2 restart peakly-proxy
-curl -s https://peakly-api.duckdns.org/health | python3 -m json.tool
+**Files required (minimum 5):**
+```
+server/proxy.js
+server/snow.js
+server/forecast.js
+server/ski-venues.json
+server/beach-venues.json
 ```
 
-Verify: `wx_cache_size` populates, snow/forecast endpoint returns data, no "Cannot find module" errors in pm2 logs. **~10 minutes.**
+**Time to fix:** 10 minutes. SCP + pm2 restart + `/health` verify. Jack-only task.
 
-### 🔴 P0 — App Review T+2, ski window status unknown
+**Consequence of continued delay:** The app is quietly serving ski venues without real snow depth (the whole point of PR #30/33). The Christmas ski traffic window opens in 4 days. Every user who opens the app between now and VPS deploy gets degraded data — they just don't know it.
 
-Submission `468d466e-ab22-4db5-bc51-d897a9bcfb8e` — Guideline 2.1. Stated deadline was Dec 13. Two states:
+### 🔴 P0-2 — iOS magic-link auth broken end-to-end (server-side piece not live)
 
-- **If Jack replied Dec 13:** Still in review. Christmas approval (~25% odds given holiday queue) is possible. No action needed except checking ASC status.
-- **If Jack has NOT replied:** Submission may be auto-closing or already closed. Opening ASC takes 60 seconds. `docs/APP_REVIEW_NOTES_SHORT.txt` is paste-ready. If it's still alive, reply NOW.
+PR #34 fixed the app.jsx side (redirects to `peakly://` on native). The proxy.js rewrite logic (corrects stale localhost URLs) is in the same PR but requires the VPS deploy. Until that lands, a user getting an old-cached email confirmation link still bounces to a dead URL.
 
-The Christmas ski traffic window (Dec 20–Jan 4) has a ~1-week review buffer. We are at Dec 15. It's tight but not impossible if the submission is still live.
+This is a dependency on P0-1. Same 10-minute fix. No separate action required.
 
-### 🟡 P1 — 32 stale remote branches
+### 🔴 P0-3 — App Review T+3: Christmas window at risk
 
-Growing by 2/day. No urgency but the signal is noise accumulation. Post-launch cleanup:
-```bash
-git branch -r | grep -E 'origin/(claude|cursor)/' | sed 's|origin/||' | xargs git push origin --delete
-```
-Scan the cursor/* branches before deleting — several had real code.
+Submission `468d466e-ab22-4db5-bc51-d897a9bcfb8e`. Guideline 2.1. The ski season rationale Jack stated was "December." We're Dec 16. Dec 20 is Christmas week. The App Store holiday review queue slows ~50% from Dec 23 through Jan 2.
 
-### ✅ Green (no action needed)
+If Jack hasn't replied to Apple's information request: paste `docs/APP_REVIEW_NOTES_SHORT.txt` into ASC today. If submission is closed: resubmit. Getting into the queue by Dec 17 is the last realistic shot at a pre-Christmas approval.
 
-- 404 venues, 0 dups, braces 5926/5926 ✅
-- BASE_PRICES 100%, AP_CONTINENT 100%, AIRPORT_COORDS 100% ✅
+### 🟡 P1 — Cache buster stale (20261215b, should be 20261216a)
+
+PR #33/34 merged via GitHub and bypassed the auto-push hook. Users cached before those merges are running old code. DevOps has the exact 3-line fix. Bundle this into the next manual code push.
+
+### ✅ Green
+
+- 404 venues, 0 dups, braces 5992/5992 ✅
+- BASE_PRICES 100% (all 167 venue APs covered) ✅
+- AP_CONTINENT + AIRPORT_COORDS 100% ✅
 - lateSeason 15 venues ✅
 - Sentry live ✅
 - GEAR_ITEMS 0 ✅
-- Build stamp `20261215a` current ✅
 
 ---
 
 ## Priority List — Top 3 Only
 
-### 1. SHIP — VPS 5-file deploy (Jack-only, 10 minutes, P0 crash-prevention)
+### 1. SHIP — VPS 5-file deploy (Jack-only, 10 min, today)
 
-This is not a "nice to have." The proxy will crash on its next restart without it. Everything built in PRs #29–#33 is dead to users until this lands. Run the scp + pm2 restart. Verify health endpoint.
+Do this first. It unblocks: real snow scoring live for Christmas traffic, PR #34's server-side auth fix, the cache buster bump (do it in the same session).
 
-**What goes live when you do this:**
-- Real resort snow reports (SNOTEL + MtnPowder)
-- Full 7-day forecast bundled per venue
-- NOAA tide data for US beach venues
-- Batch fare fetching (faster Explore load)
-- iOS sign-in via proxy (unblocks App Store usability)
+```bash
+# Local machine:
+scp server/proxy.js server/snow.js server/forecast.js \
+    server/ski-venues.json server/beach-venues.json \
+    root@198.199.80.21:/opt/peakly-proxy/
 
-### 2. SHIP — App Review: check ASC status NOW (Jack-only, 2 minutes)
+# VPS:
+ssh root@198.199.80.21
+cd /opt/peakly-proxy && pm2 restart peakly-proxy
+curl -s https://peakly-api.duckdns.org/health | python3 -m json.tool
+```
 
-Open App Store Connect. If submission `468d466e` is still awaiting reply: paste `docs/APP_REVIEW_NOTES_SHORT.txt`. If it's closed: resubmit with the existing build (bump is not required for a resubmit on the same binary). The Christmas window is at risk but not gone.
+Verify: `/health` shows `snow` and `forecast` keys. No "Cannot find module" in pm2 logs.
 
-### 3. DEFER — Everything else until P0s are cleared
+### 2. SHIP — Reply to App Review (Jack-only, 2 min, TODAY)
 
-Photos, venue adds, structured data, SRI hashes — all correct priorities. All wrong this week. The sequence is: VPS deploy → App Review reply → photos → Reddit. Don't skip.
+Open App Store Connect. Check submission `468d466e`. If alive: paste `docs/APP_REVIEW_NOTES_SHORT.txt`. If closed: resubmit same binary. Dec 16 is the last day with a realistic pre-Christmas approval window.
+
+### 3. SHIP — Bump cache buster to 20261216a (agent can do, 2 min)
+
+DevOps report has the exact 3-line fix. Bundle into the next commit that touches app.jsx/sw.js/index.html. The PR #34 app.jsx changes are live on GitHub Pages but users with old SW caches won't get them until the CACHE_NAME changes.
 
 ---
 
-## Explicit Product Decisions
+## Explicit Product Decisions This Report
 
-| Decision | Verdict | Reasoning |
-|----------|---------|-----------|
-| Add NOAA tide data for non-US beach venues | **DEFER** | Current US tide coverage is a differentiator. International tide APIs (CMEMS, etc.) require new server infrastructure. Wait until US feature is verified live post-VPS deploy. |
-| Stale branch cleanup (32 branches) | **DEFER until App Review clears** | Low-noise chore. Not worth the context switch during a live submission window. Schedule for the first week of January. |
-| JSON-LD structured data | **CUT until 500 users** | SEO is 94/100. App Store + Reddit drives the first 5K users, not search. Revisit in spring. |
-| Reopen Peakly Pro | **CUT** | <1K MAU. No revenue pressure. Table this until post-1K. |
-| Tags thin-coverage cleanup (225 venues at 2 tags) | **DEFER to January sprint** | Affects search/filter quality but users aren't hitting the filter wall at current scale. |
+| Item | Decision | Reasoning |
+|------|----------|-----------|
+| VPS deploy automation (git on server) | **SHIP: wire git-pull deploy before next server-side PR** | We're now doing 5-file manual SCPs. The next server-side PR makes it 6+. This is the last report that will say "10-minute fix" — complexity compounds. Before any more server/*.js code lands, wire git on the VPS: `git clone git@github.com:j1mmychu/peakly.git /opt/peakly-proxy-git`, update the deploy to `git pull && pm2 restart`. Cost: 20 minutes once. Payoff: every future PR auto-applies with a single SSH command. |
+| Stale branches (33 branches, growing by 2/day) | **DEFER to first week of January** | Noise, not risk. Don't touch during App Review. |
+| JSON-LD structured data | **CUT until 500 users** | SEO drives organic search. App Store + Reddit drives our first 5K. Zero evidence structured data is the constraint. |
+| Tags thin coverage (225 venues at ≤2 tags) | **DEFER to January** | Filter wall is not a problem at current scale. |
+| International tide data (CMEMS etc.) | **DEFER until US tide verified live** | The US NOAA tide differentiator isn't even deployed yet (blocked on P0-1). Don't add scope before the existing feature is live. |
+
+---
+
+## Features Rejected This Week
+
+| Feature | Reason |
+|---------|--------|
+| Peakly Pro revival | <1K MAU. No revenue pressure. Table it. |
+| H1 static fallback for SEO | SEO is 94/100. App Store + word-of-mouth is the growth lever, not search crawlability. |
+| Hotel booking in deal score | Still v2. Scope creep during a live App Review window is exactly how apps get rejected for unfinished features. |
 
 ---
 
 ## Success Criteria
 
-**90-day projection (Feb 2026):** 5K–8K users. What gets us to 8K, not 5K:
+**What defines success at 90 days (March 2027)?**
+- 5K users: Reddit launch + App Store approval, natural compounding
+- 8K users: Reddit launch + App Store approval + at least one earned media hit (ski blog, weather nerd tweet, etc.)
 
-1. **App Store live by Dec 20** — Christmas ski traffic is the highest-intent ski-search week of the year. Miss it and the next comparable window is MLK weekend in January (smaller). This window is slipping.
-2. **VPS deploy before the Reddit post** — the product's headline feature (real snow reports, full forecast) showing "no data" on launch day kills the upvote signal. Post nothing until VPS is current.
-3. **Photos on marquee venues** — the top 20 ski + 20 beach venues need real photos. Generic stock loses the scroll. This is the Reddit post's visual quality gate.
-4. **SEO at 95+** — structured data + h1 fix gets us there. 3–5% organic lift at scale. Worth doing in January, not now.
+**What has to be true for 8K, not 5K:**
+1. App Store live before Christmas (Dec 20 deadline). The ski season discovery window is Nov–Jan. Missing it costs 3 months of organic App Store traffic on "ski weekend" searches.
+2. Snow depth scoring live (VPS deploy) so the app actually delivers on its promise when the Christmas ski crowd arrives.
+3. At least one piece of earned distribution: a Reddit post in r/skiing or r/travel, a tweet from a ski influencer, or a mention in a weekend-sports newsletter.
+4. Magic-link auth working (PR #34 + VPS deploy) so users can sync across devices — the trust moment that converts a curiosity tap into a retained user.
 
-**The single metric that changes the trajectory:** App Store live before Dec 25. Everything else is multiplier, not inflection.
+**Current 90-day risk:** If the VPS stays un-deployed through Christmas week and App Review stays stuck, the app will have its first real traffic window (Christmas ski planners searching for weekend trips) with broken snow scoring and no App Store presence. That's the scenario where we land at 2K users, not 5K.
 
 ---
 
 ## One Product Risk Nobody Is Talking About
 
-**The 4-PR deployment gap is becoming a shipping pattern, not an exception.**
+**The repo is growing a silent server-side complexity tax.**
 
-PR #29, #30, #31, #32, #33 — five consecutive PRs shipped to main without a corresponding VPS deploy. The assumption baked into the development workflow is "the app has fallbacks everywhere, so shipping to main before VPS is fine." That's true until it isn't — and PR #33 just made it not fine. The fallback chain doesn't protect against a pm2 crash from a missing module at startup.
+In the last 2 weeks: snow.js (PR #30), forecast.js + ski/beach-venues.json (PR #33), proxy.js URL rewrite (PR #34) — over 2,500 lines of new server-side code, 5 new server files, all deployed via manual SCP to a hand-copied directory.
 
-The deeper risk: as the server-side grows (snow.js, forecast.js, beach-venues.json, ski-venues.json — 2,500+ lines of new server code shipped in 2 weeks), the VPS deploy becomes increasingly non-trivial. Right now it's a 5-file scp. After the next two server PRs it might be 7 files plus an npm install step. 
+The VPS was designed as a thin proxy (200-line proxy.js). It's becoming an application server. Each new module that lands on main without an automated deploy path creates a window where the live server and the repo diverge. Right now that window is 3 days. After the next server PR it'll be longer.
 
-The fix is structural: either (a) a deploy script that's always run after any server/* merge, or (b) the VPS becomes a git clone and `git pull && pm2 restart` is the full deploy. Option (b) is a 30-minute one-time setup. Worth doing before the server grows further.
+The risk isn't today — it's that by February, the VPS deploy SCP list will be 8 files, some with npm deps, and Jack will be doing this manually from whatever machine he happens to have open. One missed file on a rushed deploy and snow scoring silently breaks again, except now it's during peak traffic and there's no agent watching it at 4am.
+
+**The fix is wiring git on the VPS, today, not next month.** See decision above.
+
+---
+
+*PM v243 — automated run, 2026-12-16 UTC*
