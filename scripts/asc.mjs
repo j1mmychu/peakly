@@ -5,6 +5,8 @@
 //   node scripts/asc.mjs install-key
 //   node scripts/asc.mjs next-build [--require N]
 //   node scripts/asc.mjs set-listing
+//   node scripts/asc.mjs prune-dev-certs [--keep-serial HEX]
+//   node scripts/asc.mjs issue-dev-cert --csr FILE --out FILE
 //
 // Secrets (env): ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8, APPLE_TEAM_ID.
 // ASC_KEY_P8 is either the raw .p8 PEM (BEGIN/END lines kept) or the
@@ -193,6 +195,161 @@ async function listBuildNumbers(token, appId) {
   return nums;
 }
 
+// Apple Development certificates Xcode mints on an empty CI keychain.
+// DISTRIBUTION and every other type are intentionally absent.
+const CI_DEV_CERT_TYPES = new Set(["DEVELOPMENT", "IOS_DEVELOPMENT"]);
+
+export function normalizeSerial(value) {
+  if (value == null) return "";
+  const hex = String(value).replace(/^serial=/i, "").replace(/[^0-9a-f]/gi, "").toUpperCase();
+  if (!hex) return "";
+  return hex.replace(/^0+/, "") || "0";
+}
+
+function certLabel(cert) {
+  const attrs = cert?.attributes || {};
+  return `${attrs.name || ""} ${attrs.displayName || ""}`.trim();
+}
+
+export function isCiDevelopmentCertificate(cert) {
+  const type = String(cert?.attributes?.certificateType || "");
+  if (!CI_DEV_CERT_TYPES.has(type)) return false;
+  const label = certLabel(cert);
+  if (/storm peak/i.test(label)) return false;
+  if (/distribution/i.test(label)) return false;
+  return /created via api/i.test(label);
+}
+
+// none: no serial was requested. match: it is a CI development cert we may reuse.
+// absent: not on the account. protected: the serial belongs to something we must not touch.
+export function keepSerialStatus(certificates, keepSerial) {
+  const want = normalizeSerial(keepSerial);
+  if (!want) return "none";
+  const hit = (certificates || []).find((cert) => normalizeSerial(cert?.attributes?.serialNumber) === want);
+  if (!hit) return "absent";
+  if (!isCiDevelopmentCertificate(hit)) return "protected";
+  return "match";
+}
+
+export function certsToRevoke(certificates, keepSerial) {
+  const status = keepSerialStatus(certificates, keepSerial);
+  if (status === "protected") return [];
+  const keep = status === "match" ? normalizeSerial(keepSerial) : "";
+  const out = [];
+  for (const cert of certificates || []) {
+    if (!cert?.id) continue;
+    if (!isCiDevelopmentCertificate(cert)) continue;
+    if (keep && normalizeSerial(cert.attributes?.serialNumber) === keep) continue;
+    out.push(cert);
+  }
+  return out;
+}
+
+function assertRevocable(cert) {
+  if (!isCiDevelopmentCertificate(cert)) {
+    const type = cert?.attributes?.certificateType || "?";
+    throw new Error(`Refusing to revoke ${type} certificate "${certLabel(cert)}"`);
+  }
+}
+
+function describeCert(cert) {
+  const attrs = cert?.attributes || {};
+  return [
+    attrs.certificateType || "?",
+    `name=${attrs.name || ""}`,
+    `display=${attrs.displayName || ""}`,
+    `serial=${normalizeSerial(attrs.serialNumber) || "?"}`,
+    `expires=${attrs.expirationDate || "?"}`,
+  ].join(" ");
+}
+
+function argValue(flag) {
+  const i = process.argv.indexOf(flag);
+  if (i === -1 || !process.argv[i + 1]) throw new Error(`Missing ${flag}`);
+  return process.argv[i + 1];
+}
+
+async function listCertificates(token) {
+  const query = new URLSearchParams();
+  query.set("limit", "200");
+  query.set("fields[certificates]", "certificateType,name,displayName,serialNumber,expirationDate,platform");
+  return getAll(token, `/v1/certificates?${query.toString()}`);
+}
+
+async function cmdPruneDevCerts() {
+  const keepSerial = process.argv.includes("--keep-serial") ? argValue("--keep-serial") : "";
+  const { token } = credentials();
+  const certificates = await listCertificates(token);
+  const status = keepSerialStatus(certificates, keepSerial);
+  if (status === "protected") {
+    throw new Error(
+      `Serial ${normalizeSerial(keepSerial)} is not a "Created via API" development certificate. Refusing to revoke or replace it.`
+    );
+  }
+  const revoke = certsToRevoke(certificates, keepSerial);
+  const distribution = certificates.filter((cert) => /DISTRIBUTION/i.test(cert?.attributes?.certificateType || ""));
+  console.error(`Certificates on the account: ${certificates.length}. Distribution left untouched: ${distribution.length}.`);
+  const revokeIds = new Set(revoke.map((cert) => cert.id));
+  for (const cert of certificates) {
+    const action = revokeIds.has(cert.id) ? "revoke" : "keep";
+    console.error(`  ${action}  ${describeCert(cert)}`);
+  }
+  for (const cert of revoke) {
+    assertRevocable(cert);
+    try {
+      await api(token, `/v1/certificates/${encodeURIComponent(cert.id)}`, { method: "DELETE" });
+      console.error(`Revoked development certificate ${cert.id} (${certLabel(cert)})`);
+    } catch (err) {
+      if (err.status === 404) {
+        console.error(`Already revoked ${cert.id}`);
+        continue;
+      }
+      throw err;
+    }
+  }
+  const importIdentity = status === "match" ? "yes" : "no";
+  process.stdout.write(`import=${importIdentity}\nrevoked=${revoke.length}\nmatched=${status}\n`);
+}
+
+async function cmdIssueDevCert() {
+  const csrPath = argValue("--csr");
+  const outPath = argValue("--out");
+  const csr = fs.readFileSync(csrPath);
+  if (!csr.includes("BEGIN CERTIFICATE REQUEST") && !csr.includes("BEGIN NEW CERTIFICATE REQUEST")) {
+    throw new Error("CSR is not a PEM certificate request");
+  }
+  const { token } = credentials();
+  const created = await api(token, "/v1/certificates", {
+    method: "POST",
+    body: {
+      data: {
+        type: "certificates",
+        attributes: {
+          certificateType: "DEVELOPMENT",
+          csrContent: csr.toString("base64"),
+        },
+      },
+    },
+  });
+  const derB64 = created?.data?.attributes?.certificateContent;
+  if (!derB64) throw new Error("App Store Connect did not return a development certificate");
+  const raw = Buffer.from(derB64, "base64");
+  if (!raw.length) throw new Error("App Store Connect returned an empty development certificate");
+  let pem;
+  if (raw.includes("BEGIN CERTIFICATE")) {
+    pem = raw.toString("utf8");
+    if (!pem.endsWith("\n")) pem += "\n";
+  } else {
+    const pemBody = raw.toString("base64").match(/.{1,64}/g);
+    if (!pemBody) throw new Error("App Store Connect returned a development certificate that could not be encoded");
+    pem = `-----BEGIN CERTIFICATE-----\n${pemBody.join("\n")}\n-----END CERTIFICATE-----\n`;
+  }
+  const serial = normalizeSerial(new crypto.X509Certificate(pem).serialNumber);
+  fs.writeFileSync(outPath, pem, { mode: 0o600 });
+  console.error(`Issued one Apple Development certificate serial ${serial}`);
+  process.stdout.write(`${serial}\n`);
+}
+
 export function chooseBuildNumber(existing, requested) {
   const used = new Set(existing);
   if (requested != null && requested !== "") {
@@ -344,7 +501,60 @@ function selfTest() {
   if (banned.some((w) => src.includes(w))) {
     throw new Error("this script must not call the review-submission endpoint");
   }
+  if (/certificateType:\s*"DISTRIBUTION"/.test(src)) {
+    throw new Error("this script must not create a distribution certificate");
+  }
+  assertCertPlan();
+  const sh = fs.readFileSync(path.join(ROOT, "scripts/ci-testflight.sh"), "utf8");
+  if (!sh.includes("prune-dev-certs") || !sh.includes("issue-dev-cert")) {
+    throw new Error("ci-testflight.sh must reuse one development identity and prune leftovers");
+  }
+  const yml = fs.readFileSync(path.join(ROOT, ".github/workflows/testflight.yml"), "utf8");
+  if (!yml.includes("actions/cache/restore@v4") || !yml.includes("build/ci-signing")) {
+    throw new Error("TestFlight workflow must cache the development identity");
+  }
+  if (!yml.includes("actions: write")) {
+    throw new Error("TestFlight workflow needs actions: write so it can save the identity cache");
+  }
   console.log(`self-test ok. notes ${loadNotes().length} characters.`);
+}
+
+function cert(type, name, displayName, serial, id = "ID") {
+  return { id, attributes: { certificateType: type, name, displayName, serialNumber: serial } };
+}
+
+function assertCertPlan() {
+  if (normalizeSerial("serial=0A:B-c") !== "ABC") throw new Error("serial normalize");
+  if (normalizeSerial("0000") !== "0") throw new Error("serial zero");
+  if (normalizeSerial("") !== "") throw new Error("empty serial");
+  const distribution = cert("DISTRIBUTION", "Storm Peak Capital LLC", "Distribution Managed", "AAA1", "dist");
+  const distributionNamedApi = cert("DISTRIBUTION", "Created via API", "Created via API", "AAA2", "dist2");
+  const iosDistribution = cert("IOS_DISTRIBUTION", "Storm Peak Capital LLC Distribution Managed", "Created via API", "AAA3", "dist3");
+  const developerId = cert("DEVELOPER_ID_APPLICATION", "Created via API", "Created via API", "AAA4", "devid");
+  const macDev = cert("MAC_APP_DEVELOPMENT", "Created via API", "Created via API", "AAA5", "mac");
+  const personal = cert("DEVELOPMENT", "Apple Development: Jack Ciluzzi (D56F6F959R)", "Jack Ciluzzi", "BBB1", "jack");
+  const ciOld = cert("DEVELOPMENT", "Apple Development: Created via API (D56F6F959R)", "Created via API", "serial=0cc:01", "ci-old");
+  const ciKeep = cert("IOS_DEVELOPMENT", "Created via API", "Created via API", "DD01", "ci-keep");
+  const stormNamedDev = cert("DEVELOPMENT", "Storm Peak Capital LLC", "Created via API", "EEE1", "storm-dev");
+  const noId = { attributes: { certificateType: "DEVELOPMENT", name: "Created via API", displayName: "Created via API", serialNumber: "FFF1" } };
+  const all = [distribution, distributionNamedApi, iosDistribution, developerId, macDev, personal, ciOld, ciKeep, stormNamedDev, noId];
+  const revoked = certsToRevoke(all, "dd:01");
+  const ids = revoked.map((c) => c.id).sort();
+  if (ids.join(",") !== "ci-old") {
+    throw new Error(`expected to revoke only the other CI development cert, got ${ids.join(",") || "(none)"}`);
+  }
+  const wiped = certsToRevoke(all, "").map((c) => c.id).sort();
+  if (wiped.join(",") !== "ci-keep,ci-old") {
+    throw new Error(`expected to revoke both CI development certs, got ${wiped.join(",") || "(none)"}`);
+  }
+  if (keepSerialStatus(all, "AAA1") !== "protected") throw new Error("distribution serial must be protected");
+  if (keepSerialStatus(all, "BBB1") !== "protected") throw new Error("personal development cert must be protected");
+  if (keepSerialStatus(all, "nope") !== "absent") throw new Error("missing serial");
+  if (keepSerialStatus(all, "") !== "none") throw new Error("empty keep serial");
+  if (keepSerialStatus(all, "0DD01") !== "match") throw new Error("keep serial should match ignoring punctuation and leading zeros");
+  if (certsToRevoke([distribution, personal, stormNamedDev, noId], "").length !== 0) {
+    throw new Error("protected certificates must never be revoked");
+  }
 }
 
 const cmd = process.argv[2];
@@ -354,10 +564,12 @@ const table = {
   "install-key": cmdInstallKey,
   "next-build": cmdNextBuild,
   "set-listing": cmdSetListing,
+  "prune-dev-certs": cmdPruneDevCerts,
+  "issue-dev-cert": cmdIssueDevCert,
 };
 
 if (!table[cmd]) {
-  console.error("usage: node scripts/asc.mjs self-test|check-notes|install-key|next-build|set-listing");
+  console.error("usage: node scripts/asc.mjs self-test|check-notes|install-key|next-build|set-listing|prune-dev-certs|issue-dev-cert");
   process.exit(2);
 }
 Promise.resolve(table[cmd]()).catch((err) => {
