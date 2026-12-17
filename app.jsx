@@ -14,7 +14,7 @@ if (typeof Sentry !== "undefined" && Sentry.init) {
 
 // Build stamp — bump in lockstep with sw.js CACHE_NAME on each ship.
 // Rendered in Profile footer so "what version am I on?" takes 1 second.
-const PEAKLY_BUILD = "20261217a";
+const PEAKLY_BUILD = "20261217b";
 
 // ─── Cloud sync (Supabase) — lazy-loaded ──────────────────────────────────────
 // Sync is "configured" when both URL + anon key are set. The Supabase JS lib
@@ -5237,8 +5237,15 @@ function _flightCacheRead(origin, dest, departDate, returnDate) {
     const k = _flightCacheKey(origin, dest, departDate, returnDate);
     const raw = localStorage.getItem(k);
     if (!raw) return null;
-    const { data, ts } = JSON.parse(raw);
-    const age = Date.now() - ts;
+    const parsed = JSON.parse(raw);
+    const age = Date.now() - (parsed.ts || 0);
+    // A confirmed miss (`data: { SEA: {} }`) is cached so the next paint does
+    // not sit on a spinner or hit the network again for the same weekend.
+    if (parsed.miss === true) {
+      if (!(age >= 0) || age > FLIGHT_CACHE_TTL) { localStorage.removeItem(k); return null; }
+      return { miss: true, fresh: true, data: null };
+    }
+    const data = parsed.data;
     if (!data || age > FLIGHT_CACHE_MAX_AGE) { localStorage.removeItem(k); return null; }
     // A fare cached under this weekend's key must still be that exact trip.
     if (!fareMatchesWindow(data, departDate, returnDate)) { localStorage.removeItem(k); return null; }
@@ -5254,7 +5261,7 @@ function readCachedFareMap(homeAirport, homeAirport2, departDate, returnDate) {
     for (const v of VENUES) {
       if (byAp[v.ap]) continue;
       const hit = _flightCacheRead(origin, v.ap, departDate, returnDate);
-      if (!hit) continue;
+      if (!hit || hit.miss) continue;
       byAp[v.ap] = hit.data;
     }
   }
@@ -5268,6 +5275,13 @@ function _flightCacheSet(origin, dest, data, departDate, returnDate) {
     if (!fareMatchesWindow(data, departDate, returnDate)) return;
     localStorage.setItem(_flightCacheKey(origin, dest, departDate, returnDate), JSON.stringify({ data, ts: Date.now() }));
   } catch {} // ignore QuotaExceededError
+}
+
+function _flightCacheSetMiss(origin, dest, departDate, returnDate) {
+  try {
+    if (!isoDay(departDate) || !isoDay(returnDate)) return;
+    localStorage.setItem(_flightCacheKey(origin, dest, departDate, returnDate), JSON.stringify({ miss: true, ts: Date.now() }));
+  } catch {}
 }
 
 function _flightCacheCleanup() {
@@ -5292,12 +5306,13 @@ _flightCacheCleanup();
 // hitting the same (lat,lon) trigger 1 upstream Open-Meteo call instead of N.
 // Falls back to direct Open-Meteo if proxy is down or returns non-success.
 // 4s timeout — proxy should respond <100ms on cache hit, ~2s on miss.
+// priority low so a fare batch on the same host is not stuck behind weather.
 async function _tryProxyWx(kind, lat, lon) {
   try {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 4000);
     const url = `${FLIGHT_PROXY}/api/${kind}?lat=${lat}&lon=${lon}`;
-    const r = await fetch(url, { signal: controller.signal });
+    const r = await fetch(url, { signal: controller.signal, priority: "low" });
     clearTimeout(timer);
     if (!r.ok) return null;
     const json = await r.json();
@@ -6205,25 +6220,6 @@ function _flightRelease() {
   else { _flightSem.count = Math.max(0, _flightSem.count - 1); }
 }
 
-// Returns price number or null — caller falls back to BASE_PRICES estimate
-// Includes 1 fast retry on failure. Checks localStorage cache (15-min TTL)
-// before hitting the API.
-//
-// Timeout tightened 5000ms→1500ms and retries 3→2 attempts with a flat 250ms
-// backoff (was up to 2400ms) on 2026-08-21 — a stalled request used to be
-// able to hold its semaphore slot for ~18.6s (5s×3 + 1.2s+2.4s backoff),
-// which is what "prices take forever" actually was: one slow route blocking
-// the 2 others behind it in the queue. The caller also now races the whole
-// priority fetch against a 2s deadline (see the price-fetch effect below),
-// so a single request is never allowed to hold up what's on screen — the
-// `~$X` BASE_PRICES estimate is already showing with zero network cost, and
-// live prices upgrade it in place whenever they land, fast or slow.
-//
-// When departDate is provided (YYYY-MM-DD), the proxy filters month-matrix to
-// entries on that exact depart and returns a single weekend-specific price —
-// answers "what does THIS Fri-Mon cost" instead of "cheapest fare anyone
-// found in the month." returnDate further constrains the round-trip.
-// Cache key includes departDate so different weekends don't share entries.
 // Nights between two YYYY-MM-DD dates. Date-only strings are UTC midnight,
 // so this does not shift with the phone's timezone.
 function fareNights(depart, ret) {
@@ -6277,6 +6273,120 @@ function confirmedFare(raw, depart, ret) {
   };
 }
 
+// Cheapest exact round trip inside one destination object, or null when the
+// object is empty / only holds a different trip. Null is a finished miss,
+// not "still loading".
+function readDestFare(destData, depart, ret) {
+  if (!destData || typeof destData !== "object") return null;
+  let best = null;
+  for (const d of Object.values(destData)) {
+    if (!d || typeof d !== "object") continue;
+    if (typeof d.price !== "number" || !(d.price > 0)) continue;
+    const hit = confirmedFare({
+      price: d.price,
+      departDate: d.depart_date || d.departDate || null,
+      returnDate: d.return_date || d.returnDate || null,
+      foundAt: typeof d.found_at === "string" ? d.found_at : (typeof d.foundAt === "string" ? d.foundAt : null),
+      exact: d.exact,
+    }, depart, ret);
+    if (hit && (!best || hit.price < best.price)) best = hit;
+  }
+  return best;
+}
+
+// { state: "fare", fare } | { state: "miss", settled } | { state: "error" }
+// `data: { SEA: {} }` is a miss. settled:false means the proxy gave up on a
+// timeout and the miss must not be cached as "no flight exists".
+function classifyFlightResponse(json, destination, depart, ret) {
+  if (!json || json.success !== true || !json.data || typeof json.data !== "object") {
+    return { state: "error" };
+  }
+  const settled = json.settled !== false;
+  if (!Object.prototype.hasOwnProperty.call(json.data, destination)) {
+    return { state: "miss", settled };
+  }
+  const fare = readDestFare(json.data[destination], depart, ret);
+  if (!fare) return { state: "miss", settled };
+  return { state: "fare", fare, settled: true };
+}
+
+function classifyBatchResponse(json, depart, ret) {
+  if (!json || json.success !== true || !json.results || typeof json.results !== "object") {
+    return { state: "error", byDest: {} };
+  }
+  const byDest = {};
+  for (const ap of Object.keys(json.results)) {
+    const wrapped = json.results[ap];
+    if (!wrapped || wrapped.success !== true) {
+      byDest[ap] = { state: "error" };
+      continue;
+    }
+    byDest[ap] = classifyFlightResponse(wrapped, ap, depart, ret);
+  }
+  return { state: "ok", byDest };
+}
+
+// Persist a fare or a confirmed miss. Returns the fare to publish, or null.
+function rememberFareResult(origin, ap, row, depart, ret) {
+  if (!row || row.state === "error") return null;
+  if (row.state === "fare" && row.fare) {
+    _flightCacheSet(origin, ap, row.fare, depart, ret);
+    return row.fare;
+  }
+  if (row.state === "miss" && row.settled !== false) {
+    _flightCacheSetMiss(origin, ap, depart, ret);
+  }
+  return null;
+}
+
+// Resolves or rejects even when fetch() ignores AbortController (older
+// WKWebView). The underlying request is still aborted so it does not hold
+// the only connection to the proxy.
+function flightDeadline(promise, ms) {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error("timeout")), ms);
+    promise.then(
+      value => { clearTimeout(timer); resolve(value); },
+      err => { clearTimeout(timer); reject(err); }
+    );
+  });
+}
+
+const FLIGHT_BATCH_BUDGET_MS = 4200;
+const FLIGHT_LOADING_CAP_MS = 4500;
+
+async function postFlightBatch(origin, destinations, departDate, returnDate, timeoutMs) {
+  const ms = timeoutMs || FLIGHT_BATCH_BUDGET_MS;
+  if (!origin || !destinations || !destinations.length) return { status: "error", byDest: {} };
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), ms);
+  try {
+    const r = await flightDeadline(fetch(`${FLIGHT_PROXY}/api/flights/batch`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        origin,
+        destinations,
+        depart_date: departDate,
+        return_date: returnDate,
+      }),
+      signal: ctrl.signal,
+      priority: "high",
+    }), ms);
+    if (r.status === 404) return { status: "missing", byDest: {} };
+    if (!r.ok) return { status: "error", byDest: {} };
+    const json = await r.json();
+    const classified = classifyBatchResponse(json, departDate, returnDate);
+    if (classified.state !== "ok") return { status: "error", byDest: {} };
+    _flightApiStatus = "live";
+    return { status: "ok", byDest: classified.byDest };
+  } catch {
+    return { status: "error", byDest: {} };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 // A numeric budget only applies to a confirmed fare. An estimate or a
 // different-date quote cannot honestly pass "under $400".
 function priceWithinCap(flight, priceMax) {
@@ -6300,67 +6410,60 @@ function flightSearchDates(listing) {
   };
 }
 
+const _flightInflight = new Map();
+
+async function queryOneFare(origin, destination, departDate, returnDate, opts) {
+  const ms = (opts && opts.timeoutMs) || 2000;
+  const immediate = !!(opts && opts.immediate);
+  if (!immediate) await _flightAcquire();
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), ms);
+  try {
+    const url = `${FLIGHT_PROXY}/api/flights`
+      + `?origin=${encodeURIComponent(origin)}`
+      + `&destination=${encodeURIComponent(destination)}`
+      + `&depart_date=${encodeURIComponent(departDate)}`
+      + `&return_date=${encodeURIComponent(returnDate)}`;
+    const r = await flightDeadline(fetch(url, { signal: controller.signal, priority: "high" }), ms);
+    if (!r.ok) { _flightApiStatus = "down"; return null; }
+    const json = await r.json();
+    const classified = classifyFlightResponse(json, destination, departDate, returnDate);
+    if (classified.state === "error") { _flightApiStatus = "down"; return null; }
+    _flightApiStatus = "live";
+    if (classified.state === "fare") {
+      _flightCacheSet(origin, destination, classified.fare, departDate, returnDate);
+      return classified.fare;
+    }
+    // Empty `data: { SEA: {} }` is a finished check. Remember it so the
+    // card settles on "Check flights" instead of asking again.
+    if (classified.settled !== false) _flightCacheSetMiss(origin, destination, departDate, returnDate);
+    return { miss: true };
+  } catch (err) {
+    _flightApiStatus = "down";
+    return null;
+  } finally {
+    clearTimeout(timeout);
+    if (!immediate) _flightRelease();
+  }
+}
+
+// A fare, `{ miss: true }` when the proxy confirmed there is no exact round
+// trip, or null when the request failed. Misses are cached. One try, ~2s.
 async function fetchTravelpayoutsPrice(origin, destination, departDate, returnDate, opts) {
   const cached = _flightCacheRead(origin, destination, departDate, returnDate);
-  if (cached && cached.fresh) return cached.data;
+  if (cached && cached.fresh) return cached.miss ? { miss: true } : cached.data;
 
   // Only the requested depart/return pair. A cheaper fare on another date is
   // not this trip, so it is not cached under this key and not returned.
   if (!isoDay(departDate) || !isoDay(returnDate)) return null;
-  const dates = (opts && opts.dates && opts.dates.length)
-    ? opts.dates.filter(d => isoDay(d) === isoDay(departDate))
-    : [departDate];
+  const key = _flightCacheKey(origin, destination, departDate, returnDate);
+  const existing = _flightInflight.get(key);
+  if (existing) return existing;
 
-  async function queryOnce(date) {
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), (opts && opts.timeoutMs) || 2500);
-    try {
-      let url = `${FLIGHT_PROXY}/api/flights`
-        + `?origin=${encodeURIComponent(origin)}`
-        + `&destination=${encodeURIComponent(destination)}`;
-      if (date) url += `&depart_date=${encodeURIComponent(date)}`;
-      if (returnDate) url += `&return_date=${encodeURIComponent(returnDate)}`;
-      const r = await fetch(url, { signal: controller.signal });
-      if (!r.ok) { _flightApiStatus = "down"; return null; }
-      const json = await r.json();
-      if (!json.success) { _flightApiStatus = "down"; return null; }
-      _flightApiStatus = "live";
-      const destData = json.data?.[destination];
-      if (!destData) return null;
-      let best = null;
-      for (const d of Object.values(destData)) {
-        if (!d || typeof d.price !== "number" || !(d.price > 0)) continue;
-        const hit = confirmedFare({
-          price: d.price,
-          departDate: d.depart_date || null,
-          returnDate: d.return_date || null,
-          foundAt: typeof d.found_at === "string" ? d.found_at : null,
-          exact: d.exact,
-        }, date, returnDate);
-        if (hit && (!best || hit.price < best.price)) best = hit;
-      }
-      return best;
-    } catch (err) {
-      _flightApiStatus = "down";
-      return null;
-    } finally {
-      clearTimeout(timeout);
-    }
-  }
-
-  await _flightAcquire();
-  try {
-    for (const date of dates) {
-      const result = await queryOnce(date);
-      if (result && fareMatchesWindow(result, departDate, returnDate)) {
-        _flightCacheSet(origin, destination, result, departDate, returnDate);
-        return result;
-      }
-    }
-    return null;
-  } finally {
-    _flightRelease();
-  }
+  const job = queryOneFare(origin, destination, departDate, returnDate, opts)
+    .finally(() => { _flightInflight.delete(key); });
+  _flightInflight.set(key, job);
+  return job;
 }
 const BASE_PRICES = {
   // existing
@@ -13220,7 +13323,7 @@ function App() {
   });
   // True only while the background fare refresh is still walking the catalog.
   // Cards do not wait on it: they already show a cached fare or the estimate.
-  const [flightsLoading, setFlightsLoading] = useState(true);
+  const [flightsLoading, setFlightsLoading] = useState(false);
   // Default ≤6hr flight: aligns "spontaneous weekend" with realistic flight
   // times. Globe-spanning results from a "this weekend" app defeat the brand
   // promise. Power users override via the chip's × button or Clear all.
@@ -13564,9 +13667,19 @@ function App() {
     return () => clearInterval(interval);
   }, [fetchInitialWeather]);
 
-  // Prices are already on the card (cache or ~$ estimate). This only upgrades
-  // them. One try, 4s abort, 6 at a time, and results are applied in batches
-  // so a slow Travelpayouts round cannot hold a spinner or flood the WebView.
+  // Prices are already on the card (cache or ~$ estimate). One batch for the
+  // nearest airports, one retry if that request dies, then the spinner ends.
+  // Walking the rest of the catalog 12-at-a-time kept "Loading live prices…"
+  // up past 10s on a phone, and an aborted batch threw away empty misses
+  // (`data: { SEA: {} }`) instead of settling them to Check flights.
+  const fareBatchBusy = useRef(false);
+  const fareGaveUp = useRef(new Set());
+  const fareEpoch = useRef(0);
+  useEffect(() => {
+    fareEpoch.current += 1;
+    fareGaveUp.current = new Set();
+  }, [profile.homeAirport, profile.homeAirport2, tripWindow, tripStart, tripEnd]);
+
   useEffect(() => {
     let alive = true;
     if (!profile.homeAirport) {
@@ -13574,128 +13687,103 @@ function App() {
       setFlightsLoading(false);
       return;
     }
+    const origin = profile.homeAirport;
     const apToVenues = {};
     VENUES.forEach(v => {
       if (!apToVenues[v.ap]) apToVenues[v.ap] = [];
       apToVenues[v.ap].push(v.id);
     });
-    const origins = [profile.homeAirport || "JFK"];
-    if (profile.homeAirport2) origins.push(profile.homeAirport2);
     const win = selectedWindow(tripWindow, tripStart, tripEnd);
     const departDate = win.start;
     const returnDate = win.end;
-    setDuffelPrices(readCachedFareMap(profile.homeAirport, profile.homeAirport2, departDate, returnDate));
+    setDuffelPrices(readCachedFareMap(origin, profile.homeAirport2, departDate, returnDate));
     setFlightsLoading(true);
+    const cap = setTimeout(() => { if (alive) setFlightsLoading(false); }, FLIGHT_LOADING_CAP_MS);
 
-    const apPrices = {};
-    const buffered = {};
-    let flushHandle = null;
-    const flush = () => {
-      if (flushHandle) { clearTimeout(flushHandle); flushHandle = null; }
-      if (!alive) return;
-      const add = { ...buffered };
-      Object.keys(buffered).forEach(k => { delete buffered[k]; });
-      if (Object.keys(add).length === 0) return;
-      setDuffelPrices(prev => ({ ...prev, ...add }));
-    };
-    const publish = (ap, data) => {
-      if (!alive) return;
-      (apToVenues[ap] || []).forEach(id => { buffered[id] = data; });
-      if (!flushHandle) flushHandle = setTimeout(flush, 400);
-    };
-    const quote = (ap, origin) => {
-      if (NO_SCHEDULED_AIRPORTS.has(ap)) return Promise.resolve();
-      return fetchTravelpayoutsPrice(origin, ap, departDate, returnDate, { dates: [departDate] })
-        .then(result => {
-          if (!alive || result == null) return;
-          if (apPrices[ap] == null || result.price < apPrices[ap].price) {
-            apPrices[ap] = result;
-            publish(ap, result);
-          }
-        })
-        .catch(() => {});
-    };
-    const applyBatchBody = (body) => {
-      if (!body || !body.results) return;
-      for (const ap of Object.keys(body.results)) {
-        const wrapped = body.results[ap];
-        const destData = wrapped?.data?.[ap];
-        if (!destData) continue;
-        let result = null;
-        for (const d of Object.values(destData)) {
-          if (!d || typeof d.price !== "number" || !(d.price > 0)) continue;
-          const hit = confirmedFare({
-            price: d.price,
-            departDate: d.depart_date || null,
-            returnDate: d.return_date || null,
-            foundAt: typeof d.found_at === "string" ? d.found_at : null,
-            exact: d.exact,
-          }, departDate, returnDate);
-          if (hit && (!result || hit.price < result.price)) result = hit;
+    const publishFare = (ap, fare) => {
+      if (!alive || !fare || fare.miss || fare.price == null) return;
+      const ids = apToVenues[ap] || [];
+      if (!ids.length) return;
+      setDuffelPrices(prev => {
+        const next = { ...prev };
+        let changed = false;
+        for (const id of ids) {
+          const cur = next[id];
+          if (cur && typeof cur.price === "number" && cur.price <= fare.price && fareMatchesWindow(cur, departDate, returnDate)) continue;
+          next[id] = fare;
+          changed = true;
         }
-        if (!result) continue;
-        _flightCacheSet(origins[0], ap, result, departDate, returnDate);
-        if (apPrices[ap] == null || result.price < apPrices[ap].price) {
-          apPrices[ap] = result;
-          publish(ap, result);
-        }
+        return changed ? next : prev;
+      });
+    };
+    const applyByDest = (byDest, fareOrigin) => {
+      for (const ap of Object.keys(byDest)) {
+        const fare = rememberFareResult(fareOrigin, ap, byDest[ap], departDate, returnDate);
+        if (fare) publishFare(ap, fare);
       }
-      flush();
-    };
-    const quoteBatch = async (aps) => {
-      if (!aps.length) return false;
-      const ctrl = new AbortController();
-      const timer = setTimeout(() => ctrl.abort(), 4500);
-      try {
-        const r = await fetch(`${FLIGHT_PROXY}/api/flights/batch`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ origin: origins[0], destinations: aps, depart_date: departDate, return_date: returnDate }),
-          signal: ctrl.signal,
-        });
-        if (r.status === 404) return false;
-        if (!r.ok) return false;
-        const json = await r.json();
-        if (!json?.success) return false;
-        _flightApiStatus = "live";
-        applyBatchBody(json);
-        return true;
-      } catch {
-        return false;
-      } finally { clearTimeout(timer); }
     };
 
     const ranked = Object.keys(apToVenues)
       .filter(ap => !NO_SCHEDULED_AIRPORTS.has(ap))
-      .sort((a, b) => (flightHours(origins[0], a) ?? 99) - (flightHours(origins[0], b) ?? 99));
+      .sort((a, b) => (flightHours(origin, a) ?? 99) - (flightHours(origin, b) ?? 99));
     const priorityAps = ranked.slice(0, 12);
-    const remainingAps = ranked.slice(12);
-    const done = setTimeout(() => { if (alive) setFlightsLoading(false); }, 5000);
+
     (async () => {
-      const batched = await quoteBatch(priorityAps);
+      let status = await postFlightBatch(origin, priorityAps, departDate, returnDate, FLIGHT_BATCH_BUDGET_MS);
       if (!alive) return;
-      if (!batched) {
-        await Promise.allSettled(priorityAps.map(ap => Promise.all(origins.map(origin => quote(ap, origin)))));
-      }
-      if (!alive) return;
-      flush();
-      for (let i = 0; i < remainingAps.length; i += 12) {
-        const slice = remainingAps.slice(i, i + 12);
-        const ok = await quoteBatch(slice);
-        if (!ok) await Promise.allSettled(slice.map(ap => Promise.all(origins.map(origin => quote(ap, origin)))));
+      if (status.status === "ok") applyByDest(status.byDest, origin);
+      else if (status.status === "missing") {
+        // Proxy without /api/flights/batch. One short try each, no retry loop.
+        await Promise.allSettled(priorityAps.map(async ap => {
+          const result = await fetchTravelpayoutsPrice(origin, ap, departDate, returnDate, { timeoutMs: 2000, immediate: true });
+          if (result && result.price != null && !result.miss) publishFare(ap, result);
+        }));
+      } else {
+        await new Promise(r => setTimeout(r, 200));
         if (!alive) return;
-        flush();
+        status = await postFlightBatch(origin, priorityAps, departDate, returnDate, 2200);
+        if (alive && status.status === "ok") applyByDest(status.byDest, origin);
       }
-      if (!alive) return;
-      flush();
-      setFlightsLoading(false);
+      if (alive) setFlightsLoading(false);
+      if (!alive || !profile.homeAirport2) return;
+      const second = await postFlightBatch(profile.homeAirport2, priorityAps, departDate, returnDate, FLIGHT_BATCH_BUDGET_MS);
+      if (!alive || second.status !== "ok") return;
+      applyByDest(second.byDest, profile.homeAirport2);
     })();
     return () => {
       alive = false;
-      clearTimeout(done);
-      if (flushHandle) clearTimeout(flushHandle);
+      clearTimeout(cap);
     };
   }, [profile.homeAirport, profile.homeAirport2, tripWindow, tripStart, tripEnd]);
+
+  // The open resort does not wait behind the catalog batch. One request,
+  // two seconds, then Check flights if there is no exact fare.
+  useEffect(() => {
+    const venue = detailVenue;
+    const origin = profile.homeAirport;
+    if (!venue || !origin || !venue.ap || NO_SCHEDULED_AIRPORTS.has(venue.ap)) return;
+    const win = selectedWindow(tripWindow, tripStart, tripEnd);
+    if (!win.start || !win.end) return;
+    const cached = _flightCacheRead(origin, venue.ap, win.start, win.end);
+    if (cached && cached.fresh) return;
+    let alive = true;
+    fetchTravelpayoutsPrice(origin, venue.ap, win.start, win.end, { timeoutMs: 2000, immediate: true })
+      .then(result => {
+        if (!alive || !result || result.miss || result.price == null) return;
+        setDuffelPrices(prev => {
+          const next = { ...prev };
+          let changed = false;
+          for (const v of VENUES) {
+            if (v.ap !== venue.ap) continue;
+            next[v.id] = result;
+            changed = true;
+          }
+          return changed ? next : prev;
+        });
+      })
+      .catch(() => {});
+    return () => { alive = false; };
+  }, [detailVenue, profile.homeAirport, tripWindow, tripStart, tripEnd]);
 
   useEffect(() => {
     let alive = true;
@@ -13875,6 +13963,54 @@ function App() {
   }), [wxData, marData, duffelPrices, profile.homeAirport, profile.homeAirport2, scoreDayIndex, flightsLoading, wxGaveUp, tripWindow, tripStart, tripEnd, snowById, snowSoon]);
 
   const firingCount = React.useMemo(() => listings.filter(l => l.conditionScore >= 90).length, [listings]);
+
+  // After scores exist, price the airports actually on screen. One batch,
+  // skipped when that route is already cached (hit or confirmed miss).
+  // This effect has to sit below `listings` — the dependency array is read
+  // during render.
+  useEffect(() => {
+    const origin = profile.homeAirport;
+    if (!origin || fareBatchBusy.current || fareGaveUp.current.size >= 24) return;
+    const win = selectedWindow(tripWindow, tripStart, tripEnd);
+    if (!win.start || !win.end) return;
+    const ranked = [...listings].sort((a, b) =>
+      (b.weekendRank ?? b.weekendScore ?? 0) - (a.weekendRank ?? a.weekendScore ?? 0));
+    const need = [];
+    const seen = new Set();
+    for (const l of ranked) {
+      if (!l.ap || seen.has(l.ap) || NO_SCHEDULED_AIRPORTS.has(l.ap)) continue;
+      if (fareGaveUp.current.has(l.ap)) continue;
+      seen.add(l.ap);
+      if (_flightCacheRead(origin, l.ap, win.start, win.end)?.fresh) continue;
+      need.push(l.ap);
+      if (need.length >= 12 || fareGaveUp.current.size + need.length >= 24) break;
+    }
+    if (!need.length) return;
+    const epoch = fareEpoch.current;
+    need.forEach(ap => fareGaveUp.current.add(ap));
+    fareBatchBusy.current = true;
+    postFlightBatch(origin, need, win.start, win.end, FLIGHT_BATCH_BUDGET_MS).then(status => {
+      fareBatchBusy.current = false;
+      if (epoch !== fareEpoch.current) return;
+      if (status.status !== "ok") return;
+      setDuffelPrices(prev => {
+        const next = { ...prev };
+        let changed = false;
+        for (const ap of Object.keys(status.byDest)) {
+          const fare = rememberFareResult(origin, ap, status.byDest[ap], win.start, win.end);
+          if (!fare) continue;
+          for (const v of VENUES) {
+            if (v.ap !== ap) continue;
+            const cur = next[v.id];
+            if (cur && typeof cur.price === "number" && cur.price <= fare.price && fareMatchesWindow(cur, win.start, win.end)) continue;
+            next[v.id] = fare;
+            changed = true;
+          }
+        }
+        return changed ? next : prev;
+      });
+    });
+  }, [listings, profile.homeAirport, tripWindow, tripStart, tripEnd]);
 
   // ─── home-screen widget feed (iOS native only) ───────────────────────────
   // The widget runs in its own process and cannot read localStorage, so we
@@ -14435,7 +14571,7 @@ function App() {
 
         {detailVenue && (
           <VenueDetailSheet
-            listing={detailVenue}
+            listing={listings.find(l => l.id === detailVenue.id) || detailVenue}
             rawWx={wxData[detailVenue.id]}
             rawMar={marData[detailVenue.id]}
             wishlists={wishlistIds}

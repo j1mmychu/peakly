@@ -1,0 +1,209 @@
+'use strict';
+
+// Flight lookup with a hard time budget.
+//
+// Travelpayouts calendar + month-matrix are cached data, usually well under a
+// second, but a slow or hung upstream used to sit on an 8s socket timeout.
+// A batch of 12 airports at concurrency 6 was two of those waves — up to 16s
+// — and the phone aborted before any fare, including the fast empty misses,
+// could be applied. Each lookup now settles inside `upstreamMs`. A batch
+// settles inside `batchDeadlineMs` even if a lookup ignores its own timer.
+
+const IATA_RE = /^[A-Z]{3}$/;
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+function callWithTimeout(fn, ms) {
+  return new Promise(resolve => {
+    let done = false;
+    const finish = (value) => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      resolve(value);
+    };
+    const timer = setTimeout(() => finish({ entries: [], timedOut: true }), ms);
+    Promise.resolve()
+      .then(fn)
+      .then(entries => finish({
+        entries: Array.isArray(entries) ? entries : [],
+        timedOut: false,
+      }))
+      .catch(() => finish({ entries: [], timedOut: true }));
+  });
+}
+
+function emptyBody(destination, depart_date, return_date, settled) {
+  const dated = !!(depart_date && return_date);
+  return {
+    success: true,
+    data: { [destination]: {} },
+    mode: dated ? 'specific' : 'undated',
+    requested: { depart_date: depart_date || null, return_date: return_date || null },
+    settled: !!settled,
+  };
+}
+
+function createFareService(opts) {
+  const selectExactFare = opts.selectExactFare;
+  const fetchCalendar = opts.fetchCalendar;
+  const fetchMatrix = opts.fetchMatrix;
+  const upstreamMs = opts.upstreamMs || 1600;
+  const now = opts.now || Date.now;
+  const hitTtlMs = opts.hitTtlMs != null ? opts.hitTtlMs : 30 * 60 * 1000;
+  const missTtlMs = opts.missTtlMs != null ? opts.missTtlMs : 15 * 60 * 1000;
+  // A timeout is "we could not check", not "there is no fare". Short TTL so
+  // the next open can try again without hammering a sick upstream.
+  const timeoutTtlMs = opts.timeoutTtlMs != null ? opts.timeoutTtlMs : 60 * 1000;
+  const batchConcurrency = opts.batchConcurrency || 6;
+  const batchDeadlineMs = opts.batchDeadlineMs || 3800;
+  const cache = new Map();
+  const inflight = new Map();
+
+  function cacheGet(key) {
+    const hit = cache.get(key);
+    if (!hit) return null;
+    if (now() - hit.ts >= hit.ttl) {
+      cache.delete(key);
+      return null;
+    }
+    return hit.body;
+  }
+
+  function cacheSet(key, body, kind) {
+    const ttl = kind === 'hit' ? hitTtlMs : kind === 'miss' ? missTtlMs : timeoutTtlMs;
+    if (cache.size > 4000) {
+      const oldest = cache.keys().next().value;
+      if (oldest) cache.delete(oldest);
+    }
+    cache.set(key, { ts: now(), body, ttl });
+  }
+
+  async function lookupFare(originRaw, destinationRaw, depart_date, return_date) {
+    const origin = String(originRaw || '').toUpperCase();
+    const destination = String(destinationRaw || '').toUpperCase();
+    if (!IATA_RE.test(origin) || !IATA_RE.test(destination)) {
+      return { status: 400, body: { success: false, error: 'origin and destination must be 3-letter IATA codes' }, cache: 'error' };
+    }
+    if (depart_date && !DATE_RE.test(depart_date)) {
+      return { status: 400, body: { success: false, error: 'depart_date must be YYYY-MM-DD' }, cache: 'error' };
+    }
+    if (return_date && !DATE_RE.test(return_date)) {
+      return { status: 400, body: { success: false, error: 'return_date must be YYYY-MM-DD' }, cache: 'error' };
+    }
+
+    const fareKey = `${origin}|${destination}|${depart_date || ''}|${return_date || ''}`;
+    const cached = cacheGet(fareKey);
+    if (cached) return { status: 200, body: cached, cache: 'hit' };
+
+    const pending = inflight.get(fareKey);
+    if (pending) return pending;
+
+    const job = computeFare(origin, destination, depart_date, return_date, fareKey)
+      .finally(() => { inflight.delete(fareKey); });
+    inflight.set(fareKey, job);
+    return job;
+  }
+
+  async function computeFare(origin, destination, depart_date, return_date, fareKey) {
+    if (!depart_date || !return_date) {
+      const body = emptyBody(destination, depart_date, return_date, true);
+      cacheSet(fareKey, body, 'miss');
+      return { status: 200, body, cache: 'miss' };
+    }
+
+    const month = depart_date.slice(0, 7);
+    const [cal, matrix] = await Promise.all([
+      callWithTimeout(() => fetchCalendar(origin, destination, month), upstreamMs),
+      callWithTimeout(() => fetchMatrix(origin, destination, month), upstreamMs),
+    ]);
+    const timedOut = !!(cal.timedOut || matrix.timedOut);
+    const exact = selectExactFare([...(cal.entries || []), ...(matrix.entries || [])], depart_date, return_date);
+
+    if (!exact) {
+      // Both sources answered and neither had this exact round trip.
+      // A timeout is not that answer — don't pin it for the long miss TTL.
+      const body = emptyBody(destination, depart_date, return_date, !timedOut);
+      cacheSet(fareKey, body, timedOut ? 'timeout' : 'miss');
+      return { status: 200, body, cache: timedOut ? 'timeout' : 'miss' };
+    }
+
+    const dateKey = depart_date.slice(0, 7);
+    const body = {
+      success: true,
+      data: { [destination]: { [dateKey]: {
+        price: exact.price,
+        depart_date: exact.depart_date,
+        return_date: exact.return_date,
+        found_at: exact.found_at,
+        exact: true,
+      } } },
+      mode: 'specific',
+      source: exact.source,
+      settled: true,
+    };
+    cacheSet(fareKey, body, 'hit');
+    return { status: 200, body, cache: 'miss' };
+  }
+
+  async function lookupBatch({ origin, destinations, depart_date, return_date }) {
+    const from = String(origin || '').toUpperCase();
+    const dests = [];
+    const seen = new Set();
+    const list = Array.isArray(destinations) ? destinations.slice(0, 12) : [];
+    for (const raw of list) {
+      const destination = String(raw || '').toUpperCase();
+      if (!IATA_RE.test(destination) || seen.has(destination)) continue;
+      seen.add(destination);
+      dests.push(destination);
+    }
+    if (!IATA_RE.test(from) || dests.length === 0) {
+      return { status: 400, body: { success: false, error: 'origin and destinations required' } };
+    }
+
+    const results = {};
+    let cursor = 0;
+    const worker = async () => {
+      while (cursor < dests.length) {
+        const destination = dests[cursor++];
+        const out = await lookupFare(from, destination, depart_date || '', return_date || '');
+        results[destination] = out.body;
+      }
+    };
+    const n = Math.min(batchConcurrency, dests.length);
+    let timer;
+    await new Promise(resolve => {
+      let pending = n;
+      timer = setTimeout(resolve, batchDeadlineMs);
+      for (let i = 0; i < n; i++) {
+        worker().then(() => {
+          pending -= 1;
+          if (pending === 0) {
+            clearTimeout(timer);
+            resolve();
+          }
+        }, () => {
+          pending -= 1;
+          if (pending === 0) {
+            clearTimeout(timer);
+            resolve();
+          }
+        });
+      }
+    });
+    clearTimeout(timer);
+
+    for (const destination of dests) {
+      if (!results[destination]) {
+        // The lookup is still running. Hand the phone an empty body so it
+        // can leave the loading state. settled:false means "don't remember
+        // this as a real miss" — the in-flight lookup will cache the truth.
+        results[destination] = emptyBody(destination, depart_date || '', return_date || '', false);
+      }
+    }
+    return { status: 200, body: { success: true, results } };
+  }
+
+  return { lookupFare, lookupBatch, cache, inflight };
+}
+
+module.exports = { createFareService, callWithTimeout, emptyBody };
