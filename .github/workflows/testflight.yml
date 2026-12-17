@@ -3,6 +3,11 @@
 # selected build. Signing uses an App Store Connect API key
 # (no Mac, no certificates checked into the repo).
 #
+# The archive is development-signed. Export cloud-signs with the existing
+# distribution certificate and does not replace it. One Apple Development
+# identity is cached under build/ci-signing so later runs do not mint a
+# new "Created via API" certificate. Leftover ones of that name are revoked.
+#
 # Secrets: ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8, APPLE_TEAM_ID.
 # ASC_KEY_P8 is the .p8 PEM or base64 of that file. See docs/PHONE_ONLY_RELEASE.md.
 name: TestFlight
@@ -21,6 +26,7 @@ concurrency:
 
 permissions:
   contents: read
+  actions: write
 
 jobs:
   upload:
@@ -77,11 +83,26 @@ jobs:
           grep -q "platform :ios, '15.0'" ios/App/Podfile
           test -f ios/App/App.xcworkspace/contents.xcworkspacedata
 
+      - name: Restore the reused development identity
+        uses: actions/cache/restore@v4
+        with:
+          path: build/ci-signing
+          key: peakly-ios-dev-identity-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            peakly-ios-dev-identity-
+
       - name: Archive, export, and upload to TestFlight
         env:
           KEY_PATH: ${{ steps.prep.outputs.key_path }}
           BUILD_NUMBER: ${{ steps.prep.outputs.number }}
         run: bash scripts/ci-testflight.sh
+
+      - name: Save the reused development identity
+        if: always() && hashFiles('build/ci-signing/identity.p12') != ''
+        uses: actions/cache/save@v4
+        with:
+          path: build/ci-signing
+          key: peakly-ios-dev-identity-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: Keep the IPA for a week
         if: success()
