@@ -21,21 +21,41 @@ function extractFunction(name) {
   throw new Error(`unbalanced function ${name}`);
 }
 
+const store = new Map();
 const sandbox = {
   console,
   Date,
   Math,
   encodeURIComponent,
+  Object,
+  setTimeout,
+  clearTimeout,
+  localStorage: {
+    getItem: (k) => (store.has(k) ? store.get(k) : null),
+    setItem: (k, v) => { store.set(k, String(v)); },
+    removeItem: (k) => { store.delete(k); },
+  },
 };
 vm.createContext(sandbox);
 vm.runInContext([
   'const TP_MARKER = "710303";',
+  'const FLIGHT_CACHE_TTL = 15 * 60 * 1000;',
+  'const FLIGHT_CACHE_MAX_AGE = 24 * 60 * 60 * 1000;',
   extractFunction('localISODate'),
   extractFunction('addDaysISO'),
   extractFunction('fareNights'),
   extractFunction('isoDay'),
   extractFunction('fareMatchesWindow'),
   extractFunction('confirmedFare'),
+  extractFunction('readDestFare'),
+  extractFunction('classifyFlightResponse'),
+  extractFunction('classifyBatchResponse'),
+  extractFunction('rememberFareResult'),
+  extractFunction('_flightCacheKey'),
+  extractFunction('_flightCacheRead'),
+  extractFunction('_flightCacheSet'),
+  extractFunction('_flightCacheSetMiss'),
+  extractFunction('flightDeadline'),
   extractFunction('getFlightDate'),
   extractFunction('buildFlightUrl'),
   extractFunction('flightCtaLabel'),
@@ -44,6 +64,8 @@ vm.runInContext([
 
 const {
   fareMatchesWindow, confirmedFare, buildFlightUrl, flightCtaLabel, priceWithinCap, addDaysISO,
+  readDestFare, classifyFlightResponse, classifyBatchResponse, rememberFareResult,
+  _flightCacheRead, _flightCacheSetMiss, flightDeadline,
 } = sandbox;
 
 test('the $207 different-weekend fare is not shown for Fri–Mon', () => {
@@ -111,4 +133,77 @@ test('the app no longer invents a trip price', () => {
   assert.equal(src.includes('Math.random() * 800'), false);
   assert.equal(src.includes('found_at || new Date()'), false);
   assert.match(src, /function flightCtaLabel/);
+  assert.equal(src.includes('remainingAps'), false);
+});
+
+test('an empty destination object is a finished miss, not a loading fare', () => {
+  const miss = classifyFlightResponse({
+    success: true,
+    data: { SEA: {} },
+    mode: 'specific',
+    settled: true,
+    requested: { depart_date: '2026-12-18', return_date: '2026-12-21' },
+  }, 'SEA', '2026-12-18', '2026-12-21');
+  assert.equal(miss.state, 'miss');
+  assert.equal(miss.settled, true);
+  assert.equal(readDestFare({}, '2026-12-18', '2026-12-21'), null);
+  assert.equal(flightCtaLabel({ live: false, price: 364 }), 'Check flights');
+});
+
+test('an exact batch hit is the only price kept', () => {
+  const json = {
+    success: true,
+    results: {
+      SEA: {
+        success: true,
+        settled: true,
+        data: { SEA: { '2026-12': {
+          price: 442, depart_date: '2026-12-18', return_date: '2026-12-21', exact: true, found_at: null,
+        } } },
+      },
+      DEN: {
+        success: true,
+        settled: true,
+        data: { DEN: {} },
+      },
+      SLC: {
+        success: true,
+        settled: true,
+        data: { SLC: { '2026-12': {
+          price: 207, depart_date: '2026-12-24', return_date: '2026-12-27', exact: false,
+        } } },
+      },
+    },
+  };
+  const batch = classifyBatchResponse(json, '2026-12-18', '2026-12-21');
+  assert.equal(batch.state, 'ok');
+  assert.equal(batch.byDest.SEA.state, 'fare');
+  assert.equal(batch.byDest.SEA.fare.price, 442);
+  assert.equal(batch.byDest.DEN.state, 'miss');
+  assert.equal(batch.byDest.SLC.state, 'miss');
+  const fare = rememberFareResult('LAX', 'SEA', batch.byDest.SEA, '2026-12-18', '2026-12-21');
+  assert.equal(fare.price, 442);
+  assert.equal(rememberFareResult('LAX', 'DEN', batch.byDest.DEN, '2026-12-18', '2026-12-21'), null);
+  const cachedMiss = _flightCacheRead('LAX', 'DEN', '2026-12-18', '2026-12-21');
+  assert.equal(cachedMiss.miss, true);
+  assert.equal(cachedMiss.fresh, true);
+  const cachedHit = _flightCacheRead('LAX', 'SEA', '2026-12-18', '2026-12-21');
+  assert.equal(cachedHit.data.price, 442);
+  assert.equal(cachedHit.fresh, true);
+});
+
+test('a timeout miss is not remembered as "no flight"', () => {
+  store.clear();
+  const row = { state: 'miss', settled: false };
+  assert.equal(rememberFareResult('LAX', 'SEA', row, '2026-12-18', '2026-12-21'), null);
+  assert.equal(_flightCacheRead('LAX', 'SEA', '2026-12-18', '2026-12-21'), null);
+  _flightCacheSetMiss('LAX', 'BOS', '2026-12-18', '2026-12-21');
+  assert.equal(_flightCacheRead('LAX', 'BOS', '2026-12-18', '2026-12-21').miss, true);
+});
+
+test('a hung fetch settles on the client deadline', async () => {
+  const t0 = Date.now();
+  await assert.rejects(flightDeadline(new Promise(() => {}), 80), /timeout/);
+  const elapsed = Date.now() - t0;
+  assert.ok(elapsed < 400, `deadline took ${elapsed}ms`);
 });

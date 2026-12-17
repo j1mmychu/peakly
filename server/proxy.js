@@ -9,6 +9,7 @@ const http2 = require('http2');   // APNs is HTTP/2-only; global fetch is HTTP/1
 const snow = require('./snow');
 const forecast = require('./forecast');
 const { selectExactFare } = require('./fare-policy');
+const { createFareService } = require('./fare-lookup');
 
 const app = express();
 app.use(express.json({ limit: '16kb' }));
@@ -83,11 +84,14 @@ setInterval(() => {
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
-/** Fetch JSON from a URL over HTTPS, returns parsed object or throws. */
-function fetchJson(url) {
+/** Fetch JSON from a URL over HTTPS, returns parsed object or throws.
+ *  timeoutMs defaults to 8s for weather. Fare lookups pass a much shorter
+ *  budget so a hung Travelpayouts socket cannot hold a batch open. */
+function fetchJson(url, timeoutMs) {
+  const ms = Number(timeoutMs) > 0 ? Number(timeoutMs) : 8000;
   return new Promise((resolve, reject) => {
     const req = https.get(url, (res) => {
-      res.setTimeout(8000, () => { req.destroy(); reject(new Error('Response body timeout')); });
+      res.setTimeout(ms, () => { req.destroy(); reject(new Error('Response body timeout')); });
       let body = '';
       res.on('data', chunk => { body += chunk; });
       res.on('end', () => {
@@ -98,26 +102,17 @@ function fetchJson(url) {
         }
       });
     });
-    req.setTimeout(8000, () => { req.destroy(); reject(new Error('Request timeout')); });
+    req.setTimeout(ms, () => { req.destroy(); reject(new Error('Request timeout')); });
     req.on('error', reject);
   });
 }
 
-/** Return YYYY-MM-01 for the current month (or next month if within 5 days of end). */
-function currentMonthParam() {
-  const now = new Date();
-  // If we're near end of month, prefer next month for better price availability
-  const daysLeft = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate() - now.getDate();
-  if (daysLeft < 5) {
-    const next = new Date(now.getFullYear(), now.getMonth() + 1, 1);
-    return `${next.getFullYear()}-${String(next.getMonth() + 1).padStart(2, '0')}-01`;
-  }
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-01`;
-}
-
 // ─── IATA validation ──────────────────────────────────────────────────────────
 const IATA_RE = /^[A-Z]{3}$/;
-const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+// One Travelpayouts call is usually <1s. 1.6s is the hard cap per source so
+// a batch of 12 at concurrency 6 (two waves) answers in about 3.5s, not 16s.
+const FARE_UPSTREAM_MS = 1600;
 
 // ─── GET /api/flights ─────────────────────────────────────────────────────────
 // Query params: origin (IATA), destination (IATA),
@@ -149,10 +144,10 @@ async function _fetchCalendarEntries(origin, destination, month) {
     + `&calendar_type=departure_date`
     + `&currency=usd`
     + `&token=${TOKEN}`;
-  try {
-    const { status, json } = await fetchJson(url);
-    if (status >= 400 || !json || !json.success || !json.data) return [];
-    return Object.entries(json.data)
+  const { status, json } = await fetchJson(url, FARE_UPSTREAM_MS);
+  if (status === 429 || status >= 500) throw new Error('upstream ' + status);
+  if (status >= 400 || !json || !json.success || !json.data) return [];
+  return Object.entries(json.data)
       .filter(([, e]) => e && typeof e.price === 'number' && e.price > 0)
       .map(([d, e]) => ({
         depart_date: d,
@@ -163,7 +158,6 @@ async function _fetchCalendarEntries(origin, destination, month) {
         found_at: null,
         source: 'calendar',
       }));
-  } catch { return []; }
 }
 
 async function _fetchMonthMatrixEntries(origin, destination, month) {
@@ -174,11 +168,11 @@ async function _fetchMonthMatrixEntries(origin, destination, month) {
     + `&show_to_affiliates=true`
     + `&currency=usd`
     + `&token=${TOKEN}`;
-  try {
-    const { status, json } = await fetchJson(url);
-    if (status >= 400 || !json || !json.success) return [];
-    // Upstream returns fare as `value`; normalize to `price`.
-    return (Array.isArray(json.data) ? json.data : [])
+  const { status, json } = await fetchJson(url, FARE_UPSTREAM_MS);
+  if (status === 429 || status >= 500) throw new Error('upstream ' + status);
+  if (status >= 400 || !json || !json.success) return [];
+  // Upstream returns fare as `value`; normalize to `price`.
+  return (Array.isArray(json.data) ? json.data : [])
       .map(e => ({ ...e, price: e.price ?? e.value }))
       .filter(e => typeof e.price === 'number' && e.price > 0 && e.depart_date)
       .map(e => ({
@@ -188,121 +182,52 @@ async function _fetchMonthMatrixEntries(origin, destination, month) {
         found_at: e.found_at || null,
         source: 'month-matrix',
       }));
-  } catch { return []; }
 }
 
-// Travelpayouts is ~1s even for an empty route, and every phone asks the
-// same Friday. Keep a successful answer for 30 minutes so the next request
-// is a memory read. Not deployed until the VPS copy of this file is restarted.
-const _fareCache = new Map();
-const FARE_TTL_MS = 30 * 60 * 1000;
-
-async function lookupFare(origin, destination, depart_date, return_date) {
-  if (!IATA_RE.test(origin || '') || !IATA_RE.test(destination || '')) {
-    return { status: 400, body: { success: false, error: 'origin and destination must be 3-letter IATA codes' } };
-  }
-  if (depart_date && !DATE_RE.test(depart_date)) {
-    return { status: 400, body: { success: false, error: 'depart_date must be YYYY-MM-DD' } };
-  }
-  if (return_date && !DATE_RE.test(return_date)) {
-    return { status: 400, body: { success: false, error: 'return_date must be YYYY-MM-DD' } };
-  }
-
-  const month = depart_date ? depart_date.slice(0, 7) : currentMonthParam().slice(0, 7);
-  const fareKey = `${origin}|${destination}|${depart_date || ""}|${return_date || ""}`;
-  const fareHit = _fareCache.get(fareKey);
-  if (fareHit && Date.now() - fareHit.ts < FARE_TTL_MS) {
-    return { status: 200, body: fareHit.body, cache: "hit" };
-  }
-
-  try {
-    // Always pull both caches in parallel — they index different fares and the
-    // union maximizes coverage.
-    const [calEntries, mmEntries] = await Promise.all([
-      _fetchCalendarEntries(origin, destination, month),
-      _fetchMonthMatrixEntries(origin, destination, `${month}-01`),
-    ]);
-    const all = [...calEntries, ...mmEntries];
-    const sendFare = (body) => {
-      if (body && body.success) {
-        if (_fareCache.size > 4000) {
-          const oldest = _fareCache.keys().next().value;
-          if (oldest) _fareCache.delete(oldest);
-        }
-        _fareCache.set(fareKey, { ts: Date.now(), body });
-      }
-      return { status: 200, body, cache: "miss" };
-    };
-
-    // Exact round trip only. A missing date, a one-way, or any other
-    // depart/return pair is an empty result — never a cheaper stand-in.
-    if (!depart_date || !return_date) {
-      return sendFare({
-        success: true,
-        data: { [destination]: {} },
-        mode: 'undated',
-        requested: { depart_date: depart_date || null, return_date: return_date || null },
-      });
-    }
-
-    const exact = selectExactFare(all, depart_date, return_date);
-    if (!exact) {
-      return sendFare({
-        success: true,
-        data: { [destination]: {} },
-        mode: 'specific',
-        requested: { depart_date, return_date },
-      });
-    }
-
-    const dateKey = depart_date.slice(0, 7);
-    return sendFare({
-      success: true,
-      data: { [destination]: { [dateKey]: {
-        price: exact.price,
-        depart_date: exact.depart_date,
-        return_date: exact.return_date,
-        found_at: exact.found_at,
-        exact: true,
-      }}},
-      mode: 'specific',
-      source: exact.source,
-    });
-  } catch (err) {
-    console.error('[/api/flights] error:', err.message);
-    return { status: 500, body: { success: false, error: err.message }, cache: "error" };
-  }
-}
+// Hits and confirmed misses stay cached so the next phone is a memory read.
+// A timeout is cached only briefly (see fare-lookup.js). In-flight calls for
+// the same route share one upstream pair, so a batch plus a detail-sheet
+// refetch does not double the Travelpayouts load.
+const fareService = createFareService({
+  selectExactFare,
+  upstreamMs: FARE_UPSTREAM_MS,
+  // 12 airports, 6 at a time, each source capped at FARE_UPSTREAM_MS:
+  // two waves ≈ 3.2s, and the deadline below will not wait past that.
+  batchConcurrency: 6,
+  batchDeadlineMs: 3800,
+  fetchCalendar: (origin, destination, month) => _fetchCalendarEntries(origin, destination, month),
+  fetchMatrix: (origin, destination, month) => _fetchMonthMatrixEntries(origin, destination, `${month}-01`),
+});
 
 app.get('/api/flights', async (req, res) => {
   const { origin, destination, depart_date, return_date } = req.query;
-  const out = await lookupFare(origin, destination, depart_date, return_date);
-  res.setHeader("x-peakly-cache", out.cache || "miss");
-  return res.status(out.status || 200).json(out.body);
+  try {
+    const out = await fareService.lookupFare(origin, destination, depart_date, return_date);
+    res.setHeader('x-peakly-cache', out.cache || 'miss');
+    return res.status(out.status || 200).json(out.body);
+  } catch (err) {
+    console.error('[/api/flights] error:', err.message);
+    return res.status(500).json({ success: false, error: err.message });
+  }
 });
 
 // One round trip for the airports on screen. Cellular pays the handshake
-// once instead of once per card. Upstream calls stay capped at 6.
+// once instead of once per card. Each destination settles inside
+// FARE_UPSTREAM_MS; the whole batch settles inside batchDeadlineMs even
+// when Travelpayouts hangs. An empty `data[dest]` is a finished miss.
 app.post('/api/flights/batch', async (req, res) => {
-  const origin = req.body?.origin;
-  const depart_date = req.body?.depart_date || "";
-  const return_date = req.body?.return_date || "";
-  const destinations = Array.isArray(req.body?.destinations) ? req.body.destinations.slice(0, 12) : [];
-  if (!IATA_RE.test(origin || '') || destinations.length === 0) {
-    return res.status(400).json({ success: false, error: 'origin and destinations required' });
+  try {
+    const out = await fareService.lookupBatch({
+      origin: req.body?.origin,
+      destinations: req.body?.destinations,
+      depart_date: req.body?.depart_date || '',
+      return_date: req.body?.return_date || '',
+    });
+    return res.status(out.status || 200).json(out.body);
+  } catch (err) {
+    console.error('[/api/flights/batch] error:', err.message);
+    return res.status(500).json({ success: false, error: err.message });
   }
-  const results = {};
-  let cursor = 0;
-  async function worker() {
-    while (cursor < destinations.length) {
-      const destination = destinations[cursor++];
-      if (!IATA_RE.test(destination || '')) continue;
-      const out = await lookupFare(origin, destination, depart_date, return_date);
-      results[destination] = out.body;
-    }
-  }
-  await Promise.all(Array.from({ length: Math.min(6, destinations.length) }, () => worker()));
-  return res.json({ success: true, results });
 });
 
 // Magic-link sign-up. The iOS WebView's fetch to Supabase dies with WebKit's

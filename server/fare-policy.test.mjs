@@ -67,13 +67,19 @@ test('missing dates never produce a fare', () => {
 
 test('proxy no longer serves nearest or month-cheapest fares as a price', () => {
   const src = fs.readFileSync(path.join(root, 'server/proxy.js'), 'utf8');
+  const lookup = fs.readFileSync(path.join(root, 'server/fare-lookup.js'), 'utf8');
   assert.match(src, /selectExactFare/);
+  assert.match(src, /createFareService/);
   assert.equal(src.includes("source: 'nearest'"), false);
   assert.equal(src.includes('requested_depart_date'), false);
+  assert.equal(lookup.includes("source: 'nearest'"), false);
+  assert.equal(lookup.includes('requested_depart_date'), false);
   const cal = src.slice(src.indexOf('function _fetchCalendarEntries'), src.indexOf('function _fetchMonthMatrixEntries'));
   assert.equal(cal.includes('new Date()'), false);
-  const lookupStart = src.indexOf('async function lookupFare');
-  const lookup = src.slice(lookupStart, src.indexOf("app.get('/api/flights'", lookupStart));
-  assert.equal(lookup.includes('new Date()'), false);
-  assert.equal(lookup.includes('byMonth'), false);
+  const computeStart = lookup.indexOf('async function computeFare');
+  const compute = lookup.slice(computeStart, lookup.indexOf('async function lookupBatch', computeStart));
+  assert.equal(compute.includes('new Date()'), false);
+  assert.equal(compute.includes('byMonth'), false);
+  assert.match(lookup, /batchDeadlineMs/);
+  assert.match(lookup, /settled/);
 });
