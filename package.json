@@ -22,6 +22,7 @@
     "cap:sync": "npx cap sync && node scripts/register-widget-plugin.mjs",
     "build:ios": "bash scripts/build-ios.sh",
     "build:web": "node scripts/build-web.mjs",
+    "test": "node --test server/fare-policy.test.mjs scripts/test-flight-prices.mjs",
     "smoke": "bash scripts/smoke-test.sh",
     "smoke:local": "bash scripts/smoke-test.sh --local"
   }

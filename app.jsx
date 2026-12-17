@@ -14,7 +14,7 @@ if (typeof Sentry !== "undefined" && Sentry.init) {
 
 // Build stamp — bump in lockstep with sw.js CACHE_NAME on each ship.
 // Rendered in Profile footer so "what version am I on?" takes 1 second.
-const PEAKLY_BUILD = "20261215b";
+const PEAKLY_BUILD = "20261217a";
 
 // ─── Cloud sync (Supabase) — lazy-loaded ──────────────────────────────────────
 // Sync is "configured" when both URL + anon key are set. The Supabase JS lib
@@ -5226,36 +5226,35 @@ _wxCacheCleanup();
 const FLIGHT_CACHE_TTL = 15 * 60 * 1000; // fresh window — skip the network
 const FLIGHT_CACHE_MAX_AGE = 24 * 60 * 60 * 1000; // show stale fares for a day, then refresh
 
-function _flightCacheKey(origin, dest, departDate) {
-  return departDate
-    ? `peakly_flights_${origin}_${dest}_${departDate}`
-    : `peakly_flights_${origin}_${dest}`;
+function _flightCacheKey(origin, dest, departDate, returnDate) {
+  return `peakly_flights_${origin}_${dest}_${departDate || ""}_${returnDate || ""}`;
 }
 
 // { data, fresh } or null. Stale entries still paint the card, then the
 // network replaces them. Fresh entries skip the request entirely.
-function _flightCacheRead(origin, dest, departDate) {
+function _flightCacheRead(origin, dest, departDate, returnDate) {
   try {
-    const k = _flightCacheKey(origin, dest, departDate);
+    const k = _flightCacheKey(origin, dest, departDate, returnDate);
     const raw = localStorage.getItem(k);
     if (!raw) return null;
     const { data, ts } = JSON.parse(raw);
     const age = Date.now() - ts;
     if (!data || age > FLIGHT_CACHE_MAX_AGE) { localStorage.removeItem(k); return null; }
+    // A fare cached under this weekend's key must still be that exact trip.
+    if (!fareMatchesWindow(data, departDate, returnDate)) { localStorage.removeItem(k); return null; }
     return { data, fresh: age < FLIGHT_CACHE_TTL };
   } catch { return null; }
 }
 
-function readCachedFareMap(homeAirport, homeAirport2) {
-  const departDate = upcomingFridayISO(new Date());
+function readCachedFareMap(homeAirport, homeAirport2, departDate, returnDate) {
   const origins = [homeAirport || "JFK"];
   if (homeAirport2) origins.push(homeAirport2);
   const byAp = {};
   for (const origin of origins) {
     for (const v of VENUES) {
       if (byAp[v.ap]) continue;
-      const hit = _flightCacheRead(origin, v.ap, departDate);
-      if (!hit || !fareIsShowable(hit.data && hit.data.departDate, hit.data && hit.data.returnDate)) continue;
+      const hit = _flightCacheRead(origin, v.ap, departDate, returnDate);
+      if (!hit) continue;
       byAp[v.ap] = hit.data;
     }
   }
@@ -5264,9 +5263,10 @@ function readCachedFareMap(homeAirport, homeAirport2) {
   return prices;
 }
 
-function _flightCacheSet(origin, dest, data, departDate) {
+function _flightCacheSet(origin, dest, data, departDate, returnDate) {
   try {
-    localStorage.setItem(_flightCacheKey(origin, dest, departDate), JSON.stringify({ data, ts: Date.now() }));
+    if (!fareMatchesWindow(data, departDate, returnDate)) return;
+    localStorage.setItem(_flightCacheKey(origin, dest, departDate, returnDate), JSON.stringify({ data, ts: Date.now() }));
   } catch {} // ignore QuotaExceededError
 }
 
@@ -6115,9 +6115,11 @@ function scoreWeekendDeal(venue, wx, marine, today, homeAirport, flight, which) 
   // to NEXT Friday (same-day fares are useless) while the scored window is
   // still the in-progress weekend — so the fare belongs to a different trip
   // than the conditions. No deal claim when the dates don't line up.
-  if (conditions.weekendFriISO && flight?.departDate &&
-      conditions.weekendFriISO !== flight.departDate) {
-    return { score: null, conditions, priceRatio: null, isEstimate: true, label: null };
+  if (flight?.live === true && conditions.weekendFriISO && flight.departDate && flight.returnDate) {
+    const wantRet = addDaysISO(conditions.weekendFriISO, 3);
+    if (conditions.weekendFriISO !== flight.departDate || wantRet !== flight.returnDate) {
+      return { score: null, conditions, priceRatio: null, isEstimate: true, label: null };
+    }
   }
   // Staleness gate: a "live" fare last seen >14 days ago is a different
   // animal than one scraped this morning. Demote to estimate so we don't
@@ -6239,27 +6241,75 @@ function addDaysISO(iso, days) {
   dt.setDate(dt.getDate() + days);
   return localISODate(dt);
 }
-// Round trips we will put on a card. 0- and 1-night "round trips" are
-// one-ways wearing a return date (half the real fare). Anything from a
-// weekend up to a 16-night trip is a real price — the card prints that
-// fare's own dates instead of pretending it is this Friday. Travelpayouts'
-// cached cheapest round trip is often 8–14 nights; dropping those left
-// the grid on "~$ estimate" and read as "fares never load."
-function fareIsShowable(depart, ret) {
-  const n = fareNights(depart, ret);
-  return n != null && n >= 2 && n <= 16;
+// YYYY-MM-DD from a date-only string. Never parse it with `new Date(iso)` —
+// that is UTC midnight and shifts a US evening back one calendar day.
+function isoDay(value) {
+  if (!value || typeof value !== "string") return null;
+  const day = value.slice(0, 10);
+  return /^\d{4}-\d{2}-\d{2}$/.test(day) ? day : null;
+}
+
+// True only when this quote is the round trip `depart`→`ret` (1 adult).
+// exact:false is the proxy's old nearest-day substitute and is never shown.
+function fareMatchesWindow(fare, depart, ret) {
+  if (!fare || fare.exact === false) return false;
+  if (typeof fare.price !== "number" || !(fare.price > 0)) return false;
+  const dep = isoDay(fare.departDate || fare.depart_date);
+  const back = isoDay(fare.returnDate || fare.return_date);
+  const wantDep = isoDay(depart);
+  const wantRet = isoDay(ret);
+  if (!dep || !back || !wantDep || !wantRet) return false;
+  if (dep !== wantDep || back !== wantRet) return false;
+  const nights = fareNights(dep, back);
+  const wantNights = fareNights(wantDep, wantRet);
+  return nights != null && nights >= 1 && nights === wantNights;
+}
+
+function confirmedFare(raw, depart, ret) {
+  if (!fareMatchesWindow(raw, depart, ret)) return null;
+  const found = raw.foundAt || raw.found_at;
+  return {
+    price: Math.round(raw.price),
+    departDate: isoDay(raw.departDate || raw.depart_date),
+    returnDate: isoDay(raw.returnDate || raw.return_date),
+    foundAt: typeof found === "string" && found ? found : null,
+    exact: true,
+  };
+}
+
+// A numeric budget only applies to a confirmed fare. An estimate or a
+// different-date quote cannot honestly pass "under $400".
+function priceWithinCap(flight, priceMax) {
+  if (priceMax == null || priceMax >= 2000) return true;
+  return flight?.live === true && typeof flight.price === "number" && flight.price <= priceMax;
+}
+
+function flightCtaLabel(flight) {
+  if (flight?.noFly || flight?.driveHours != null) {
+    if (flight.driveHours != null) return `Drive · ${Math.max(1, Math.round(flight.driveHours))}h`;
+    return "No scheduled flights";
+  }
+  if (flight?.live === true && typeof flight.price === "number") return `Flights · from $${flight.price}`;
+  return "Check flights";
+}
+
+function flightSearchDates(listing) {
+  return {
+    start: isoDay(listing?.tripDepart) || isoDay(listing?.flight?.depDate) || null,
+    end: isoDay(listing?.tripReturn) || isoDay(listing?.flight?.retDate) || null,
+  };
 }
 
 async function fetchTravelpayoutsPrice(origin, destination, departDate, returnDate, opts) {
-  const cached = _flightCacheRead(origin, destination, departDate);
-  if (cached && cached.fresh && fareIsShowable(cached.data.departDate, cached.data.returnDate)) return cached.data;
+  const cached = _flightCacheRead(origin, destination, departDate, returnDate);
+  if (cached && cached.fresh) return cached.data;
 
-  // Caller picks the dates. The first wave asks only for Friday so a card
-  // gets a price after one round trip (~1s) instead of waiting through two
-  // more misses. A later wave asks +7 and +14 days.
+  // Only the requested depart/return pair. A cheaper fare on another date is
+  // not this trip, so it is not cached under this key and not returned.
+  if (!isoDay(departDate) || !isoDay(returnDate)) return null;
   const dates = (opts && opts.dates && opts.dates.length)
-    ? opts.dates.filter(Boolean)
-    : (departDate ? [departDate] : [""]);
+    ? opts.dates.filter(d => isoDay(d) === isoDay(departDate))
+    : [departDate];
 
   async function queryOnce(date) {
     const controller = new AbortController();
@@ -6277,17 +6327,19 @@ async function fetchTravelpayoutsPrice(origin, destination, departDate, returnDa
       _flightApiStatus = "live";
       const destData = json.data?.[destination];
       if (!destData) return null;
-      const entries = Object.values(destData)
-        .filter(d => d && typeof d.price === "number" && d.price > 0)
-        .map(d => ({
-          price: Math.round(d.price),
-          foundAt: d.found_at || new Date().toISOString(),
-          departDate: d.depart_date || date || null,
-          returnDate: d.return_date || returnDate || null,
-        }))
-        .filter(d => fareIsShowable(d.departDate, d.returnDate));
-      if (entries.length === 0) return null;
-      return entries.reduce((a, b) => a.price <= b.price ? a : b);
+      let best = null;
+      for (const d of Object.values(destData)) {
+        if (!d || typeof d.price !== "number" || !(d.price > 0)) continue;
+        const hit = confirmedFare({
+          price: d.price,
+          departDate: d.depart_date || null,
+          returnDate: d.return_date || null,
+          foundAt: typeof d.found_at === "string" ? d.found_at : null,
+          exact: d.exact,
+        }, date, returnDate);
+        if (hit && (!best || hit.price < best.price)) best = hit;
+      }
+      return best;
     } catch (err) {
       _flightApiStatus = "down";
       return null;
@@ -6300,8 +6352,8 @@ async function fetchTravelpayoutsPrice(origin, destination, departDate, returnDa
   try {
     for (const date of dates) {
       const result = await queryOnce(date);
-      if (result) {
-        _flightCacheSet(origin, destination, result, departDate);
+      if (result && fareMatchesWindow(result, departDate, returnDate)) {
+        _flightCacheSet(origin, destination, result, departDate, returnDate);
         return result;
       }
     }
@@ -6664,15 +6716,10 @@ function buildFlightUrl(from, to, opts) {
   // Return "#" (not aviasales home) so broken links are obvious and non-navigating
   if (!safeTo) { console.warn("[buildFlightUrl] no destination, returning #", { from, to }); return "#"; }
   const whenId = opts?.whenId || "anytime";
-  const depISO = (opts?.startDate && String(opts.startDate).length >= 10) ? opts.startDate : getFlightDate(whenId);
-  const retISO = (() => {
-    if (opts?.endDate && String(opts.endDate).length >= 10) return opts.endDate;
-    // Fri→Mon weekend length (+3), not a full week — matches the product's
-    // actual weekend-getaway promise instead of quietly booking a longer trip.
-    try { const d = new Date(depISO); d.setDate(d.getDate() + 3); return d.toISOString().slice(0, 10); }
-    catch(e) { return getFlightDate("anytime"); }
-  })();
-  // Aviasales date format is DDMM (4 chars), NOT YYMMDD
+  // Date-only strings. `new Date("YYYY-MM-DD")` is UTC midnight and, in the
+  // US, prints the previous local day — the link opened Thu–Sun for a Fri–Mon fare.
+  const depISO = isoDay(opts?.startDate) || getFlightDate(whenId);
+  const retISO = isoDay(opts?.endDate) || addDaysISO(depISO, 3);
   const toDDMM = iso => (iso && iso.length >= 10) ? iso.slice(8, 10) + iso.slice(5, 7) : null;
   const depDDMM = toDDMM(depISO);
   const retDDMM = toDDMM(retISO);
@@ -7727,13 +7774,12 @@ function FareNote({ flight }) {
     try { return new Date(iso + "T12:00:00Z").toLocaleDateString("en-US", { weekday:"short", timeZone:"UTC" }); }
     catch { return ""; }
   };
-  if (flight.live && !flight.weekendTrip) {
+  if (flight.live) {
     const a = wd(flight.depDate), b = wd(flight.retDate);
-    const span = a && b ? `${a}–${b} ` : "";
-    return <div style={style}>{span}round trip · {flight.nights || "?"} nights</div>;
+    const span = a && b ? `${a}–${b} · ` : "";
+    return <div style={style}>{span}round trip · 1 adult</div>;
   }
-  if (flight.live) return <div style={style}>round trip · 1 adult · Fri–Mon</div>;
-  return <div style={style}>typical fare · round trip · estimate</div>;
+  return <div style={style}>no confirmed fare for these dates</div>;
 }
 function onPhotoError(e, title, category) {
   const img = e.target;
@@ -7792,11 +7838,10 @@ function cardFareLine(flight) {
     const h = flight.driveHours != null ? Math.max(1, Math.round(flight.driveHours)) : null;
     return h == null ? "No scheduled flights" : `Drive · ${h}h`;
   }
-  if (!flight.from || flight.price == null) return "";
-  const qualifier = flight.live && !flight.weekendTrip && flight.nights
-    ? `${flight.nights}-night round trip`
-    : "round trip";
-  return flight.live ? `$${flight.price} ${qualifier}` : `~$${flight.price} ${qualifier}`;
+  if (!flight.from) return "";
+  if (flight.live === true && flight.price != null) return `$${flight.price} round trip`;
+  if (flight.price == null) return "Check flights";
+  return `~$${flight.price} estimate`;
 }
 function ListingCardImpl({ listing, wishlists, onToggle, onOpen, alertedIds, onAlertToggle, priority }) {
   const ready = listing.conditionLabel !== "Checking conditions…" && listing.conditionLabel !== "Conditions unavailable";
@@ -7838,7 +7883,7 @@ function ListingCardImpl({ listing, wishlists, onToggle, onOpen, alertedIds, onA
             {fare || "Fare unavailable"}
           </div>
           {bookable && (
-            <a href={buildFlightUrl(listing.flight.from, listing.ap, { startDate: listing.flight.depDate, endDate: listing.flight.retDate })} target="_blank" rel="noopener noreferrer"
+            <a href={buildFlightUrl(listing.flight.from, listing.ap, { startDate: flightSearchDates(listing).start, endDate: flightSearchDates(listing).end })} target="_blank" rel="noopener noreferrer"
               onClick={e => { e.stopPropagation(); haptic("heavy"); if (window.plausible) plausible('book_click', {props: {venue: listing.title, category: listing.category}}); }}
               style={{ textDecoration:"none", flexShrink:0 }}>
               <div className="pressable" style={{
@@ -7893,7 +7938,7 @@ function FeaturedCardImpl({ listing, wishlists, onToggle, onOpen, priority }) {
             {cardFareLine(listing.flight) || "Fare unavailable"}
           </div>
           {listing.flight.from && !listing.flight.noFly && listing.flight.driveHours == null && (
-          <a href={buildFlightUrl(listing.flight.from, listing.ap, { startDate: listing.flight.depDate, endDate: listing.flight.retDate })} target="_blank" rel="noopener noreferrer"
+          <a href={buildFlightUrl(listing.flight.from, listing.ap, { startDate: flightSearchDates(listing).start, endDate: flightSearchDates(listing).end })} target="_blank" rel="noopener noreferrer"
             onClick={e => { e.stopPropagation(); haptic("heavy"); if (window.plausible) plausible('book_click', {props: {venue: listing.title, category: listing.category}}); }} style={{ textDecoration:"none" }}>
             <div className="pressable" style={{ background:"linear-gradient(135deg,#1a56db,#0ea5e9)", borderRadius:20, padding:"8px 14px", minHeight:36, display:"flex", alignItems:"center", gap:4 }}>
               <span style={{ fontSize:11 }}>✈️</span>
@@ -8673,7 +8718,7 @@ function applyFilters(listings, activeCat, filters, search = {}, homeAirport = n
   if (search.skiPass) {
     out = out.filter(l => venueOnPass(l, search.skiPass));
   }
-  if (filters.maxPrice  < 2000) out = out.filter(l => l.flight.price   <= filters.maxPrice);
+  if (filters.maxPrice  < 2000) out = out.filter(l => priceWithinCap(l.flight, filters.maxPrice));
   // Within-N-hours flight filter (spontaneous weekend mode). Exceptional
   // venues (weekendScore >= 95) override the cutoff so a perfect powder
   // day a continent away can still surface. Venues with no coord lookup
@@ -10209,7 +10254,9 @@ function ExploreTab({ listings, loading, wishlists, onToggle, alertedIds, onAler
                     : onSpecificCat
                       ? `Quiet for ${catLabel.toLowerCase()} this weekend. Other categories may be firing.`
                       : heroPick
-                        ? `But ${heroPick.title} looks promising in the coming weeks and flights are still $${heroPick.flight.price}.`
+                        ? (heroPick.flight?.live === true
+                          ? `But ${heroPick.title} looks promising and round-trip flights are from $${heroPick.flight.price}.`
+                          : `But ${heroPick.title} looks promising in the coming weeks.`)
                         : "Conditions are quiet across the 7-day forecast window. We won't promise scores beyond what the forecast can back.";
 
                   // Closest-3 venues that DON'T match the active filters but
@@ -10706,7 +10753,7 @@ function AlertsTab({ listings, userAlerts, setUserAlerts, profile, onShowOnboard
     userAlerts.some(a => {
       const sportMatch = a.sport === "all" || a.sport === l.category;
       const locationMatch = (a.locations || []).length === 0 || a.locations.includes(l.id);
-      const priceMatch = l.flight.price <= a.priceMax;
+      const priceMatch = priceWithinCap(l.flight, a.priceMax);
       const regionMatch = !a.region || AP_CONTINENT[l.ap] === a.region;
 
       // Date range: only fire if today falls within the alert's travel date window
@@ -11077,7 +11124,7 @@ function AlertsTab({ listings, userAlerts, setUserAlerts, profile, onShowOnboard
             const active = firing.some(l => {
               const sportMatch = a.sport === "all" || a.sport === l.category;
               const locationMatch = (a.locations || []).length === 0 || a.locations.includes(l.id);
-              const priceMatch = l.flight.price <= a.priceMax;
+              const priceMatch = priceWithinCap(l.flight, a.priceMax);
               let scoreMatch = false;
               if (a.condition === "powder") {
                 scoreMatch = matchesSpecialCondition(l, a.condition);
@@ -12130,11 +12177,12 @@ function VenueDetailSheet({ listing, rawWx, rawMar, wishlists, onToggle, onClose
   })) : [];
 
   const groundOnly = !!(listing.flight?.noFly || listing.flight?.driveHours != null);
+  const booked = flightSearchDates(listing);
   const flightUrl  = !groundOnly && listing.flight.from ? buildFlightUrl(listing.flight.from, listing.ap, {
-    startDate: listing.flight.depDate, endDate: listing.flight.retDate, whenId: search?.when,
+    startDate: booked.start, endDate: booked.end, whenId: search?.when,
   }) : "";
-  const hotelIn = listing.flight?.depDate || listing.tripDepart || "";
-  const hotelOut = listing.flight?.retDate || listing.tripReturn || "";
+  const hotelIn = booked.start || "";
+  const hotelOut = booked.end || "";
   const blackout = venueOnPass(listing, "ikon") ? ikonBaseBlackout(hotelIn || listing.tripDepart, hotelOut || listing.tripReturn) : null;
 
   // Similar venues: same category, excluding current, sorted by score
@@ -12219,10 +12267,8 @@ function VenueDetailSheet({ listing, rawWx, rawMar, wishlists, onToggle, onClose
               </button>
               <button onClick={() => {
                 const flightLine = listing.flight.live
-                  ? (listing.flight.pct >= 10
-                      ? `Flights from $${listing.flight.price} (${listing.flight.pct}% below typical)`
-                      : `Flights from $${listing.flight.price}`)
-                  : `Flights typical ~$${listing.flight.price}`;
+                  ? `Flights from $${listing.flight.price} round trip, 1 adult`
+                  : `Check flights`;
                 const card = `${listing.title}\n${listing.location}\nConditions: ${listing.conditionScore} — ${listing.conditionLabel}\n${flightLine}\n\nFind your next adventure → j1mmychu.github.io/peakly`;
                 copyShareLink(card);
               }} className="pressable" style={{ flex:1, background:"rgba(255,255,255,0.15)", border:"1.5px solid rgba(255,255,255,0.2)", borderRadius:12, padding:"10px", cursor:"pointer", display:"flex", alignItems:"center", justifyContent:"center", gap:6 }}>
@@ -12233,7 +12279,7 @@ function VenueDetailSheet({ listing, rawWx, rawMar, wishlists, onToggle, onClose
             <div style={{ background:"rgba(255,255,255,0.08)", borderRadius:12, padding:"10px 12px" }}>
               <div style={{ fontSize:10, color:"rgba(255,255,255,0.55)", fontFamily:F, lineHeight:1.6 }}>
                 <strong style={{ color:"white" }}>{listing.title}</strong><br />
-                Conditions: {listing.conditionScore} · From ${listing.flight.price}<br />
+                Conditions: {listing.conditionScore} · {listing.flight.live ? `From $${listing.flight.price}` : "Check flights"}<br />
                 <span style={{ color:"rgba(255,255,255,0.45)" }}>Find your next adventure → j1mmychu.github.io/peakly</span>
               </div>
             </div>
@@ -12252,9 +12298,11 @@ function VenueDetailSheet({ listing, rawWx, rawMar, wishlists, onToggle, onClose
             </div>
             <div style={{ flex:1, background:"#f0fff4", borderRadius:14, padding:"12px 14px" }}>
               <div style={{ fontSize:10, fontWeight:700, color:"#aaa", fontFamily:F, textTransform:"uppercase", letterSpacing:"0.06em", marginBottom:3 }}>{groundOnly ? "Getting there" : `Flight from ${listing.flight.from || "—"}`}</div>
-              <div style={{ fontSize:22, fontWeight:900, color:"#16a34a", fontFamily:F }}>
-                <FarePrice flight={listing.flight} pending={listing.farePending} size={22} />
-                <FareNote flight={listing.flight} />
+              <div style={{ fontSize:22, fontWeight:900, color: listing.flight.live ? "#16a34a" : "#717171", fontFamily:F }}>
+                {listing.flight.live || groundOnly
+                  ? <FarePrice flight={listing.flight} pending={listing.farePending} size={22} />
+                  : <span style={{ fontSize:18, fontWeight:800 }}>Check flights</span>}
+                {listing.flight.live && <FareNote flight={listing.flight} />}
               </div>
               {listing.flight.live && listing.flight.depDate && listing.flight.retDate && (
                 <div style={{ fontSize:11, fontWeight:700, color:"#16a34a", fontFamily:F, marginTop:2, whiteSpace:"nowrap" }}>
@@ -12264,12 +12312,11 @@ function VenueDetailSheet({ listing, rawWx, rawMar, wishlists, onToggle, onClose
               {!groundOnly && (
               <div style={{ fontSize:11, color:"#888", fontFamily:F, marginTop:2 }}>
                 {listing.flight.live
-                  ? (listing.flight.pct >= 10 ? `typical $${listing.flight.normal} · ${listing.flight.pct}% below` : "current price")
-                  : (getFlightApiStatus() === "unknown" ? "typical — checking live fares" : "typical price · no live fare for these dates")}
+                  ? (listing.flight.pct >= 10 ? `typical $${listing.flight.normal} · ${listing.flight.pct}% below` : "round trip · 1 adult")
+                  : "No confirmed fare for these dates"}
               </div>
               )}
               {groundOnly && <div style={{ fontSize:11, color:"#888", fontFamily:F, marginTop:2 }}>No scheduled flights on this route.</div>}
-              {listing.flight.foundAt && <div style={{ fontSize:10, color:"#aaa", fontFamily:F, marginTop:1 }}>seen {relTime(listing.flight.foundAt)}</div>}
             </div>
           </div>
           {blackout && (
@@ -12393,11 +12440,8 @@ function VenueDetailSheet({ listing, rawWx, rawMar, wishlists, onToggle, onClose
           }}>
             <span style={{ fontSize:16 }}>{groundOnly ? "🚗" : "✈️"}</span>
             <span style={{ fontSize:14, fontWeight:900, color:"white", fontFamily:F }}>
-              {groundOnly
-                ? (listing.flight.driveHours != null ? `Drive · ${Math.max(1, Math.round(listing.flight.driveHours))}h` : "No scheduled flights")
-                : (listing.farePending && !listing.flight.live ? "Loading fares…" : listing.flight.live ? `Flights · from $${listing.flight.price}` : `Flights · ~$${listing.flight.price} estimate`)}
+              {listing.farePending && !listing.flight.live && !groundOnly ? "Loading fares…" : flightCtaLabel(listing.flight)}
             </span>
-            {!groundOnly && listing.flight.foundAt && <span style={{ fontSize:10, color:"rgba(255,255,255,0.65)", fontFamily:F }}> · {relTime(listing.flight.foundAt)}</span>}
           </button>
           <button onClick={() => {
             logEvent('hotel_click', {venue: listing.title});
@@ -12463,12 +12507,8 @@ function TripBuilderSheet({ listings, duffelPrices, onClose, onSaveTrip, profile
       return;
     }
 
-    const flightPrice = duffelPrices[`${departureAirport}-${bestVenue.ap}`] || Math.floor(Math.random() * 800) + 200;
-    const hotelNightly = { skiing: 180, beach: 140 }[sport] || 150;
-    const totalHotel = hotelNightly * days;
-    const activitiesPerDay = 2;
-    const activitiesCost = days * activitiesPerDay * 75;
-    const totalCost = flightPrice + totalHotel + activitiesCost;
+    const confirmed = confirmedFare(duffelPrices[bestVenue.id], startDate, endDate);
+    const flightPrice = confirmed ? confirmed.price : null;
 
     const generatedTrip = {
       id: Date.now().toString(),
@@ -12478,8 +12518,9 @@ function TripBuilderSheet({ listings, duffelPrices, onClose, onSaveTrip, profile
       endDate,
       days,
       sport,
-      flight: { from: departureAirport, to: bestVenue.ap, price: flightPrice },
-      hotel: { name: { skiing: "Mountain Lodge", beach: "Tropical Paradise" }[sport] || "Resort", nightly: hotelNightly, total: totalHotel },
+      fareConfirmed: !!confirmed,
+      flight: { from: departureAirport, to: bestVenue.ap, price: flightPrice, depart: startDate, ret: endDate },
+      hotel: null,
       itinerary: Array.from({length: days}, (_, i) => ({
         day: i+1,
         activity: [
@@ -12491,7 +12532,7 @@ function TripBuilderSheet({ listings, duffelPrices, onClose, onSaveTrip, profile
         ][i % 5],
         meals: "Breakfast & lunch included"
       })),
-      totalCost,
+      totalCost: flightPrice,
       budget
     };
 
@@ -12555,16 +12596,16 @@ function TripBuilderSheet({ listings, duffelPrices, onClose, onSaveTrip, profile
                   {trip.flight.from} → {trip.flight.to}
                 </div>
                 <div style={{ fontSize:14, fontWeight:800, color:"#0284c7", fontFamily:F, marginTop:4 }}>
-                  ${trip.flight.price}
+                  {trip.fareConfirmed && trip.flight.price != null ? `$${trip.flight.price} round trip` : "Check flights"}
                 </div>
               </div>
               <div style={{ background:"#f7f7f7", borderRadius:12, padding:14 }}>
                 <div style={{ fontSize:10, color:"#aaa", fontFamily:F, fontWeight:700, textTransform:"uppercase", marginBottom:4 }}>Hotel</div>
                 <div style={{ fontSize:13, fontWeight:700, color:"#222", fontFamily:F }}>
-                  {trip.hotel.name}
+                  {trip.days} nights
                 </div>
                 <div style={{ fontSize:11, color:"#717171", fontFamily:F, marginTop:4 }}>
-                  ${trip.hotel.nightly}/night · {trip.days} nights
+                  Check hotels
                 </div>
               </div>
             </div>
@@ -12584,22 +12625,14 @@ function TripBuilderSheet({ listings, duffelPrices, onClose, onSaveTrip, profile
 
             {/* Cost breakdown */}
             <div style={{ background:"#f7f7f7", borderRadius:12, padding:14, marginBottom:16 }}>
-              <div style={{ fontSize:13, fontWeight:800, color:"#222", fontFamily:F, marginBottom:10 }}>Cost breakdown</div>
+              <div style={{ fontSize:13, fontWeight:800, color:"#222", fontFamily:F, marginBottom:10 }}>Trip cost</div>
               <div style={{ display:"flex", justifyContent:"space-between", marginBottom:8, fontSize:12, fontFamily:F }}>
-                <span style={{ color:"#717171" }}>Flight</span>
-                <span style={{ color:"#222", fontWeight:700 }}>${trip.flight.price}</span>
+                <span style={{ color:"#717171" }}>Flight · 1 adult</span>
+                <span style={{ color:"#222", fontWeight:700 }}>{trip.fareConfirmed && trip.flight.price != null ? `$${trip.flight.price}` : "Check flights"}</span>
               </div>
-              <div style={{ display:"flex", justifyContent:"space-between", marginBottom:8, fontSize:12, fontFamily:F }}>
-                <span style={{ color:"#717171" }}>Hotel ({trip.days}n)</span>
-                <span style={{ color:"#222", fontWeight:700 }}>${trip.hotel.total}</span>
-              </div>
-              <div style={{ display:"flex", justifyContent:"space-between", marginBottom:12, fontSize:12, fontFamily:F }}>
-                <span style={{ color:"#717171" }}>Activities</span>
-                <span style={{ color:"#222", fontWeight:700 }}>${trip.totalCost - trip.flight.price - trip.hotel.total}</span>
-              </div>
-              <div style={{ borderTop:"1px solid #e8e8e8", paddingTop:12, display:"flex", justifyContent:"space-between", fontSize:13, fontWeight:800, fontFamily:F }}>
-                <span>Total</span>
-                <span style={{ color:"#0284c7" }}>${trip.totalCost}</span>
+              <div style={{ display:"flex", justifyContent:"space-between", fontSize:12, fontFamily:F }}>
+                <span style={{ color:"#717171" }}>Hotel</span>
+                <span style={{ color:"#222", fontWeight:700 }}>Check hotels</span>
               </div>
             </div>
           </div>
@@ -12819,7 +12852,7 @@ function TripsTab({ listings, wishlists, onToggle, namedLists, setNamedLists, on
                   <div style={{ padding:14 }}>
                     <div style={{ fontSize:13, fontWeight:800, color:"#222", fontFamily:F }}>{trip.destination}</div>
                     <div style={{ fontSize:11, color:"#717171", fontFamily:F, marginTop:4 }}>
-                      {trip.days} days · ${trip.totalCost} total
+                      {trip.days} days{trip.fareConfirmed && trip.flight?.price != null ? ` · $${trip.flight.price} flight` : ""}
                     </div>
                   </div>
                 </div>
@@ -13551,7 +13584,7 @@ function App() {
     const win = selectedWindow(tripWindow, tripStart, tripEnd);
     const departDate = win.start;
     const returnDate = win.end;
-    setDuffelPrices(readCachedFareMap(profile.homeAirport, profile.homeAirport2));
+    setDuffelPrices(readCachedFareMap(profile.homeAirport, profile.homeAirport2, departDate, returnDate));
     setFlightsLoading(true);
 
     const apPrices = {};
@@ -13588,17 +13621,20 @@ function App() {
         const wrapped = body.results[ap];
         const destData = wrapped?.data?.[ap];
         if (!destData) continue;
-        const entries = Object.values(destData).filter(d => d && typeof d.price === "number" && d.price > 0);
-        if (!entries.length) continue;
-        const best = entries.reduce((a, b) => a.price <= b.price ? a : b);
-        const result = {
-          price: Math.round(best.price),
-          foundAt: best.found_at || new Date().toISOString(),
-          departDate: best.depart_date || departDate,
-          returnDate: best.return_date || returnDate,
-        };
-        if (!fareIsShowable(result.departDate, result.returnDate)) continue;
-        _flightCacheSet(origins[0], ap, result, departDate);
+        let result = null;
+        for (const d of Object.values(destData)) {
+          if (!d || typeof d.price !== "number" || !(d.price > 0)) continue;
+          const hit = confirmedFare({
+            price: d.price,
+            departDate: d.depart_date || null,
+            returnDate: d.return_date || null,
+            foundAt: typeof d.found_at === "string" ? d.found_at : null,
+            exact: d.exact,
+          }, departDate, returnDate);
+          if (hit && (!result || hit.price < result.price)) result = hit;
+        }
+        if (!result) continue;
+        _flightCacheSet(origins[0], ap, result, departDate, returnDate);
         if (apPrices[ap] == null || result.price < apPrices[ap].price) {
           apPrices[ap] = result;
           publish(ap, result);
@@ -13749,45 +13785,30 @@ function App() {
     const estimate1  = homeAp ? getFlightDeal(v, homeAp) : { price: null, normal: null, pct: 0, from: "", isEstimate: true };
     const estimate2  = profile.homeAirport2 ? getFlightDeal(v, profile.homeAirport2) : null;
     const estimate   = estimate2 && estimate2.price < estimate1.price ? estimate2 : estimate1;
-    const duffelData = duffelPrices[v.id];
-    // A "live" fare we last saw >14 days ago is no longer a real-time signal —
-    // the carrier has almost certainly repriced. scoreWeekendDeal already nulls
-    // the deal score for these (~app.jsx:1531); demote the flight object too so
-    // every card surface (hero, ListingCard, CompactCard, FeaturedCard, deal
-    // carousel filter) treats it as an estimate and renders ~$X / no LIVE pill.
-    const duffelStale = duffelData?.foundAt
-      && (Date.now() - new Date(duffelData.foundAt).getTime()) > 14 * 24 * 3600 * 1000;
-    // The proxy's exact-date match prefers a 2-4 day (Fri-Mon-length) round trip,
-    // but falls back to whatever return date IS cached when no weekend-length
-    // fare exists for that route (server/proxy.js "Trip-length preference" —
-    // better to show a real price than none). That fallback can be a trip weeks
-    // long. Showing it as "the weekend price" with a mismatched date range is
-    // exactly the "stale/wrong price" bug users hit — so if the live fare isn't
-    // actually weekend-length, don't badge it live; fall through to the honest
-    // ~$X estimate instead.
-    const duffelTripDays = duffelData?.departDate && duffelData?.returnDate
-      ? Math.round((new Date(duffelData.returnDate) - new Date(duffelData.departDate)) / 86400000)
-      : null;
-    // 2–16 nights counts as a real trip price (was 2–7, before that 2–4).
-    // Travelpayouts' cheapest cached round trip is often 8–14 nights. Hiding
-    // those left almost every card on the ~$ estimate, which read as "fares
-    // never load." The card prints the fare's actual dates.
-    const duffelWrongLength = duffelTripDays != null && (duffelTripDays < 2 || duffelTripDays > 16);
+    // The trip the card links to. A quote is "live" only when its depart and
+    // return are exactly these dates — never a cheaper nearby trip.
+    const win = selectedWindow(tripWindow, tripStart, tripEnd);
+    const confirmed = confirmedFare(duffelPrices[v.id], win.start, win.end);
+    const fareAgeMs = confirmed?.foundAt ? Date.now() - new Date(confirmed.foundAt).getTime() : 0;
+    const fareStale = !!(confirmed?.foundAt && fareAgeMs > 14 * 24 * 3600 * 1000);
     const driveH = homeAp ? driveHoursTo(homeAp, v.lat, v.lon) : null;
     const noFly = NO_SCHEDULED_AIRPORTS.has(v.ap);
     const showDrive = noFly || (driveH != null && (driveH <= 6 || (v.groundFirst && driveH <= 8)));
-    const flight     = !noFly && duffelData != null && !duffelStale && !duffelWrongLength
+    const nights = confirmed ? fareNights(confirmed.departDate, confirmed.returnDate) : null;
+    const flight     = !noFly && confirmed && !fareStale
       ? {
-          price:   duffelData.price,
+          price:   confirmed.price,
           normal:  estimate.normal,
-          pct:     estimate.normal ? Math.max(0, Math.round((1 - duffelData.price / estimate.normal) * 100)) : 0,
+          pct:     estimate.normal ? Math.max(0, Math.round((1 - confirmed.price / estimate.normal) * 100)) : 0,
           from:    homeAp,
           live:    true,
-          foundAt: duffelData.foundAt || null,
-          depDate: duffelData.departDate || null,
-          retDate: duffelData.returnDate || null,
-          nights:  duffelTripDays,
-          weekendTrip: duffelTripDays != null && duffelTripDays >= 2 && duffelTripDays <= 4 && new Date((duffelData.departDate || "") + "T12:00:00Z").getUTCDay() === 5,
+          // Freshness stamps were the fetch time, not when the fare was seen.
+          // The button no longer says "2m ago".
+          foundAt: null,
+          depDate: confirmed.departDate,
+          retDate: confirmed.returnDate,
+          nights,
+          weekendTrip: nights != null && nights >= 2 && nights <= 4 && new Date(confirmed.departDate + "T12:00:00Z").getUTCDay() === 5,
           driveHours: showDrive ? driveH : null,
           noFly: false,
         }
@@ -13810,7 +13831,6 @@ function App() {
 
     // The number on the card is the Fri–Mon weekend score, not a different
     // day's score and not a day outside that window.
-    const win = selectedWindow(tripWindow, tripStart, tripEnd);
     const scoreDate = new Date((win.start || "") + "T12:00:00");
     const deal = scoreWeekendDeal(live, vWx, vMar, scoreDate, homeAp || "JFK", flight, tripStart ? "custom" : "this");
     const wknd = deal.conditions;
@@ -13937,7 +13957,7 @@ function App() {
       score: asNum(Math.round(top.weekendScore)),
       label: asStr(top.weekendLabel),
       conditions: asStr(conditionsText),
-      price: asNum(top.flight?.price),
+      price: top.flight?.live === true ? asNum(top.flight.price) : null,
       isEstimate: top.flight?.live !== true,
       dates: asStr(top.weekendPeriod),
       category: asStr(top.category),

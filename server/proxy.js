@@ -8,6 +8,7 @@ const crypto = require('crypto');
 const http2 = require('http2');   // APNs is HTTP/2-only; global fetch is HTTP/1.1
 const snow = require('./snow');
 const forecast = require('./forecast');
+const { selectExactFare } = require('./fare-policy');
 
 const app = express();
 app.use(express.json({ limit: '16kb' }));
@@ -122,20 +123,18 @@ const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 // Query params: origin (IATA), destination (IATA),
 //   optional depart_date (YYYY-MM-DD), optional return_date (YYYY-MM-DD)
 //
-// Without dates: cheapest fare per month (legacy).
-// With depart_date: queries two TP cached endpoints in parallel:
-//   1. /v1/prices/calendar — per-day cheapest. Dense for popular routes.
-//   2. /v2/prices/month-matrix — sparse but sometimes covers dates calendar
-//      misses. flight_search (real-time) requires partner-tier access; this
-//      affiliate token only has cached endpoints.
-//   Returned fare is flagged `exact: true` when its depart_date matches the
-//   requested one, otherwise the nearest fare within ±7 days is returned with
-//   `exact: false` so the client can label "for Sat Jun 13" vs the requested
-//   date. Caller falls back to a typical-price estimate when both are empty.
+// Both depart_date and return_date are required. The response is the cheapest
+// cached round trip whose depart AND return dates are exactly those two days
+// (1 adult, USD). A different day, a one-way, or a longer trip is not returned
+// — showing it as this weekend's fare sent users to Aviasales at a different
+// price (LAX→SEA Fri–Mon asked, Thu–Sun $207 shown, live search $442).
+// flight_search (real-time) needs partner-tier access; this token only has
+// the cached calendar and month-matrix. When neither has the exact trip,
+// the body is empty and the client says "Check flights" instead of a number.
 //
-// Response (specific-date): { success, data: { [destination]: { [YYYY-MM]: {
-//   price, depart_date, return_date, found_at, requested_depart_date, exact
-// } } }, mode: 'specific', source: 'calendar'|'month-matrix'|'nearest' }
+// Response: { success, data: { [destination]: { [YYYY-MM]: {
+//   price, depart_date, return_date, found_at, exact: true
+// } } }, mode: 'specific', source: 'calendar'|'month-matrix' }
 
 async function _fetchCalendarEntries(origin, destination, month) {
   // /v1/prices/calendar returns { [YYYY-MM-DD]: {price, departure_at, return_at, ...} }
@@ -159,7 +158,9 @@ async function _fetchCalendarEntries(origin, destination, month) {
         depart_date: d,
         return_date: (e.return_at || '').slice(0, 10) || null,
         price: e.price,
-        found_at: new Date().toISOString(),
+        // Calendar has no found_at. Do not stamp "now" — the app was labeling
+        // that fetch time as "2m ago" on a fare Travelpayouts did not just see.
+        found_at: null,
         source: 'calendar',
       }));
   } catch { return []; }
@@ -233,138 +234,39 @@ async function lookupFare(origin, destination, depart_date, return_date) {
       return { status: 200, body, cache: "miss" };
     };
 
-    // Specific-date branch — round-trip only. Travelpayouts month-matrix often
-    // returns one-way fares (empty return_date), which would show ~half the
-    // real round-trip fare and confuse users when they click through to
-    // Aviasales. Filter to entries with a real round-trip return_date so the
-    // price on a Peakly card matches the cheapest round-trip on the booking
-    // page. If no round-trip cache exists, the venue is hidden.
-    //
-    // Trip-length preference: this is a spontaneous-weekend product so we
-    // prefer 2–4 day RTs (Fri→Sun/Mon) over 5–7 day RTs (Fri→Fri). If only a
-    // 7-day fare is cached for the route, fall back to it rather than hide
-    // the venue — better to show a longer trip than no price at all.
-    if (depart_date) {
-      const isRoundTrip = e => e.return_date && /^\d{4}-\d{2}-\d{2}$/.test(e.return_date);
-      const matchReturn = e => !return_date || e.return_date === return_date;
-      const tripDays = e => {
-        if (!e.return_date || !e.depart_date) return null;
-        const d1 = Date.parse(e.depart_date + 'T00:00:00Z');
-        const d2 = Date.parse(e.return_date + 'T00:00:00Z');
-        if (Number.isNaN(d1) || Number.isNaN(d2)) return null;
-        return Math.round((d2 - d1) / 86400000);
-      };
-      const isWeekendLength = e => {
-        const d = tripDays(e);
-        return d != null && d >= 2 && d <= 4;
-      };
-      // 0- and 1-night "round trips" are one-ways with a same-week return
-      // date (about half the real fare). Trips longer than 16 nights are a
-      // different product. Everything in between is showable — the client
-      // prints the fare's own dates.
-      const isUsableTrip = e => {
-        const d = tripDays(e);
-        return d != null && d >= 2 && d <= 16;
-      };
-
-      // 1. Try exact-date hit (calendar first, then month-matrix). Prefer
-      // weekend-length entries; fall back to any usable RT if no weekend match.
-      const findHit = (entries, weekendOnly) => entries.find(e =>
-        e.depart_date === depart_date && isRoundTrip(e) && matchReturn(e)
-        && isUsableTrip(e)
-        && (weekendOnly ? isWeekendLength(e) : true)
-      );
-      const exactCalWk = findHit(calEntries, true);
-      const exactMmWk  = !exactCalWk ? findHit(mmEntries, true) : null;
-      const exactCalAny = !exactCalWk && !exactMmWk ? findHit(calEntries, false) : null;
-      const exactMmAny  = !exactCalWk && !exactMmWk && !exactCalAny ? findHit(mmEntries, false) : null;
-      const exact = exactCalWk || exactMmWk || exactCalAny || exactMmAny;
-
-      if (exact) {
-        const dateKey = depart_date.slice(0, 7);
-        return sendFare({
-          success: true,
-          data: { [destination]: { [dateKey]: {
-            price: exact.price,
-            depart_date: exact.depart_date,
-            return_date: exact.return_date || return_date || null,
-            found_at: exact.found_at,
-          }}},
-          found_at: new Date().toISOString(),
-          mode: 'specific',
-          source: exact.source,
-        });
-      }
-
-      // No exact-date match. Travelpayouts' cache is sparse — on 2026-09-09
-      // only 5 of 65 LAX routes had an RT fare departing on the exact Friday,
-      // so exact-only starved almost every card down to the ~$X estimate and
-      // the app read as "flights never load." Fall back to the nearest
-      // weekend-length round trip departing within ±1 day (Thu–Sat), nearest
-      // day first, cheapest within a day. Flagged exact:false and carrying its
-      // real depart/return dates, which the card renders — so "Sat Sep 12 →
-      // Mon Sep 14" is shown honestly rather than passed off as Friday.
-      // Uses the calendar/month-matrix results already fetched: no extra calls.
-      {
-        const reqT = Date.parse(depart_date + 'T00:00:00Z');
-        const dayDiff = e => {
-          const t = Date.parse((e.depart_date || '') + 'T00:00:00Z');
-          return Number.isNaN(t) ? null : Math.abs(Math.round((t - reqT) / 86400000));
-        };
-        // Tiered: any usable round trip (2–16 nights) departing within 21
-        // days. Rank weekend-length (2–4) first, then nearest day, then price.
-        // ±3 days left ski airports empty in December 2026 (the cached round
-        // trip was 1–2 weeks later) and the TestFlight build showed no fare.
-        // The card renders the fare's real dates.
-        const near = all
-          .filter(e => isRoundTrip(e) && isUsableTrip(e) && typeof e.price === 'number' && e.price > 0)
-          .map(e => ({ e, d: dayDiff(e), wk: isWeekendLength(e) ? 0 : 1 }))
-          .filter(x => x.d != null && x.d >= 1 && x.d <= 21)
-          .sort((a, b) => a.wk - b.wk || a.d - b.d || a.e.price - b.e.price)[0];
-        if (near) {
-          const dateKey = depart_date.slice(0, 7);
-          return sendFare({
-            success: true,
-            data: { [destination]: { [dateKey]: {
-              price: near.e.price,
-              depart_date: near.e.depart_date,
-              return_date: near.e.return_date,
-              found_at: near.e.found_at,
-              requested_depart_date: depart_date,
-              exact: false,
-            }}},
-            found_at: new Date().toISOString(),
-            mode: 'specific',
-            source: 'nearest',
-          });
-        }
-      }
-
-      // Nothing usable in the next 21 days: return empty. Client treats this as
-      // "no live fare" and shows the ~$X typical-price estimate.
+    // Exact round trip only. A missing date, a one-way, or any other
+    // depart/return pair is an empty result — never a cheaper stand-in.
+    if (!depart_date || !return_date) {
       return sendFare({
         success: true,
         data: { [destination]: {} },
-        found_at: new Date().toISOString(),
-        mode: 'specific',
-        requested: { depart_date, return_date: return_date || null },
+        mode: 'undated',
+        requested: { depart_date: depart_date || null, return_date: return_date || null },
       });
     }
 
-    // Legacy month-cheapest branch (no depart_date provided)
-    const byMonth = {};
-    for (const entry of all) {
-      const dateKey = (entry.depart_date || '').slice(0, 7);
-      if (!dateKey) continue;
-      if (!byMonth[dateKey] || entry.price < byMonth[dateKey].price) {
-        byMonth[dateKey] = { price: entry.price, depart_date: entry.depart_date };
-      }
+    const exact = selectExactFare(all, depart_date, return_date);
+    if (!exact) {
+      return sendFare({
+        success: true,
+        data: { [destination]: {} },
+        mode: 'specific',
+        requested: { depart_date, return_date },
+      });
     }
 
+    const dateKey = depart_date.slice(0, 7);
     return sendFare({
       success: true,
-      data: { [destination]: byMonth },
-      found_at: new Date().toISOString(),
+      data: { [destination]: { [dateKey]: {
+        price: exact.price,
+        depart_date: exact.depart_date,
+        return_date: exact.return_date,
+        found_at: exact.found_at,
+        exact: true,
+      }}},
+      mode: 'specific',
+      source: exact.source,
     });
   } catch (err) {
     console.error('[/api/flights] error:', err.message);
