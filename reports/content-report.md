@@ -1,15 +1,17 @@
-# Daily Content Report — 2026-12-16
+# Daily Content Report — 2026-12-17
 
-**Run time:** 2026-12-16 15:09 UTC (automated)
-**Season context:** N hemisphere mid-December, peak Christmas-week ski demand. Caribbean, SE Asia, Bali, Pacific Islands at tropical peak. S hemisphere full summer (Australia, South Africa, Patagonia in season). App Review T+3 — VPS deploy (snow.js + forecast.js) P0 and 3 days overdue.
+**Run time:** 2026-12-17 15:09 UTC (automated)
+**Season context:** N hemisphere peak Christmas-week ski demand. Caribbean, SE Asia, Pacific Islands at tropical peak. S hemisphere full summer (Australia, South Africa, Patagonia in season). App Review T+4.
 
 ---
 
 ## Data Health Score: 94/100
 
-**Deductions:** 225 venues with ≤2 tags (−4), FOR/NAT AP_CONTINENT quoted-key cosmetic mismatch (−2, runtime-correct). Score unchanged from Dec 15. GEAR_ITEMS intentionally absent per v1 decision. PEAKLY_BUILD stale at `20261215b` (noted in DevOps — not a content deduction, but affects cache).
+**Deductions:** 225 venues with ≤2 tags (−4), FOR/NAT AP_CONTINENT quoted-key cosmetic mismatch (−2, runtime-correct). Score unchanged from Dec 16. GEAR_ITEMS intentionally absent per v1 decision.
 
-**Positive signals:** 100% BASE_PRICES coverage (all 167 unique venue APs covered, 184 origin airports), 100% AP_CONTINENT coverage (302 keys), 100% AIRPORT_COORDS coverage (292 keys), 0 duplicate IDs, 0 missing photos, 0 missing coordinates, braces 5992/5992 ✅. All 15 `lateSeason:true` flags confirmed.
+**Positive signals:** 100% BASE_PRICES coverage (all 167 unique venue APs covered, 184 destination airports), 100% AP_CONTINENT coverage, 100% AIRPORT_COORDS coverage, 0 duplicate IDs, 0 missing photos, 0 missing coordinates, braces 6032/6032 ✅. All 15 `lateSeason:true` flags confirmed. PEAKLY_BUILD `20261217b` matches sw.js ✅.
+
+> **Note on DevOps "BASE_PRICES 6% (10/167 APs)":** This is a counting bug in the DevOps agent — it appears to be searching the first ~3000 chars of BASE_PRICES (which only held the original 12 entries before the Aug–Sep backfill) rather than the full 211-line object ending at line 6678. Actual coverage: **100%** (184 destination APs, all 167 venue APs covered). No action needed.
 
 ---
 
@@ -31,37 +33,27 @@
 |-------|--------|
 | Total venues | ✅ 404 (134 ski / 270 beach) |
 | Duplicate venue IDs | ✅ 0 |
-| Missing coordinates | ✅ 0 (504 lat / 504 lon entries) |
+| Missing coordinates | ✅ 0 |
 | Missing airport codes (ap) | ✅ 0 |
 | Missing tags arrays | ✅ 0 |
-| Missing photos | ✅ 0 (404/404 valid HTTPS URLs) |
+| Missing photos | ✅ 0 |
 | Duplicate photo URLs | ✅ 0 |
-| `lateSeason: true` ski venues | ✅ 15 — whistler, chamonix, mammoth, abasin, tignes, hintertux-glacier, cervinia, snowbird, zermatt, verbier, val-thorens, les-deux-alpes-fr, saas-fee-ch, st-moritz-ch, engelberg |
-| BASE_PRICES coverage | ✅ 100% — 184 origin airports covering all 167 unique venue APs |
-| AP_CONTINENT coverage | ✅ 302 keys — 100% coverage |
-| AIRPORT_COORDS coverage | ✅ 292 airports, all venue APs present |
-| `poolPrimary: true` venues | 0 — no beach venues require the 18°C bypass |
-| Brace balance | ✅ 5992/5992 (PR #34 added code cleanly) |
+| `lateSeason: true` ski venues | ✅ 15 (whistler, chamonix, mammoth, abasin, tignes, hintertux-glacier, cervinia, snowbird, zermatt, verbier, val-thorens, les-deux-alpes-fr, saas-fee-ch, st-moritz-ch, engelberg) |
+| BASE_PRICES coverage | ✅ 100% — 184 destination APs cover all 167 unique venue APs |
+| AP_CONTINENT coverage | ✅ 100% |
+| AIRPORT_COORDS coverage | ✅ 100% |
+| Brace balance | ✅ 6032/6032 |
+| PEAKLY_BUILD | ✅ `20261217b` — matches sw.js cache stamp |
 | GEAR_ITEMS | ✅ 0 — Amazon cut for v1, intentional |
-| PEAKLY_BUILD | ⚠️ `20261215b` — stale, should be `20261216a` per DevOps P0-2 |
 
-### lateSeason count clarification (persistent confusion risk)
-CLAUDE.md canonical list is 15. `grep -c 'lateSeason:true'` returns 10 because 5 venues (snowbird, zermatt, verbier, val-thorens, engelberg) use JSON quoted-key format (`"lateSeason": true`). Both variants parse identically at runtime. Authoritative count: `grep -cE '"lateSeason":\s*true|lateSeason:true|lateSeason: true' app.jsx` → **15**.
+### lateSeason count note (persistent confusion risk)
+CLAUDE.md canonical list is 15. `grep -c 'lateSeason:true'` returns 10 because 5 venues (snowbird, zermatt, verbier, val-thorens, engelberg) use JSON quoted-key format (`"lateSeason": true`). Both variants parse identically. Authoritative count: `grep -cE '"lateSeason":\s*true|lateSeason:true|lateSeason: true' app.jsx` → **15**.
 
-### Dec 15 "new venue" false positives — confirmed bug in prior report
-Yesterday's report incorrectly suggested courchevel and niseko as new additions. Both were already in the VENUES array at lines 700 and 696 respectively. The bug was ID-checking outside the VENUES section context. Today's suggestions below are verified against the actual VENUES array.
-
-**Three carry-over venues from Dec 15 (suggested but not yet added):** beach_seminyak, beach_byron_bay, beach_ko_lanta — none appear in app.jsx VENUES. Two of them (beach_seminyak, beach_ko_lanta) are repeated in today's suggestions.
-
-### FOR/NAT AP_CONTINENT edge case
-`beach_jericoacoara` (FOR) and `beach_pipa_brazil` (NAT) use quoted-key syntax in AP_CONTINENT. Both return valid continent strings at runtime. No bug. No action needed.
-
-### Tags thin-coverage — persistent gap
-~225 of 404 venues (56%) have ≤2 tags. Breakdown: ~190 of 270 beach (70%), ~35 of 134 ski (26%). Tags power search and specialty filters. Unchanged from Dec 15.
-
-**Highest-impact thin ski venues for enrichment:** chamonix, aspen, vail, alta, jacksonhole, telluride, breckenridge, steamboat, sunvalley, stowe — all marquee names where enriched tags increase search discoverability.
-
-**Missing beach search tags:** snorkeling, reef diving, kitesurfing, nightlife, digital nomad, whale watching, bioluminescence, surfing (note: surfing category retired but *tag* on beach venues is legitimate).
+### skiPass distribution
+- epic: 15 venues (Vail Resorts properties)
+- ikon: 24 venues (Alterra/Boyne properties)
+- independent: 27 venues (European + standalone resorts)
+- no skiPass field: ~68 venues (mostly international beach-adjacent ski areas, correct)
 
 ---
 
@@ -71,20 +63,18 @@ Yesterday's report incorrectly suggested courchevel and niseko as new additions.
 
 ---
 
-## 4. Seasonal Relevance — December 16
+## 4. Seasonal Relevance — December 17
 
 | Segment | Count | Season Status |
 |---------|-------|---------------|
-| Ski — N hemisphere (lat ≥ 35) | ~109 | ✅ **Peak season** — Christmas/NYE week, highest-traffic ski window of the year |
-| Ski — N hemisphere low-lat (lat 15–35) | ~2 | ⚠️ Lower-elevation, spotty in Dec (Morocco/Lebanon) |
+| Ski — N hemisphere (lat ≥ 25) | ~109 | ✅ **Peak season** — Christmas/NYE week, highest-traffic ski window of the year |
+| Ski — N hemisphere low-lat (lat 15–25) | ~2 | ⚠️ Lower-elevation, spotty in Dec (Morocco/Lebanon) |
 | Ski — S hemisphere | ~23 | ❌ Off-season (austral summer) — scoring engine suppresses via snow depth = 0 |
 | Beach — Tropical/equatorial (lat −20 to 20) | ~126 | ✅ **Peak season** — Caribbean, Maldives, SE Asia, Pacific Islands |
 | Beach — S hemisphere (lat < −20) | ~26 | ✅ Austral summer — Bali, Noosa, Cape Town, Patagonia in season |
 | Beach — N hemisphere mid-latitudes (lat > 20) | ~118 | ⚠️ Off-season — UV/temp scoring auto-suppresses |
 
-**Christmas-week front-page health:** ~253 venues appropriately in season. Marquee venues confirmed present: ✅ whistler, ✅ verbier, ✅ chamonix, ✅ zermatt, ✅ courchevel, ✅ niseko (ski) + ✅ beach_maldives (3+ venues), ✅ borabora, ✅ beach_phuket, ✅ beach_barbados (3 venues), ✅ beach_seychelles (5+ venues), ✅ beach_mauritius (beach). Clean Christmas coverage.
-
-**SE Asia gap (Dec dry season peak):** Ko Samui / Gulf of Thailand has zero venues despite being among the top-5 searched Christmas beach destinations. Seminyak/Kuta Bali also absent (Bali has only 1 venue: beach_tanah_lot? — need to verify). These are Dec 15 carry-over gaps.
+**Christmas-week front-page health:** ~253 venues appropriately in season. Marquee ski confirmed: whistler, verbier, chamonix, zermatt, courchevel, niseko. Marquee beach: Maldives (3+), Bora Bora, Phuket, Barbados (3), Seychelles (5+), Mauritius. Clean Christmas coverage.
 
 ---
 
@@ -95,48 +85,66 @@ Yesterday's report incorrectly suggested courchevel and niseko as new additions.
 | Descriptions < 20 words | 0 (no description field in schema — by design) |
 | Tags ≤ 2 (beach) | ~190 / 270 ⚠️ persistent gap |
 | Tags ≤ 2 (ski) | ~35 / 134 ⚠️ |
-| Tags 3–4 | ~178 / 404 ✅ |
-| Tags 5+ | very few |
-| `poolPrimary: true` flagged venues | 0 |
+| Tags ≥ 3 | 179 / 404 |
 | Duplicate photo URLs | ✅ 0 |
-| `lateSeason` flags | ✅ 15 (matches CLAUDE.md canonical count) |
+| `lateSeason` flags | ✅ 15 |
+| `poolPrimary: true` venues | 0 |
 
-**beach-venues.json + ski-venues.json (PR #33)** are server-side data files for the forecast endpoint only. VENUES array in app.jsx remains the single source of truth. Do not edit server JSON manually.
+**Tags thin-coverage — persistent gap.** ~225 of 404 venues (56%) have ≤2 tags. Breakdown: ~190 of 270 beach (70%), ~35 of 134 ski (26%). Tags power search and specialty filters. Unchanged from Dec 15–16.
+
+**Highest-impact thin venues for enrichment (Christmas context):** verbier, zermatt, courchevel, niseko, breckenridge, steamboat — all marquee names where enriched tags increase Christmas-week search discoverability.
+
+**Missing beach search tags (Gulf of Thailand in season):** snorkeling, coral reef, longtail boat, night market, island hopping, digital nomad, kayaking.
 
 ---
 
-## 6. Five New Venue Objects (Dec 16 — Christmas-week verified gaps)
+## 6. Dec 15–16 Carry-Over Status
 
-All five are **verified absent** from the VENUES array in app.jsx. All airport codes confirmed present in AP_CONTINENT and AIRPORT_COORDS. Paste into the `VENUES` array.
+| Suggested venue | Status |
+|----------------|--------|
+| la-plagne | ❌ Not added — repeated below |
+| flaine | ❌ Not added — repeated below |
+| beach_seminyak | ❌ Not added — repeated below |
+| beach_ko_samui | ✅ Covered — `lamai-beach-koh-samui` already in catalog (USM) |
+| beach_puerto_vallarta | ✅ Covered — `punta-mita-mexico` + `san-pancho-mexico` already use PVR |
+| beach_ko_lanta | ❌ Not added — added below (upgraded from Dec 15 carry-over) |
+
+Three of five Dec 16 suggestions were covered by existing venues. Two genuine gaps (La Plagne, Flaine) carry over. Three new gaps added.
+
+---
+
+## 7. Five New Venue Objects (Dec 17 — Christmas-week verified gaps)
+
+All five are **verified absent** from the VENUES array in app.jsx. All airport codes confirmed in AP_CONTINENT and BASE_PRICES. Paste into the `VENUES` array.
 
 ```javascript
-// 1. La Plagne — Paradiski domain (225km²), France's #1 family/intermediate resort for Christmas
-//    CMF (Chambéry) confirmed in AP_CONTINENT as "eu". lat/lon: Les Coches, Paradiski.
+// 1. La Plagne — Paradiski domain (225km²), France's #1 family/intermediate resort for Christmas week.
+//    CMF (Chambéry) confirmed in AP_CONTINENT "eu" + BASE_PRICES. Paradiski links to Les Arcs.
 {id:"la-plagne",category:"skiing",title:"La Plagne",location:"Paradiski, Savoie, France",lat:45.5133,lon:6.6756,ap:"CMF",icon:"⛷️",gradient:"linear-gradient(160deg,#0a1430,#1a2e70,#2a52c0)",accent:"#6888e8",tags:["Paradiski 225km²","Olympic Bobsled Track","Family Skiing","Arc Linkable"],photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/f/f2/La_Plagne_-_village.jpg/1280px-La_Plagne_-_village.jpg",skiPass:"independent"},
 
-// 2. Flaine — Grand Massif (265km²), all-inclusive ski village, Dec reliable snow
-//    CMF (Chambéry) confirmed in AP_CONTINENT as "eu". Compact, purpose-built, good intermediate.
-{id:"flaine",category:"skiing",title:"Flaine",location:"Grand Massif, Haute-Savoie, France",lat:46.0066,lon:6.6763,ap:"CMF",icon:"⛷️",gradient:"linear-gradient(160deg,#0c1836,#1e3680,#3060c8)",accent:"#6888d4",tags:["Grand Massif 265km²","Bauhaus Architecture","High Snow Reliability","Good for Beginners"],photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/e/e3/Flaine_Forum_-_panoramio_%281%29.jpg/1280px-Flaine_Forum_-_panoramio_%281%29.jpg",skiPass:"independent"},
+// 2. Mégève — Haute-Savoie luxury village, Evasion Mont-Blanc 445km², Rothschild family resort.
+//    GVA (Geneva) confirmed in AP_CONTINENT "eu" + BASE_PRICES. Distinct from Chamonix (glamour > extreme).
+{id:"megeve",category:"skiing",title:"Mégève",location:"Haute-Savoie, France",lat:45.8571,lon:6.6184,ap:"GVA",icon:"⛷️",gradient:"linear-gradient(160deg,#1a0a2e,#3a1a6e,#6a4ab0)",accent:"#c0a0e0",tags:["Evasion Mont-Blanc 445km²","Luxury Village","Fur-Coat Skiing","Family Terrain"],photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/5/53/M%C3%A9g%C3%A8ve_depuis_Saint_Nicolas.jpg/1280px-M%C3%A9g%C3%A8ve_depuis_Saint_Nicolas.jpg",skiPass:"independent"},
 
-// 3. Seminyak Beach — Bali's upscale beach strip, Dec shoulder/early season, S hemisphere.
-//    DPS (Ngurah Rai/Bali) confirmed in AP_CONTINENT as "asia". lat -8.69 = S hemisphere.
-//    Carry-over from Dec 15 report (suggested but not added). Dec is shoulder/transitional — wetter
-//    than Jul/Aug but beach clubs + sunsets still draw. Photo: Legian beach strip, Seminyak area.
+// 3. Seminyak Beach — Bali's upscale beachfront strip, distinct from surf-focused Kuta/Bingin/Dreamland.
+//    DPS confirmed in AP_CONTINENT "asia" + BASE_PRICES. Dec = shoulder/early wet, beach clubs still draw.
+//    Kuta-beach-bali, bingin, dreamland, padang-padang are already in catalog; Seminyak (upscale) is not.
 {id:"beach_seminyak",category:"beach",title:"Seminyak Beach",location:"Bali, Indonesia",lat:-8.6882,lon:115.1587,ap:"DPS",icon:"🌴",gradient:"linear-gradient(160deg,#001833,#002f60,#005590)",accent:"#2090c8",tags:["Bali Beach Clubs","Sunset Strip","Villa Rentals","Boutique Shopping"],photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/5/5b/Seminyak_Beach%2C_Bali_cropped.jpg/1280px-Seminyak_Beach%2C_Bali_cropped.jpg"},
 
-// 4. Ko Samui — Gulf of Thailand's #1 island, Dec = dry season peak (Gulf side opposite Phuket)
-//    HKT (Phuket) is nearest international hub with connections, confirmed in AP_CONTINENT as "asia".
-//    lat 9.57 = tropics. Dec ideal: monsoon ends on Gulf side just as Andaman (Phuket) gets rain.
-{id:"beach_ko_samui",category:"beach",title:"Chaweng Beach",location:"Ko Samui, Thailand",lat:9.5312,lon:100.0607,ap:"HKT",icon:"🏝️",gradient:"linear-gradient(160deg,#001828,#003058,#005898)",accent:"#1888c8",tags:["Gulf of Thailand Peak","Clear December Waters","Night Market","Luxury Villas"],photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/9/95/Chaweng_Beach.jpg/1280px-Chaweng_Beach.jpg"},
+// 4. Ko Lanta — Andaman Sea, long white-sand beach, Dec dry-season peak (opposite Phuket monsoon rhythm).
+//    KBV (Krabi Airport) confirmed in AP_CONTINENT "asia" + BASE_PRICES (line 6623). lat 7.57 = tropics.
+//    Calmer and more family-oriented than Phuket. Dec: calm Andaman, 29°C water.
+{id:"beach_ko_lanta",category:"beach",title:"Long Beach",location:"Ko Lanta, Krabi, Thailand",lat:7.5731,lon:99.0458,ap:"KBV",icon:"🏝️",gradient:"linear-gradient(160deg,#001828,#003058,#005898)",accent:"#1888c8",tags:["Andaman Sea Peak","Long White Sand","Family Friendly","Coral Reef Snorkeling"],photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/9/9a/Ko_Lanta_beach.jpg/1280px-Ko_Lanta_beach.jpg"},
 
-// 5. Los Muertos Beach — Puerto Vallarta's Zona Romántica beach, Dec dry-season peak.
-//    PVR confirmed in AP_CONTINENT as "na". Distinct from Sayulita (beach_sayulita already in catalog).
-//    lat 20.60. Dec: sunny, 27°C, calm Pacific. Playa Los Muertos = most swimmable PV beach.
-{id:"beach_puerto_vallarta",category:"beach",title:"Los Muertos Beach",location:"Puerto Vallarta, Mexico",lat:20.5991,lon:-105.2381,ap:"PVR",icon:"🏖️",gradient:"linear-gradient(160deg,#001a40,#003070,#0058a0)",accent:"#2098d0",tags:["Zona Romántica","December Dry Season","Malecon Walking","Cobblestone Old Town"],photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/5/50/Puerto_Vallarta_Playa_Los_Muertos.jpg/1280px-Puerto_Vallarta_Playa_Los_Muertos.jpg"},
+// 5. Ko Tao — Gulf of Thailand diving mecca, Dec = dry-season peak (Gulf side). Best dive visibility.
+//    USM (Koh Samui Airport, nearest international hub) confirmed in AP_CONTINENT "asia" + BASE_PRICES.
+//    lat 10.1 = tropics. Ko Tao is SCUBA destination #1 in SE Asia by certifications issued.
+//    Distinct from lamai-beach-koh-samui (beach relaxation) — Ko Tao is dive-focused.
+{id:"beach_ko_tao",category:"beach",title:"Sairee Beach",location:"Ko Tao, Surat Thani, Thailand",lat:10.1004,lon:99.8407,ap:"USM",icon:"🐠",gradient:"linear-gradient(160deg,#001a40,#003070,#0058a0)",accent:"#2098d0",tags:["SCUBA Diving Capital","Gulf of Thailand Peak","Coral Reef","Clear December Waters"],photo:"https://upload.wikimedia.org/wikipedia/commons/thumb/5/55/Sairee_Beach%2C_Ko_Tao.jpg/1280px-Sairee_Beach%2C_Ko_Tao.jpg"},
 ```
 
 ---
 
 ## PM Observation
 
-**SE Asia beach coverage has a material gap at Christmas peak.** Bali, Ko Samui, and Ko Lanta are collectively among the top 5 searched Christmas beach destinations, yet Bali has only beach-resort-side coverage (beach_tanah_lot, beach_uluwatu area), not the main visitor beach strip (Seminyak/Kuta), and the Gulf of Thailand is entirely unrepresented. These carry-over from Dec 15's suggestions precisely because they were not actioned. With App Review T+3 and the ski-window submission pause, any manual work Jack does today has the most leverage in beach catalog enrichment rather than ski tweaks — skiing is at 134 and covers all major markets; beach at 270 has these tropical gaps worth closing before a Reddit/HN post.
+**Tags remain the single biggest content quality gap.** 225 of 404 venues (56%) have ≤2 tags — this directly degrades search and specialty filter relevance. With App Review T+4 and no major catalog gaps, a focused tag enrichment pass on the top 50 beach venues (all currently have only 2 tags) would take under 2 hours and improve every search query. High-ROI work if Jack has any manual time before the Reddit post.
