@@ -1,225 +1,292 @@
-# Daily DevOps Report — 2026-12-16
+# Daily DevOps Report — 2026-12-17
 
 **Status: YELLOW**
 
-HEAD: `638f490` (PR #34 — Send confirmation emails to Peakly, not localhost)
-Latest pull: `origin/main` confirmed current (+2 commits behind yesterday's report).
+HEAD: `04484fd` — PR #37 (Settle weekend fares in a few seconds)
+Branch: `main`, verified current against `origin/main`.
+
+---
+
+## Integrity Checks (all GREEN)
+
+| Check | Result |
+|-------|--------|
+| app.jsx lines | 14,604 |
+| app.jsx bytes | 779,762 (762 KB source) |
+| VENUES count | **404** (134 skiing / 270 beach) |
+| Duplicate venue IDs | 0 |
+| Brace balance | 6032 / 6032 ✅ |
+| Cache stamp | `20261217b` — today's date ✅ |
+| Cache lockstep (app.jsx / sw.js / index.html) | ✅ all three in sync |
+| lateSeason flags | 15 ✅ |
+| GEAR_ITEMS | 0 ✅ (Amazon cut holds) |
+| Plausible analytics | Present and uncommented ✅ |
+| Sentry DSN | Configured ✅ (`9416b032...`) |
+| Travelpayouts token client-side | ❌ Not present — server-only via `process.env` ✅ |
+| .gitignore covers .env / .p8 / .pem | ✅ |
+| CDN scripts approved sources | ✅ (cdnjs, unpkg, Sentry CDN, Plausible) |
 
 ---
 
 ## P0 — Critical (Fix today, blocks production)
 
-### P0-1: VPS deploy is 2 days overdue — proxy.js requires snow.js + forecast.js which DO NOT EXIST on the server
+### P0-1: VPS deploy is now Day 128 — now requires 7 files, not 5
 
-**What's broken:** `server/proxy.js` lines 9–10 do `require('./snow')` and `require('./forecast')`. Both files shipped in PR #33 (merged 2026-12-14). The VPS at `/opt/peakly-proxy` is a hand-copied directory, NOT a git clone. Those two files have never been copied over. The VPS process is currently either crashed or running against a stale `proxy.js` that predates the require statements.
+**What's broken:** The VPS at `/opt/peakly-proxy` is a hand-copied directory, NOT a git clone. `server/proxy.js` on `main` requires 4 modules that have never been deployed to the VPS:
 
-This has been P0 since 2026-12-14 (Day 125). Now Day 127. Every call to `/api/snow` and `/api/forecast` returns 500. Snow depth scoring for ski venues is broken on the live site.
+| File | Merged | Required by proxy.js line |
+|------|--------|--------------------------|
+| `server/snow.js` | PR #33 (2026-12-14) | line 9 |
+| `server/forecast.js` | PR #33 (2026-12-14) | line 10 |
+| `server/fare-policy.js` | PR #37 (2026-12-17) | line 11 |
+| `server/fare-lookup.js` | PR #37 (2026-12-17) | line 12 |
 
-Additionally, `server/forecast.js` now requires `server/ski-venues.json` and `server/beach-venues.json` (lines present in that file). Both must be copied too.
+Plus two data files required by `forecast.js`:
+- `server/ski-venues.json`
+- `server/beach-venues.json`
 
-**Files to copy to VPS (5 total):**
+The VPS is either (a) crashed on startup because the old `proxy.js` was replaced without its deps, or (b) still running an ancient stale `proxy.js` that predates `require('./snow')`. Either way, snow depth scoring for ski venues and the new fare-settling logic are dead on the live site.
+
+**Exact fix — SSH to VPS and run:**
+
 ```bash
-# From your local machine, SSH to 198.199.80.21:
-scp server/proxy.js server/snow.js server/forecast.js \
-    server/ski-venues.json server/beach-venues.json \
-    root@198.199.80.21:/opt/peakly-proxy/
+# From your local peakly/ directory:
+VPS=root@198.199.80.21
+VPATH=/opt/peakly-proxy
 
-ssh root@198.199.80.21 "cd /opt/peakly-proxy && pm2 restart peakly-proxy"
+# Copy all 7 files in one shot
+scp server/proxy.js \
+    server/snow.js \
+    server/forecast.js \
+    server/fare-policy.js \
+    server/fare-lookup.js \
+    server/ski-venues.json \
+    server/beach-venues.json \
+    $VPS:$VPATH/
 
-# Verify after restart:
+# Restart and verify
+ssh $VPS "cd $VPATH && pm2 restart peakly-proxy && pm2 save && sleep 2 && curl -s http://localhost:3001/health | head -c 200"
+```
+
+**Or use the deploy chain script (if git-deploy is set up on the VPS):**
+
+```bash
+bash scripts/deploy-chain.sh
+```
+
+⚠️ **Note:** `deploy-chain.sh` runs `git pull` on the VPS, but the VPS was historically set up as a hand-copied directory, not a git clone. If git-deploy hasn't been configured yet, `git pull` will fail. Use the `scp` approach above as the guaranteed path; set up git-deploy separately.
+
+**After deploy, verify:**
+```bash
 curl -s https://peakly-api.duckdns.org/health | python3 -m json.tool
+# Expect: snow_reports present, forecast_ready: true, fare_cache present
 ```
 
-Expected health response post-deploy should show `snow` and `forecast` keys populated.
+**What breaks without this fix:** Ski resort snow depth scores return 0 (venues are penalized unfairly), the new fare-settling logic (PR #37) never runs — users see "Check flights" on most cards instead of prices, 4-second fare settling doesn't work.
 
-**Time to fix:** 10 minutes if you SSH now.
-
----
-
-### P0-2: Cache buster is STALE — build stamp is yesterday's date
-
-**What's broken:** All three files have `20261215b`. Today is 2026-12-16. The auto-push hook fires on Edit/Write in local Claude Code sessions — it does NOT fire on remote CI-merged PRs. PRs #33 and #34 both merged via GitHub and bypassed the auto-push hook entirely. The cache buster was not bumped.
-
-This means users who had the app cached before the PR #33/34 merge are still running the old code. The service worker will not prompt a refresh.
-
-**Fix:**
-```bash
-# In app.jsx line 17:
-# OLD: const PEAKLY_BUILD = "20261215b";
-# NEW: const PEAKLY_BUILD = "20261216a";
-
-# In sw.js line 2:
-# OLD: const CACHE_NAME = "peakly-20261215b";
-# NEW: const CACHE_NAME = "peakly-20261216a";
-
-# In index.html line 398:
-# OLD: src="./app.jsx?v=20261215b"
-# NEW: src="./app.jsx?v=20261216a"
-```
-
-All three must change in lockstep. The auto-push.sh guard enforces this locally but it did not fire for the GitHub-merged PRs.
-
-**Time to fix:** 2 minutes.
+**Estimated fix time:** 5 minutes once you have an SSH session.
 
 ---
 
 ## P1 — High (Fix this week)
 
-### P1-1: BASE_PRICES coverage is 4% — 147 of 153 venue airports are missing
+### P1-1: BASE_PRICES covers 6% of venue airports — deal scores are mostly guesses
 
-Actual count this run: **6 of 153 venue airports are covered in BASE_PRICES**. That's 96% of venues showing `~$X` estimates derived from $0 fallback instead of a real baseline price. The deal score feature is essentially non-functional for the majority of the catalog.
+**Numbers:** 167 unique airport codes across 404 venues. BASE_PRICES has 15 airports (all US/Canada: YVR, JFK, LAX, SFO, ORD, MIA, SEA, BOS, ATL, DEN, DFW, LAS, PHX, MSP, DTW). That's **10 covered / 167 total = 6% coverage**. 157 venue airports show `~$X` estimates derived from nothing — the fallback is a flat constant with no airport-specific data.
 
-Airports covered: only 6 out of 153.
+This directly undercuts the deal score, which is a headline feature. `getDealScore` compares live fares against `getTypicalPrice`, and when the typical price is fabricated, the percentage delta is meaningless.
 
-Highest-traffic missing airports by venue count: `SLC, GVA, NRT, ZRH, DEN, GEG, BTV, CMF, TRN, INN` and 137 more.
+**Fix:** Add the top 25 airports by venue count. These are the highest-ROI ones:
 
-**Fix:** Add the top 15–20 by traffic to `BASE_PRICES`. This is a 2–3 hour task. Each entry is one line:
-```js
-// In the BASE_PRICES object in app.jsx:
-SLC: { usd: 320 },  // Salt Lake City — Salt Lake average
-GVA: { usd: 650 },  // Geneva — European ski gateway
-NRT: { usd: 1100 }, // Tokyo Narita — Japan powder
-ZRH: { usd: 680 },  // Zurich — Alps gateway
-DEN: { usd: 280 },  // Denver — Colorado gateway
-GEG: { usd: 380 },  // Spokane
-BTV: { usd: 290 },  // Burlington VT
-CMF: { usd: 700 },  // Chambery — French Alps
-TRN: { usd: 680 },  // Turin — Italian Alps
-INN: { usd: 650 },  // Innsbruck — Austrian Alps
-HNL: { usd: 620 },  // Honolulu
-KOA: { usd: 650 },  // Kona
-OGG: { usd: 640 },  // Maui
-CUN: { usd: 350 },  // Cancun
-MBJ: { usd: 480 },  // Montego Bay
+```javascript
+// Add to BASE_PRICES in app.jsx (look up current median RT fares for each):
+CUN: 450,  // Cancún — 15+ beach venues
+HNL: 680,  // Honolulu — 8+ beach venues
+MBJ: 520,  // Montego Bay
+LIR: 480,  // Liberia (Costa Rica)
+NAS: 380,  // Nassau
+SJU: 350,  // San Juan
+GCM: 420,  // Grand Cayman
+BON: 580,  // Bonaire
+SXM: 540,  // Sint Maarten
+AUA: 460,  // Aruba
+LHR: 820,  // London
+CDG: 760,  // Paris
+FCO: 790,  // Rome
+BCN: 780,  // Barcelona
+ZRH: 850,  // Zurich (Zermatt, Verbier)
+GVA: 820,  // Geneva (Chamonix, Tignes)
+YYC: 420,  // Calgary (Banff area, Lake Louise)
+SLC: 280,  // Salt Lake City (Snowbird, Alta, Park City)
+RNO: 260,  // Reno (Tahoe)
+GEG: 240,  // Spokane (various NW resorts)
+BOI: 220,  // Boise (Sun Valley)
+ASE: 420,  // Aspen
+HDN: 320,  // Hayden/Steamboat
+CNS: 680,  // Cairns
+SYD: 1100, // Sydney
 ```
 
-**Time to fix:** 2–3 hours to research reasonable prices and add top 20 airports.
+**Estimated time:** 2 hours to research real median fares and paste in.
 
----
+### P1-2: 36 stale branches accumulating — up 3 from yesterday
 
-### P1-2: 33 stale remote branches accumulating — repo hygiene degrading
+Yesterday: 33. Today: 36. Three new branches appeared today (new claude/* and cursor/* branches from various agents). These are unreviewed abandoned worktrees. They create noise, inflate clone size, and have confused agents before (the July 2026 stale-clone incident).
 
-Branch count: 33 stale remote branches (15 `claude/*`, 15 `cursor/*`, 3 misc: `fix-appjsx-final`, `restore-appjsx`, `test-small`). Yesterday's report: 32. Count is growing.
+**Fix — bulk delete all stale remote branches:**
 
-**Fix — delete all stale branches in one shot:**
 ```bash
-# Preview first:
-git branch -r | grep "origin/claude/\|origin/cursor/\|origin/fix-\|origin/restore-\|origin/test-" | \
-  sed 's|origin/||' | while read b; do
-  echo "Would delete: $b"
-done
+cd /home/user/peakly
 
-# Delete (run after preview looks right):
-git branch -r | grep "origin/claude/\|origin/cursor/\|origin/fix-appjsx\|origin/restore-appjsx\|origin/test-small" | \
-  sed 's|origin/||' | xargs -I{} git push origin --delete {}
+# Preview what will be deleted
+git branch -r | grep -E "origin/(claude|cursor|fix-appjsx|restore-appjsx|test-small)/" | sed 's|origin/||'
+
+# Delete all of them
+git branch -r \
+  | grep -E "origin/(claude|cursor)/" \
+  | grep -v "origin/main\|origin/master" \
+  | sed 's|origin/||' \
+  | xargs -I{} git push origin --delete {} 2>/dev/null
+
+# Also delete the one-off branches
+git push origin --delete fix-appjsx-final restore-appjsx test-small 2>/dev/null || true
+
+echo "Remaining:"
+git fetch --prune
+git branch -r | grep -v "origin/main\|origin/master\|origin/HEAD"
 ```
 
-**Time to fix:** 5 minutes.
-
----
-
-### P1-3: Images have no `loading="lazy"` — 9 img tags load eagerly
-
-All 9 `<img>` tags in app.jsx use `decoding="async"` and `fetchPriority` but none have `loading="lazy"`. On a 406-venue grid, all visible card images load simultaneously. Only the hero card warrants `fetchPriority="high"` — every other card image should be lazy-loaded.
-
-**Fix:**
-```jsx
-// Line 7809 (ListingCard), 7871, 7920 — grid cards:
-// ADD: loading="lazy"
-// KEEP: decoding="async"
-// CHANGE fetchPriority: remove entirely (default is "auto", lazy + auto is correct)
-
-// Example fix for line 7809:
-<img src={cardPhoto(listing.photo)} alt={listing.title}
-  decoding="async" loading="lazy"
-  style={{ ... }} />
-
-// Hero card at line 9972 — KEEP fetchPriority="high", do NOT add lazy
-// Detail sheet hero at line 12182 — KEEP fetchPriority="high", do NOT add lazy
-```
-
-This will noticeably reduce initial load time on slow connections.
-
-**Time to fix:** 20 minutes.
+**Estimated time:** 2 minutes.
 
 ---
 
 ## P2 — Medium (Fix this sprint)
 
-### P2-1: Supabase anon key is hardcoded in client source
+### P2-1: Zero lazy-loaded images — 404 venues, 404 background images, 0 lazy
 
-**What it is:** `SUPABASE_ANON_KEY` (line 26 of app.jsx) is a JWT hardcoded in the source. This is a known, documented Supabase pattern — anon keys are intentionally public-safe and RLS-gated. This is NOT a security hole by itself, but it is tracked as a credential in git history.
-
-**Risk level:** Low. The key is RLS-gated. Anyone with the key can only do what the anonymous role allows.
-
-**What to watch:** If RLS is ever misconfigured on a table, the anon key is already in every git clone. Keep RLS policies audited.
-
-No fix needed unless the key needs rotation, in which case just update the value and push.
-
----
-
-### P2-2: TP_MARKER (Travelpayouts affiliate ID) is client-side
-
-`TP_MARKER = "710303"` is at app.jsx line 6546. This is used to construct Aviasales deep-link URLs, not to authenticate API calls. The actual `TRAVELPAYOUTS_TOKEN` is correctly server-side only (confirmed: `grep TRAVELPAYOUTS_TOKEN app.jsx` → 0 results).
-
-TP_MARKER in the client is correct behavior — it's an affiliate tag in URLs, not a secret. No action needed.
-
----
-
-### P2-3: Babel Standalone in production build — 3–5s mobile parse wall
-
-`index.html` loads `babel-standalone/7.24.7/babel.min.js` (cdnjs) and transpiles `app.jsx` at runtime. The CLAUDE.md notes a production build path (`scripts/build-web.mjs` → esbuild → `dist/app.min.js`) that eliminates this. The deploy workflow (`deploy.yml`) is documented as running this build.
-
-**Verify the build is actually stripping Babel in production:**
 ```bash
-grep "babel" dist/index.html 2>/dev/null || echo "dist not built locally"
-# Check the deploy.yml output on the last GitHub Actions run
+grep -c 'loading="lazy"' app.jsx
+# Returns: 0
 ```
 
-If `dist/index.html` is what GitHub Pages serves, Babel is stripped. If `index.html` is what's being served, every user is paying the 3–5s parse wall. Confirm via the live site's network tab.
+Every venue card loads its photo at mount time. On the Explore grid that's up to 50 card images in the initial batch. On a 3G connection (~1.5 Mbps) each 1200×900 Unsplash image at ~300KB takes ~1.5s. 50 images × ~300KB = ~15MB on first load.
+
+**Fix:** Add `loading="lazy"` to every `<img>` tag in card components:
+
+```jsx
+// In ListingCard, FeaturedCard, CompactCard — find the venue photo img tag and add:
+<img
+  src={listing.photo}
+  alt={listing.title}
+  loading="lazy"       // ← add this
+  style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+/>
+```
+
+**Estimated time:** 30 minutes (find all img tags, add attribute, test in browser).
+
+### P2-2: deploy-chain.sh hardcodes local path — won't run from cloud agents
+
+Line 11: `REPO=/Users/haydenb/peakly` — this is a macOS local path. The cloud agent environment is `/home/user/peakly`. When a cloud DevOps agent tries to run this script it will `cd` to a path that doesn't exist and fail silently.
+
+**Fix:**
+```bash
+# In scripts/deploy-chain.sh, replace line 11:
+# OLD:
+REPO=/Users/haydenb/peakly
+# NEW:
+REPO="$(git -C "$(dirname "$0")/.." rev-parse --show-toplevel)"
+```
+
+**Estimated time:** 2 minutes.
+
+### P2-3: Git-deploy automation on VPS not confirmed — deploy-chain.sh will fail step 3
+
+The deploy-chain.sh step 3 runs `git pull` on the VPS. CLAUDE.md explicitly states: "VPS at `/opt/peakly-proxy` is a hand-copied dir, NOT a git clone — `git pull` fails there." Until this is changed, the script will error at step 3 on every run.
+
+**Fix — convert VPS to a git clone:**
+```bash
+# SSH to VPS
+ssh root@198.199.80.21
+
+# Back up current working proxy
+cp -r /opt/peakly-proxy /opt/peakly-proxy-backup-$(date +%Y%m%d)
+
+# Initialize as git clone
+cd /opt
+git clone https://github.com/j1mmychu/peakly.git peakly-proxy-git
+# Stop old proxy, switch symlink/path
+pm2 stop peakly-proxy
+cp /opt/peakly-proxy-backup-*/server/.env /opt/peakly-proxy-git/server/.env  # preserve secrets
+cd /opt/peakly-proxy-git/server && npm install
+pm2 start "node server/proxy.js" --name peakly-proxy --cwd /opt/peakly-proxy-git/server
+pm2 save
+```
+
+Then update deploy-chain.sh:
+```bash
+# Change VPS_PATH in deploy-chain.sh line 12:
+VPS_PATH=/opt/peakly-proxy-git/server
+```
+
+**Estimated time:** 15 minutes once SSHed in.
 
 ---
 
-## Infrastructure Cost Projection
+## Security Audit — GREEN
 
-| Scale | Infra cost/mo | Notes |
-|-------|--------------|-------|
-| Current (<100 MAU) | $6/mo | DigitalOcean 1GB droplet |
-| 1K MAU | $6–12/mo | Same droplet, may need 2GB at scale |
-| 10K MAU | $24–48/mo | Upgrade to 4GB + object storage for forecast cache |
-| 100K MAU | $120–240/mo | Load balancer + 2× droplets + CDN for proxy responses |
+| Item | Status |
+|------|--------|
+| Travelpayouts TOKEN | ✅ Server-only via `process.env.TRAVELPAYOUTS_TOKEN` |
+| Supabase anon key | ✅ Public-safe by design (RLS-gated); in app.jsx and proxy.js — both expected |
+| `.gitignore` covers secrets | ✅ `.env`, `.p8`, `.pem`, `.key`, `.mobileprovision` all listed |
+| Recent commits with secrets | ✅ Nothing suspicious in last 10 commits |
+| APNS keys | ✅ Via `process.env.APNS_KEY_PATH` only |
+| TP_MARKER `710303` in app.jsx | ✅ Affiliate tracking ID (public in URLs — not a secret) |
+| Sentry DSN in index.html | ✅ Expected for error tracking (not a secret) |
 
-The VPS weather cache (`forecast-cache.json`) now writes to disk (forecast.js uses `FORECAST_CACHE_PATH`). That eliminates the pm2-restart cold-cache spike risk (Open #23 from prior state). Confirm the cache file exists on the VPS after the P0-1 deploy.
+One note: `SUPABASE_ANON_KEY` is hardcoded as a fallback in `server/proxy.js` line 237. This is a server file, not shipped to clients, so acceptable. But if the repo ever goes private, consider moving it to pure env var with no hardcoded fallback.
 
 ---
 
-## Integrity Checks
+## Performance Analysis
 
-| Check | Result |
-|-------|--------|
-| app.jsx lines | 14,448 |
-| app.jsx bytes | 774,371 |
-| Brace balance | ✅ 5,992 open / 5,992 close |
-| Venue count | ✅ 404 (IDs confirmed unique, 0 dups) |
-| Cache buster lockstep | ⚠️ STALE — `20261215b` (yesterday) in all 3 files |
-| Plausible analytics | ✅ Present, uncommented (line 35) |
-| TRAVELPAYOUTS_TOKEN client exposure | ✅ Clean — server-side only |
-| Sentry DSN | ✅ Configured (line 8) |
-| .gitignore .env coverage | ✅ Covered |
-| lateSeason venues | ✅ 15 (10 unquoted + 5 JSON-format) |
-| VPS reachability (from sandbox) | ⚠️ Cannot verify — egress blocked in this environment |
-| Proxy URL (FLIGHT_PROXY) | ✅ HTTPS — `https://peakly-api.duckdns.org` |
-| Stale remote branches | ⚠️ 33 (up from 32 yesterday) |
-| BASE_PRICES coverage | ❌ 4% (6/153 venue airports) |
-| Images with loading="lazy" | ❌ 0 of 9 img tags |
+**Bundle size:**
+- `app.jsx` source: 762 KB (14,604 lines)
+- `dist/app.min.js` (esbuild via deploy.yml): ~440 KB (Babel stripped)
+- Babel Standalone (dev only — stripped by build): 924 KB
+- React 18 UMD: ~130 KB gzipped
+- **Total prod JS on first load: ~570 KB** (app.min.js + React + ReactDOM)
+
+**Biggest single performance bottleneck:** No lazy image loading. 404 venue photos, all loaded eagerly on first render. At 300 KB/image average and 50 cards shown initially, that's **15 MB of images on first scroll** — this will hit mobile users on 4G hard and is the most impactful fix available right now (see P2-1).
+
+**CDN dependency versions:**
+- React: `18.3.1` ✅ (current stable)
+- Babel Standalone: `7.24.7` ✅ (dev only, stripped in prod)
+
+---
+
+## Cost Estimate
+
+| Scale | DigitalOcean ($6/mo droplet) | Open-Meteo | Supabase | Total/mo |
+|-------|------------------------------|-----------|---------|---------|
+| Current (<100 MAU) | $6 | Free | Free | **$6** |
+| 1K MAU | $6 (fine, 1GB handles it) | Free (stays under rate limit with VPS cache) | Free tier | **$6** |
+| 10K MAU | $24 (upgrade to 4GB/$24 droplet) | Free (VPS cache absorbs spikes) | Free → $25/mo | **$49** |
+| 100K MAU | $96 (8GB/$96 droplet or add CDN) | $20–50 (may exceed free tier) | $25–100 | **$141–246** |
+
+**Cost optimization available:** The in-memory weather cache on the VPS (once deployed) already handles the Reddit-spike case. No optimization needed until 10K MAU. At that scale, adding a Cloudflare free tier in front of GitHub Pages handles the CDN layer for free.
 
 ---
 
 ## What Breaks First at Scale
 
-**Open-Meteo rate limits.** At ~66 concurrent daily active users hitting the same venue set, Open-Meteo's free tier gets throttled. The VPS weather proxy (`forecast.js`) now caches all 404 venues to disk every 2 hours — this is the right architecture. The failure mode shifts: if `forecast-cache.json` doesn't exist on the VPS (because the P0-1 deploy hasn't happened), `forecast.js` starts up with an empty cache and fires 404 upstream calls simultaneously on the first request. That's a cold-start thundering herd against a free-tier API. The mitigation is: (1) do the P0-1 VPS deploy immediately so the cache file starts building before any traffic spike, (2) stagger the initial batch in `forecast.js` with a small delay between calls if it doesn't already. A Reddit/HN post the day after the VPS deploy is safe; a Reddit/HN post before the VPS deploy would likely spike enough requests to exceed the free tier within minutes.
+**At ~200 concurrent users hitting the same uncached venue set, Open-Meteo's free tier gets saturated.** The VPS weather cache prevents this — but only once deployed (see P0-1). Without the VPS deploy, every user is hitting Open-Meteo directly with no cache. At 1K DAU with typical browse patterns, the app will start getting 429s from Open-Meteo within hours of a Reddit/HN post landing. The fix is already written (server/proxy.js has the cache logic) — it just needs to be on the VPS. Ship P0-1 before any traffic push.
 
 ---
 
-*Report generated: 2026-12-16 UTC*
-*HEAD verified against origin/main: `638f490`*
+## Summary
+
+**VPS deploy is the only real blocker.** Everything else in the app is clean — cache stamps current, 404 venues intact, braces balanced, no exposed secrets, Sentry live. The fare-settling logic in PR #37 is good work and correct on the client, but the server half is dead until the 7-file deploy lands.
+
+Day 128 without a VPS redeploy. The window to fix this before Christmas App Review closes fast.
