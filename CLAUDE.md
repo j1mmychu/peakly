@@ -157,6 +157,10 @@ This is not hypothetical. On **2026-07-24** a session ran against a clone frozen
 
 **Corollary:** the Cowork sandbox has **no network egress for git**. If `git fetch` fails there, say so out loud and treat all repo state as unverified — do not fall back to the stale ref and call it current.
 
+## Current State (2026-12-17 — fare honesty)
+
+A displayed flight price must be the round trip the booking link opens: same airports, same depart date, same return date, 1 adult. The proxy's nearest-date fallback (LAX→SEA Fri Dec 18–Mon Dec 21 came back as **$207 for Dec 24–27**, `exact: false`, while Aviasales for the opened dates was **$442**) is gone. No exact cached round trip → empty fare → the button says **Check flights**, with no dollar and no "2m ago". Do not restore a nearest-day or month-cheapest price as if it were this weekend. `server/proxy.js` changed — redeploy the VPS or the old nearest-fare behavior stays live for already-shipped builds.
+
 ## Current State (2026-10-31 — ship pass)
 
 > **App Review:** v1.0 builds 1 and 2 were flagged ITMS-90068 (MinimumOSVersion 13.0). The Xcode app target and Podfile are now **iOS 15.0**. `CURRENT_PROJECT_VERSION` is **3**. Release entitlements use `aps-environment` = production (Debug uses `App.debug.entitlements`). Submission `468d466e-ab22-4db5-bc51-d897a9bcfb8e` was Guideline **2.1** (information needed). Paste-ready reply, recording shot list, and screenshot checklist: `docs/APP_REVIEW_NOTES.md`. Support page: `support.html`. Account deletion is in Profile. Public list-sharing stays off (`CLOUD_SHARE_ENABLED = false`), so there is no user content for other people to report.

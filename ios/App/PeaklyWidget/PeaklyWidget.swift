@@ -194,6 +194,10 @@ struct SmallView: View {
                 Text("\(pick.isEstimate == true ? "~" : "")$\(price)")
                     .font(.system(size: 13, weight: .heavy))
                     .foregroundColor(Brand.blue)
+            } else {
+                Text("Check flights")
+                    .font(.system(size: 12, weight: .heavy))
+                    .foregroundColor(Brand.sub)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
@@ -250,6 +254,10 @@ struct MediumView: View {
                         Text("\(pick.isEstimate == true ? "~" : "")$\(price)")
                             .font(.system(size: 15, weight: .heavy))
                             .foregroundColor(Brand.blue)
+                    } else {
+                        Text("Check flights")
+                            .font(.system(size: 13, weight: .heavy))
+                            .foregroundColor(Brand.sub)
                     }
                     if let dates = pick.dates {
                         Text(dates).font(.system(size: 11)).foregroundColor(Brand.sub).lineLimit(1)
