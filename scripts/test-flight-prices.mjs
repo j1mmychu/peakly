@@ -47,6 +47,10 @@ vm.runInContext([
   extractFunction('isoDay'),
   extractFunction('fareMatchesWindow'),
   extractFunction('confirmedFare'),
+  extractFunction('fareInsideWindow'),
+  extractFunction('pickWindowFare'),
+  extractFunction('preferFare'),
+  extractFunction('farePairsForWindow'),
   extractFunction('readDestFare'),
   extractFunction('classifyFlightResponse'),
   extractFunction('classifyBatchResponse'),
@@ -59,11 +63,13 @@ vm.runInContext([
   extractFunction('getFlightDate'),
   extractFunction('buildFlightUrl'),
   extractFunction('flightCtaLabel'),
+  extractFunction('cardFareLine'),
   extractFunction('priceWithinCap'),
 ].join('\n'), sandbox);
 
 const {
-  fareMatchesWindow, confirmedFare, buildFlightUrl, flightCtaLabel, priceWithinCap, addDaysISO,
+  fareMatchesWindow, confirmedFare, fareInsideWindow, pickWindowFare, preferFare, farePairsForWindow,
+  buildFlightUrl, flightCtaLabel, cardFareLine, priceWithinCap, addDaysISO,
   readDestFare, classifyFlightResponse, classifyBatchResponse, rememberFareResult,
   _flightCacheRead, _flightCacheSetMiss, flightDeadline,
 } = sandbox;
@@ -134,6 +140,40 @@ test('the app no longer invents a trip price', () => {
   assert.equal(src.includes('found_at || new Date()'), false);
   assert.match(src, /function flightCtaLabel/);
   assert.equal(src.includes('remainingAps'), false);
+});
+
+test('a card never shows an estimate as the fare', () => {
+  assert.equal(cardFareLine({ live: false, price: 364, from: 'LAX' }), 'Check flights');
+  assert.equal(cardFareLine({ live: true, price: 442, from: 'LAX' }), '$442 round trip');
+  assert.equal(cardFareLine({ live: true, price: 257, from: 'LAX', depDate: '2026-12-18', retDate: '2026-12-20' }), 'Fri–Sun · $257 round trip');
+  assert.equal(
+    cardFareLine({ live: true, price: 257, from: 'LAX', depDate: '2026-12-18', retDate: '2026-12-20' }, '2026-12-18', '2026-12-21'),
+    'Fri Dec 18–Sun Dec 20 · $257 round trip'
+  );
+  assert.equal(
+    cardFareLine({ live: true, price: 442, from: 'LAX', depDate: '2026-12-18', retDate: '2026-12-21' }, '2026-12-18', '2026-12-21'),
+    'Fri–Mon · $442 round trip'
+  );
+  assert.equal(cardFareLine({ live: false, price: 364, from: 'LAX', pending: true }), 'Loading fares…');
+  assert.equal(cardFareLine({ from: '' }), 'Set airport');
+});
+
+test('a real Fri–Sun fare counts for a Fri–Mon weekend, a different weekend does not', () => {
+  const friSun = { price: 257, departDate: '2026-12-18', returnDate: '2026-12-20', exact: true };
+  const other = { price: 207, departDate: '2026-12-24', returnDate: '2026-12-27', exact: false };
+  assert.equal(fareInsideWindow(friSun, '2026-12-18', '2026-12-21'), true);
+  assert.equal(fareInsideWindow(other, '2026-12-18', '2026-12-21'), false);
+  assert.equal(confirmedFare(other, '2026-12-18', '2026-12-21'), null);
+  const picked = pickWindowFare(friSun, '2026-12-18', '2026-12-21');
+  assert.equal(picked.price, 257);
+  assert.equal(picked.returnDate, '2026-12-20');
+  const exact = { price: 400, departDate: '2026-12-18', returnDate: '2026-12-21', exact: true };
+  const kept = preferFare(picked, exact, '2026-12-18', '2026-12-21');
+  assert.equal(kept.price, 400);
+  assert.equal(kept.returnDate, '2026-12-21');
+  const pairs = farePairsForWindow('2026-12-18', '2026-12-21').map(p => p.join(','));
+  assert.equal(pairs[0], '2026-12-18,2026-12-21');
+  assert.ok(pairs.includes('2026-12-18,2026-12-20'));
 });
 
 test('an empty destination object is a finished miss, not a loading fare', () => {
