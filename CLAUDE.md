@@ -157,6 +157,10 @@ This is not hypothetical. On **2026-07-24** a session ran against a clone frozen
 
 **Corollary:** the Cowork sandbox has **no network egress for git**. If `git fetch` fails there, say so out loud and treat all repo state as unverified — do not fall back to the stale ref and call it current.
 
+## Current State (2026-12-18 — weather on every card, fares within 5s)
+
+A cold open asks `GET /api/forecast` once (8s budget, not a 2s abort). That bundle is real Open-Meteo daily data for all 134 ski and 270 beach venues. If it fails or is missing a place, the client requests Open-Meteo directly in chunks of 40 coordinates. Cards show that day's temperature. The 7-day strip converts precipitation from millimetres to inches. A card price is an exact round trip or **Check flights** — a typical-price estimate is not shown as the fare. Airports for the open category are priced in parallel batches of 12.
+
 ## Current State (2026-12-17 — fare honesty)
 
 A displayed flight price must be the round trip the booking link opens: same airports, same depart date, same return date, 1 adult. The proxy's nearest-date fallback (LAX→SEA Fri Dec 18–Mon Dec 21 came back as **$207 for Dec 24–27**, `exact: false`, while Aviasales for the opened dates was **$442**) is gone. No exact cached round trip → empty fare → the button says **Check flights**, with no dollar and no "2m ago". Do not restore a nearest-day or month-cheapest price as if it were this weekend. `server/proxy.js` changed — redeploy the VPS or the old nearest-fare behavior stays live for already-shipped builds.

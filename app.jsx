@@ -14,7 +14,7 @@ if (typeof Sentry !== "undefined" && Sentry.init) {
 
 // Build stamp — bump in lockstep with sw.js CACHE_NAME on each ship.
 // Rendered in Profile footer so "what version am I on?" takes 1 second.
-const PEAKLY_BUILD = "20261217b";
+const PEAKLY_BUILD = "20261218a";
 
 // ─── Cloud sync (Supabase) — lazy-loaded ──────────────────────────────────────
 // Sync is "configured" when both URL + anon key are set. The Supabase JS lib
@@ -5403,6 +5403,109 @@ async function fetchMarine(lat, lon) {
   clearTimeout(timer); return null;
 }
 
+// One Open-Meteo call for many venues. The per-venue proxy hop (4s, low
+// priority, then another Open-Meteo call) could not cover 404 places before
+// the screen gave up. A chunk of 40 coordinates is one request.
+const WX_DAILY_FIELDS = "temperature_2m_max,temperature_2m_min,precipitation_sum,snowfall_sum," +
+  "snow_depth_max,wind_speed_10m_max,wind_gusts_10m_max,wind_direction_10m_dominant," +
+  "uv_index_max,weather_code,precipitation_probability_max,sunshine_duration," +
+  "rain_sum,showers_sum,relative_humidity_2m_max,cloud_cover_max";
+const MARINE_DAILY_FIELDS = "wave_height_max,swell_wave_height_max,swell_wave_period_max," +
+  "swell_wave_direction_dominant,sea_surface_temperature_max";
+
+async function fetchForecastBundle(timeoutMs) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  try {
+    const r = await fetch(`${FLIGHT_PROXY}/api/forecast`, { signal: ctrl.signal, priority: "high" });
+    if (!r.ok) return null;
+    const j = await r.json();
+    return (j && j.success) ? j : null;
+  } catch { return null; }
+  finally { clearTimeout(timer); }
+}
+
+async function omFill(kind, slice, signal, accept) {
+  if (!slice.length || (signal && signal.aborted)) return;
+  const base = kind === "marine" ? `${MARINE}/marine` : `${METEO}/forecast`;
+  const q = kind === "marine"
+    ? `daily=${MARINE_DAILY_FIELDS}&forecast_days=7&timezone=auto`
+    : `daily=${WX_DAILY_FIELDS}&temperature_unit=fahrenheit&wind_speed_unit=mph&forecast_days=14&timezone=auto`;
+  const url = `${base}?latitude=${slice.map(v => v.lat).join(",")}&longitude=${slice.map(v => v.lon).join(",")}&${q}`;
+  const ctrl = new AbortController();
+  const onAbort = () => ctrl.abort();
+  if (signal) signal.addEventListener("abort", onAbort);
+  const timer = setTimeout(() => ctrl.abort(), 4500);
+  try {
+    const r = await fetch(url, { signal: ctrl.signal, priority: "high" });
+    if (!r.ok) throw new Error("status");
+    const json = await r.json();
+    const rows = Array.isArray(json) ? json : [json];
+    if (rows.length !== slice.length) throw new Error("count");
+    rows.forEach((row, i) => { if (row && row.daily && !row.error) accept(slice[i], row); });
+  } catch {
+    if (signal && signal.aborted) return;
+    if (slice.length <= 1) return;
+    const mid = Math.ceil(slice.length / 2);
+    await omFill(kind, slice.slice(0, mid), signal, accept);
+    await omFill(kind, slice.slice(mid), signal, accept);
+  } finally {
+    clearTimeout(timer);
+    if (signal) signal.removeEventListener("abort", onAbort);
+  }
+}
+
+// Direct Open-Meteo for venues the forecast bundle has not filled yet.
+// Chunks run a few at a time so a phone finishes the whole catalog inside
+// the same few seconds as one fat bundle download.
+async function fetchMissingDirect(wxRef, marRef, signal, onPaint) {
+  const needWx = VENUES.filter(v => !(wxRef.current[v.id] && wxRef.current[v.id].daily));
+  const needMar = VENUES.filter(v => v.category === "beach" && !(marRef.current[v.id] && marRef.current[v.id].daily));
+  async function run(kind, list) {
+    const slices = [];
+    for (let i = 0; i < list.length; i += 40) slices.push(list.slice(i, i + 40));
+    let cursor = 0;
+    const worker = async () => {
+      while (cursor < slices.length) {
+        if (signal && signal.aborted) return;
+        const slice = slices[cursor++];
+        let painted = false;
+        await omFill(kind, slice, signal, (v, row) => {
+          if (kind === "marine") {
+            if (marRef.current[v.id] && marRef.current[v.id].daily) return;
+            marRef.current[v.id] = { daily: row.daily };
+          } else {
+            if (wxRef.current[v.id] && wxRef.current[v.id].daily) return;
+            wxRef.current[v.id] = row;
+          }
+          painted = true;
+        });
+        if (painted && onPaint) onPaint();
+      }
+    };
+    const n = Math.min(4, slices.length);
+    if (!n) return;
+    await Promise.all(Array.from({ length: n }, worker));
+  }
+  await Promise.all([run("wx", needWx), run("marine", needMar)]);
+}
+
+function weatherMissing(wxRef, marRef) {
+  return VENUES.some(v => !(wxRef.current[v.id] && wxRef.current[v.id].daily) ||
+    (v.category === "beach" && !(marRef.current[v.id] && marRef.current[v.id].daily)));
+}
+
+function persistWeatherCache(wxRef, marRef) {
+  for (const v of VENUES) {
+    const wx = wxRef.current[v.id];
+    if (wx && wx.daily) _wxCacheSet(_wxCacheKey("weather", v.lat, v.lon), wx);
+    if (v.category === "beach") {
+      const mar = marRef.current[v.id];
+      if (mar && mar.daily) _wxCacheSet(_wxCacheKey("marine", v.lat, v.lon), mar);
+    }
+  }
+}
+
 // Returns a hard score cap for off-season beach venues, or null if in-season.
 // Mirrors skiing's off-season cap=8 logic — a sunny February day in Hvar isn't
 // a beach trip, every restaurant and rental is shut. Default by latitude band;
@@ -7833,9 +7936,9 @@ function SkeletonCard() {
   );
 }
 
-// Price slot. While that airport's fare request is still out, show a labeled
-// loading state — never a blank, and never a number that could be read as a
-// confirmed fare. After it settles: a live price, or a clearly marked estimate.
+// Price slot. A number is only the exact round trip the booking link opens.
+// While that airport's request is still out, say so. After it settles with
+// no exact fare, say Check flights — never a typical-price estimate.
 function FarePrice({ flight, pending, size = 14, tone = "dark" }) {
   const cLive = tone === "light" ? "#fff" : "#222";
   const cEst = tone === "light" ? "rgba(255,255,255,0.9)" : "#717171";
@@ -7847,7 +7950,7 @@ function FarePrice({ flight, pending, size = 14, tone = "dark" }) {
   if (!flight?.from) {
     return <span style={{ fontSize:Math.max(10, size - 2), fontWeight:700, color:cEst, fontFamily:F }}>Set airport</span>;
   }
-  if (pending && !flight?.live) {
+  if ((pending || flight?.pending) && !flight?.live) {
     const c = tone === "light" ? "rgba(255,255,255,0.9)" : "#888";
     return (
       <span aria-label="Loading fares" style={{ display:"inline-flex", alignItems:"center", gap:5, fontFamily:F, fontSize:Math.max(10, size - 2), fontWeight:700, color:c }}>
@@ -7856,18 +7959,10 @@ function FarePrice({ flight, pending, size = 14, tone = "dark" }) {
       </span>
     );
   }
-  if (flight?.live) {
-    const note = flight.weekendTrip ? "" : (flight.nights > 4 ? "" : "");
-    return <span style={{ fontSize:size, fontWeight:800, color:cLive, fontFamily:F }}>${flight.price}{note}</span>;
+  if (flight?.live && typeof flight.price === "number") {
+    return <span style={{ fontSize:size, fontWeight:800, color:cLive, fontFamily:F }}>${flight.price}</span>;
   }
-  if (flight?.price == null) {
-    return <span style={{ fontSize:Math.max(10, size - 2), fontWeight:700, color:cEst, fontFamily:F }}>Set airport</span>;
-  }
-  return (
-    <span style={{ fontSize:size, fontWeight:700, color:cEst, fontFamily:F }}>
-      ~${flight.price} <span style={{ fontSize:Math.max(9, size - 4), fontWeight:800, letterSpacing:0.2 }}>estimate</span>
-    </span>
-  );
+  return <span style={{ fontSize:Math.max(10, size - 2), fontWeight:700, color:cEst, fontFamily:F }}>Check flights</span>;
 }
 function FareNote({ flight }) {
   if (!flight || flight.noFly || flight.driveHours != null || !flight.from) return null;
@@ -7910,29 +8005,31 @@ function ScoreBadge({ score, ready }) {
 }
 function cardForecastLine(listing) {
   if (!listing) return "";
+  const hi = typeof listing.forecastHi === "number" ? `${listing.forecastHi}°` : "";
+  const withHi = (line) => (line && hi) ? `${line} · ${hi}` : (line || hi);
   if (listing.category === "skiing") {
     const week = typeof listing.modelSnow7dIn === "number" ? `${listing.modelSnow7dIn}" snow next 7 days` : "";
     if (typeof listing.reportedBaseIn === "number") {
       const base = `${listing.reportedBaseText || listing.reportedBaseIn + '"'} base`;
-      return week ? `${base} · ${week}` : base;
+      return withHi(week ? `${base} · ${week}` : base);
     }
     if (typeof listing.snotelIn === "number") {
       const base = `SNOTEL ${listing.snotelIn}"`;
-      return week ? `${base} · ${week}` : base;
+      return withHi(week ? `${base} · ${week}` : base);
     }
     if (typeof listing.modelDepthIn === "number") {
       const depth = `Modeled depth ${listing.modelDepthIn}"`;
-      return week ? `${depth} · ${week}` : depth;
+      return withHi(week ? `${depth} · ${week}` : depth);
     }
-    if (week) return week;
-    if (listing.snowSoon) return "Snow report coming soon";
-    return "";
+    if (week) return withHi(week);
+    if (listing.snowSoon) return withHi("Snow report coming soon");
+    return hi;
   }
   if (typeof listing.waveFt === "number") {
     const swell = typeof listing.swellSec === "number" ? ` · ${Math.round(listing.swellSec)}s swell` : "";
-    return `Waves ${listing.waveFt} ft${swell}`;
+    return withHi(`Waves ${listing.waveFt} ft${swell}`);
   }
-  return "";
+  return hi;
 }
 
 function cardFareLine(flight) {
@@ -7941,10 +8038,10 @@ function cardFareLine(flight) {
     const h = flight.driveHours != null ? Math.max(1, Math.round(flight.driveHours)) : null;
     return h == null ? "No scheduled flights" : `Drive · ${h}h`;
   }
-  if (!flight.from) return "";
+  if (!flight.from) return "Set airport";
+  if (flight.pending && flight.live !== true) return "Loading fares…";
   if (flight.live === true && flight.price != null) return `$${flight.price} round trip`;
-  if (flight.price == null) return "Check flights";
-  return `~$${flight.price} estimate`;
+  return "Check flights";
 }
 function ListingCardImpl({ listing, wishlists, onToggle, onOpen, alertedIds, onAlertToggle, priority }) {
   const ready = listing.conditionLabel !== "Checking conditions…" && listing.conditionLabel !== "Conditions unavailable";
@@ -7954,7 +8051,7 @@ function ListingCardImpl({ listing, wishlists, onToggle, onOpen, alertedIds, onA
     <div className="card" onClick={() => onOpen && onOpen(listing)} style={{ borderRadius:16, overflow:"hidden", background:"#fff", boxShadow:"0 1px 6px rgba(0,0,0,0.08)" }}>
       <div style={{ position:"relative", height:148, overflow:"hidden", background:listing.gradient }}>
         {listing.photo ? (
-          <img src={cardPhoto(listing.photo)} alt={listing.title} decoding="async" fetchPriority={priority ? "high" : "auto"}
+          <img src={cardPhoto(listing.photo)} alt={listing.title} decoding="async" loading={priority ? "eager" : "lazy"} fetchPriority={priority ? "high" : "low"}
             onError={e => onPhotoError(e, listing.title, listing.category)}
             style={{ position:"absolute", inset:0, width:"100%", height:"100%", objectFit:"cover" }} />
         ) : (
@@ -8016,7 +8113,7 @@ function FeaturedCardImpl({ listing, wishlists, onToggle, onOpen, priority }) {
         display:"flex", alignItems:"center", justifyContent:"center",
       }}>
         {listing.photo ? (
-          <img src={cardPhoto(listing.photo)} alt={listing.title} decoding="async" fetchPriority={priority ? "high" : "auto"}
+          <img src={cardPhoto(listing.photo)} alt={listing.title} decoding="async" loading={priority ? "eager" : "lazy"} fetchPriority={priority ? "high" : "low"}
             onError={e => onPhotoError(e, listing.title, listing.category)}
             style={{ position:"absolute", inset:0, width:"100%", height:"100%", objectFit:"cover" }} />
         ) : (
@@ -8065,7 +8162,7 @@ function CompactCardImpl({ listing, wishlists, onToggle, onOpen, priority }) {
     <div className="card" onClick={() => onOpen && onOpen(listing)} style={{ borderRadius:12, overflow:"hidden", background:"#fff", boxShadow:"0 1px 6px rgba(0,0,0,0.08)" }}>
       <div style={{ position:"relative", height:128, overflow:"hidden", background:listing.gradient }}>
         {listing.photo ? (
-          <img src={cardPhoto(listing.photo)} alt={listing.title} decoding="async" fetchPriority={priority ? "high" : "auto"}
+          <img src={cardPhoto(listing.photo)} alt={listing.title} decoding="async" loading={priority ? "eager" : "lazy"} fetchPriority={priority ? "high" : "low"}
             onError={e => onPhotoError(e, listing.title, listing.category)}
             style={{ position:"absolute", inset:0, width:"100%", height:"100%", objectFit:"cover" }} />
         ) : (
@@ -9174,7 +9271,7 @@ function ServiceStatusPill() {
       {open && (
         <div style={{ marginTop: 6, padding: "10px 14px", background: "#fff", border: "1px solid #ececec", borderRadius: 12, fontFamily: F, fontSize: 11, color: "#555", lineHeight: 1.7 }}>
           <div>🌤 Weather proxy: {wx === "live" ? "live ✓" : "down — direct Open-Meteo fallback"}</div>
-          <div>✈️ Flight pricing: {fl === "live" ? "live ✓" : fl === "down" ? "down — showing estimates" : "no calls yet"}</div>
+          <div>✈️ Flight pricing: {fl === "live" ? "live ✓" : fl === "down" ? "down — Check flights" : "no calls yet"}</div>
           <div>🔔 iOS push (APNS): {ap === "live" ? "configured ✓" : "not configured"}</div>
           {health && health.wx_cache_size != null && (
             <div style={{ marginTop: 4, color: "#888" }}>
@@ -9690,7 +9787,7 @@ function ScoringExplainer() {
         </div>
         <div style={{ fontSize:12.5, color:"#555", fontFamily:F, lineHeight:1.55, marginBottom:10 }}>
           Every spot gets a 0–100 score for the <b>Fri–Mon window</b> — live weather
-          for the best 2 days, with a live fare when we have one and a typical fare otherwise.
+          for the best 2 days, plus the exact round-trip fare when we have one.
           If the forecast can't back that weekend, we say so instead of guessing.
         </div>
         <button onClick={dismiss} className="pressable" style={{
@@ -10231,7 +10328,7 @@ function ExploreTab({ listings, loading, wishlists, onToggle, alertedIds, onAler
                       boxShadow:"0 1px 8px rgba(0,0,0,0.05)",
                     }}>
                     <div style={{ height:90, background:l.gradient, position:"relative", display:"flex", alignItems:"flex-end", padding:8, overflow:"hidden" }}>
-                      {l.photo && <img src={cardPhoto(l.photo)} alt={l.title} decoding="async" onError={e => onPhotoError(e, l.title, l.category)} style={{ position:"absolute", inset:0, width:"100%", height:"100%", objectFit:"cover" }} />}
+                      {l.photo && <img src={cardPhoto(l.photo)} alt={l.title} decoding="async" loading="lazy" fetchPriority="low" onError={e => onPhotoError(e, l.title, l.category)} style={{ position:"absolute", inset:0, width:"100%", height:"100%", objectFit:"cover" }} />}
                       <div style={{ position:"absolute", inset:0, background:"linear-gradient(to top,rgba(0,0,0,0.3) 0%,transparent 60%)" }} />
                       <ScoreBadge score={l.conditionScore} ready={l.conditionLabel !== "Checking conditions…"} />
                     </div>
@@ -10280,7 +10377,7 @@ function ExploreTab({ listings, loading, wishlists, onToggle, alertedIds, onAler
                       boxShadow:"0 1px 8px rgba(0,0,0,0.05)",
                     }}>
                     <div style={{ height:90, background:l.gradient, position:"relative", display:"flex", alignItems:"flex-end", padding:8, overflow:"hidden" }}>
-                      {l.photo && <img src={cardPhoto(l.photo)} alt={l.title} decoding="async" onError={e => onPhotoError(e, l.title, l.category)} style={{ position:"absolute", inset:0, width:"100%", height:"100%", objectFit:"cover" }} />}
+                      {l.photo && <img src={cardPhoto(l.photo)} alt={l.title} decoding="async" loading="lazy" fetchPriority="low" onError={e => onPhotoError(e, l.title, l.category)} style={{ position:"absolute", inset:0, width:"100%", height:"100%", objectFit:"cover" }} />}
                       <div style={{ position:"absolute", inset:0, background:"linear-gradient(to top,rgba(0,0,0,0.3) 0%,transparent 60%)" }} />
                       <div style={{ position:"absolute", top:6, left:6, background:"#16a34a", color:"#fff", borderRadius:8, padding:"3px 7px", fontSize:10, fontWeight:800, fontFamily:F, letterSpacing:0.2 }}>
                         {l.dealLabel || `Deal ${l.dealScore}`}
@@ -12147,9 +12244,9 @@ function BookingConfirmSheet({ partner, url, label, kind, isEstimate, onConfirm,
 
         {isEstimate && (
           <div style={{ background:"#fef3c7", border:"1px solid #fde68a", borderRadius:10, padding:"10px 12px", marginBottom:14 }}>
-            <div style={{ fontSize:12, fontWeight:800, color:"#92400e", fontFamily:F, marginBottom:2 }}>Heads up — estimated price</div>
+            <div style={{ fontSize:12, fontWeight:800, color:"#92400e", fontFamily:F, marginBottom:2 }}>No confirmed fare for these dates</div>
             <div style={{ fontSize:11, color:"#78350f", fontFamily:F, lineHeight:1.45 }}>
-              The price shown in Peakly is an estimate. Final fare on {partner} may differ — search before booking.
+              Peakly is not showing a price for this trip. The fare on {partner} is whatever this search returns.
             </div>
           </div>
         )}
@@ -12437,15 +12534,15 @@ function VenueDetailSheet({ listing, rawWx, rawMar, wishlists, onToggle, onClose
                   <div key={i} style={{ flexShrink:0, background:"#f7f7f7", borderRadius:12, padding:"9px 8px", minWidth:62, textAlign:"center", border: i===0 ? "2px solid #0284c7" : "2px solid transparent" }}>
                     <div style={{ fontSize:9, fontWeight:700, color: i===0?"#0284c7":"#aaa", fontFamily:F, marginBottom:3, textTransform:"uppercase" }}>{fmtDate(f.date, i)}</div>
                     <div style={{ fontSize:21 }}>{wxEmoji(f.code)}</div>
-                    <div style={{ fontSize:12, fontWeight:700, color:"#222", fontFamily:F, marginTop:3 }}>{Math.round(f.hi)}°</div>
-                    <div style={{ fontSize:10, color:"#bbb", fontFamily:F }}>{Math.round(f.lo)}°</div>
                     {f.uv != null && (
                       <div style={{ fontSize:9, fontWeight:700, color: f.uv>=8?"#b91c1c":f.uv>=6?"#c2410c":f.uv>=3?"#a16207":"#888", fontFamily:F, marginTop:1 }}>
                         ☀️{Math.round(f.uv)}
                       </div>
                     )}
+                    {typeof f.hi === "number" ? <div style={{ fontSize:12, fontWeight:700, color:"#222", fontFamily:F, marginTop:3 }}>{Math.round(f.hi)}°</div> : <div style={{ fontSize:12, fontWeight:700, color:"#bbb", fontFamily:F, marginTop:3 }}>–</div>}
+                    {typeof f.lo === "number" ? <div style={{ fontSize:10, color:"#bbb", fontFamily:F }}>{Math.round(f.lo)}°</div> : null}
                     {f.snow > 0.1 && <div style={{ fontSize:9, color:"#0369a1", fontWeight:700, fontFamily:F, marginTop:1 }}>❄️{Math.round(f.snow * 0.394)}"</div>}
-                    {f.precip > 1 && <div style={{ fontSize:9, color:"#3b82f6", fontWeight:600, fontFamily:F, marginTop:1 }}>💧{Math.round(f.precip)}"</div>}
+                    {f.precip >= 2.5 && <div style={{ fontSize:9, color:"#3b82f6", fontWeight:600, fontFamily:F, marginTop:1 }}>💧{(f.precip / 25.4) >= 1 ? Math.round(f.precip / 25.4) : (f.precip / 25.4).toFixed(1)}"</div>}
                   </div>
                 ))}
               </div>
@@ -13318,12 +13415,14 @@ function App() {
   const [duffelPrices, setDuffelPrices] = useState(() => {
     try {
       const p = JSON.parse(localStorage.getItem("peakly_profile") || "{}");
-      return readCachedFareMap(p.homeAirport || "JFK", p.homeAirport2 || "");
+      const win = selectedWindow("this", "", "");
+      return readCachedFareMap(p.homeAirport || "", p.homeAirport2 || "", win.start, win.end);
     } catch { return {}; }
   });
   // True only while the background fare refresh is still walking the catalog.
   // Cards do not wait on it: they already show a cached fare or the estimate.
   const [flightsLoading, setFlightsLoading] = useState(false);
+  const [pendingAps, setPendingAps] = useState(() => new Set());
   // Default ≤6hr flight: aligns "spontaneous weekend" with realistic flight
   // times. Globe-spanning results from a "this weekend" app defeat the brand
   // promise. Power users override via the chip's × button or Clear all.
@@ -13524,141 +13623,61 @@ function App() {
       }
     } catch {}
 
-    // One cached bundle covers every mountain and beach. Estimates are
-    // already on screen (loading was cleared above). If this returns, scores
-    // use the same Open-Meteo fields scoreVenue already reads. A 404 or a
-    // timeout falls through to the per-venue fetches.
-    try {
-      const ctrl = new AbortController();
-      const timer = setTimeout(() => ctrl.abort(), 2000);
-      const r = await fetch(`${FLIGHT_PROXY}/api/forecast`, { signal: ctrl.signal });
-      clearTimeout(timer);
-      if (r.ok) {
-        const j = await r.json().catch(() => null);
-        if (j && j.success) {
-          const model = {};
-          const ski = j.ski || {};
-          for (const id of Object.keys(ski)) {
-            const row = ski[id];
-            if (row && row.daily) wxRef.current[id] = { daily: row.daily };
-            model[id] = {
-              modelDepthIn: row.modelDepthIn,
-              modelSnow24In: row.modelSnow24In,
-              modelSnow72In: row.modelSnow72In,
-              modelSnow7dIn: row.modelSnow7dIn,
-              modelElevationM: row.elevationM,
-              freezingLevelM: row.freezingLevelM,
-              modelSource: row.modelSource || "Open-Meteo",
-            };
-          }
-          const beach = j.beach || {};
-          for (const id of Object.keys(beach)) {
-            const row = beach[id];
-            if (row && row.daily) wxRef.current[id] = { daily: row.daily };
-            if (row && row.marine) marRef.current[id] = { daily: row.marine, tide: row.tide || null };
-            if (row && row.tide) model[id] = { ...(model[id] || {}), tide: row.tide };
-          }
-          if (Object.keys(model).length) {
-            setSnowById(prev => {
-              const next = { ...prev };
-              for (const id of Object.keys(model)) next[id] = { ...(next[id] || {}), ...model[id] };
-              return next;
-            });
-          }
-          setWxData({ ...wxRef.current });
-          setMarData({ ...marRef.current });
-          setLoading(false);
-          setWxLastUpdated(new Date());
-          const missing = VENUES.some(v => !wxRef.current[v.id] || (v.category === "beach" && !marRef.current[v.id]));
-          if (!missing) return;
-        }
+    // The proxy bundle is one response for every mountain and beach. On a
+    // phone that body can take about 2–3s. Aborting it at 2s used to throw
+    // the real forecast away, then walk venues 4 at a time, so the grid never
+    // left "Checking conditions…". Wait for the bundle. Only if it is missing
+    // or incomplete, ask Open-Meteo directly in multi-location chunks. Doing
+    // both at once saturates a slow connection and both miss the 5s budget.
+    const publish = () => {
+      setWxData({ ...wxRef.current });
+      setMarData({ ...marRef.current });
+      setLoading(false);
+      setWxLastUpdated(new Date());
+    };
+    const applyBundle = (j) => {
+      if (!j) return;
+      const model = {};
+      const ski = j.ski || {};
+      for (const id of Object.keys(ski)) {
+        const row = ski[id];
+        if (!row) continue;
+        if (row.daily) wxRef.current[id] = { daily: row.daily };
+        model[id] = {
+          modelDepthIn: row.modelDepthIn,
+          modelSnow24In: row.modelSnow24In,
+          modelSnow72In: row.modelSnow72In,
+          modelSnow7dIn: row.modelSnow7dIn,
+          modelElevationM: row.elevationM,
+          freezingLevelM: row.freezingLevelM,
+          modelSource: row.modelSource || "Open-Meteo",
+        };
       }
-    } catch {}
-
-    // Priority tier — top 200 venues cover hero + carousel + first-grid view.
-    // VPS /api/weather has a shared 2hr cache so simultaneous coord dedup
-    // absorbs the larger batch. Open-Meteo free tier is 10K calls/day; even
-    // at 1000 venues every 10 minutes that's 144K/day theoretical, but the
-    // 2hr proxy cache means real upstream traffic is ~12 cold + 0 warm per
-    // hour. Plenty of headroom.
-    const BATCH_SIZE = 4;
-    const THROTTLE_MS = 400;
-    const PRIORITY_COUNT = Math.min(200, VENUES.length);
-    const priority  = VENUES.slice(0, PRIORITY_COUNT);
-    const remaining = VENUES.slice(PRIORITY_COUNT);
-
-    const runBatch = async (batchSlice) => {
-      for (let i = 0; i < batchSlice.length; i += 4) {
-        const slice = batchSlice.slice(i, i + 4);
-        const results = await Promise.allSettled(
-          slice.map(async v => {
-            if (wxRef.current[v.id] && (v.category !== "beach" || marRef.current[v.id])) {
-              return { id: v.id, wx: wxRef.current[v.id], marine: marRef.current[v.id] || null };
-            }
-            const needsMarine = v.category === "beach";
-            const [wxR, marR] = await Promise.allSettled([
-              fetchWeather(v.lat, v.lon),
-              needsMarine ? fetchMarine(v.lat, v.lon) : Promise.resolve(null),
-            ]);
-            return { id: v.id, wx: wxR.status === "fulfilled" ? wxR.value : null, marine: marR.status === "fulfilled" ? marR.value : null };
-          })
-        );
-        results.forEach(r => {
-          if (r.status === "fulfilled") {
-            wxRef.current[r.value.id] = r.value.wx;
-            marRef.current[r.value.id] = r.value.marine;
-          }
+      const beach = j.beach || {};
+      for (const id of Object.keys(beach)) {
+        const row = beach[id];
+        if (!row) continue;
+        if (row.daily) wxRef.current[id] = { daily: row.daily };
+        if (row.marine) marRef.current[id] = { daily: row.marine, tide: row.tide || null };
+        if (row.tide) model[id] = { ...(model[id] || {}), tide: row.tide };
+      }
+      if (Object.keys(model).length) {
+        setSnowById(prev => {
+          const next = { ...prev };
+          for (const id of Object.keys(model)) next[id] = { ...(next[id] || {}), ...model[id] };
+          return next;
         });
       }
+      publish();
     };
 
-    // ── First-paint tier: 12 venues, rendered the moment they land ──
-    // Waiting on the full 100-venue priority batch meant ~15s of skeletons on a
-    // cold start. Twelve venues fill the hero + the first screen of cards, and
-    // they resolve in about a second. Everything else streams in behind it.
-    const FIRST_PAINT = Math.min(12, priority.length);
-    for (let i = 0; i < FIRST_PAINT; i += 4) {
-      await runBatch(priority.slice(i, i + 4));
-      setWxData({...wxRef.current});
-      setMarData({...marRef.current});
-      setLoading(false);
-      if (i === 0) setWxLastUpdated(new Date());
+    const bundle = await fetchForecastBundle(8000);
+    applyBundle(bundle);
+    if (weatherMissing(wxRef, marRef)) {
+      await fetchMissingDirect(wxRef, marRef, null, publish);
+      publish();
     }
-
-    // ── Priority tier (rest of the top 200, streams in behind first paint) ──
-    for (let i = FIRST_PAINT; i < priority.length; i += BATCH_SIZE) {
-      await runBatch(priority.slice(i, i + BATCH_SIZE));
-      {
-        setWxData({...wxRef.current});
-        setMarData({...marRef.current});
-        setLoading(false);
-        setWxLastUpdated(new Date());
-      }
-      if (i + BATCH_SIZE < priority.length) {
-        await new Promise(res => setTimeout(res, THROTTLE_MS));
-      }
-    }
-    setWxData({...wxRef.current});
-    setMarData({...marRef.current});
-    setWxLastUpdated(new Date());
-
-    // ── Background tail (non-blocking) ──
-    // Fire-and-forget; user already sees Explore. State setter hydrates the
-    // remaining cards as their data arrives — they re-render from `~$X` to `$X`
-    // and shimmer-to-real-score in place. Throttled identically to priority.
-    if (remaining.length > 0) {
-      (async () => {
-        for (let i = 0; i < remaining.length; i += BATCH_SIZE) {
-          await runBatch(remaining.slice(i, i + BATCH_SIZE));
-          setWxData({...wxRef.current});
-          setMarData({...marRef.current});
-          if (i + BATCH_SIZE < remaining.length) {
-            await new Promise(res => setTimeout(res, THROTTLE_MS));
-          }
-        }
-        setWxLastUpdated(new Date());
-      })();
-    }
+    setTimeout(() => { try { persistWeatherCache(wxRef, marRef); } catch {} }, 40);
   }, []);
 
   useEffect(() => {
@@ -13667,41 +13686,45 @@ function App() {
     return () => clearInterval(interval);
   }, [fetchInitialWeather]);
 
-  // Prices are already on the card (cache or ~$ estimate). One batch for the
-  // nearest airports, one retry if that request dies, then the spinner ends.
-  // Walking the rest of the catalog 12-at-a-time kept "Loading live prices…"
-  // up past 10s on a phone, and an aborted batch threw away empty misses
-  // (`data: { SEA: {} }`) instead of settling them to Check flights.
-  const fareBatchBusy = useRef(false);
-  const fareGaveUp = useRef(new Set());
+  // Every airport in the open category, a few batches at a time. The proxy
+  // answers a batch of 12 in about a second, and four of those in parallel
+  // cover the grid inside the 5s budget. A number is published only for an
+  // exact round trip; everything else settles to Check flights. The loading
+  // cap is tied to the airport and the dates, not to each re-render, so a
+  // weather update cannot keep "Loading fares…" on screen.
+  const fareAsked = useRef(new Set());
   const fareEpoch = useRef(0);
   useEffect(() => {
     fareEpoch.current += 1;
-    fareGaveUp.current = new Set();
+    fareAsked.current = new Set();
+    const cap = setTimeout(() => {
+      setFlightsLoading(false);
+      setPendingAps(new Set());
+    }, FLIGHT_LOADING_CAP_MS);
+    return () => clearTimeout(cap);
   }, [profile.homeAirport, profile.homeAirport2, tripWindow, tripStart, tripEnd]);
 
   useEffect(() => {
-    let alive = true;
     if (!profile.homeAirport) {
       setDuffelPrices({});
       setFlightsLoading(false);
+      setPendingAps(new Set());
       return;
     }
     const origin = profile.homeAirport;
+    const win = selectedWindow(tripWindow, tripStart, tripEnd);
+    const departDate = win.start;
+    const returnDate = win.end;
+    if (!departDate || !returnDate) return;
+    setDuffelPrices(readCachedFareMap(origin, profile.homeAirport2, departDate, returnDate));
+    const epoch = fareEpoch.current;
     const apToVenues = {};
     VENUES.forEach(v => {
       if (!apToVenues[v.ap]) apToVenues[v.ap] = [];
       apToVenues[v.ap].push(v.id);
     });
-    const win = selectedWindow(tripWindow, tripStart, tripEnd);
-    const departDate = win.start;
-    const returnDate = win.end;
-    setDuffelPrices(readCachedFareMap(origin, profile.homeAirport2, departDate, returnDate));
-    setFlightsLoading(true);
-    const cap = setTimeout(() => { if (alive) setFlightsLoading(false); }, FLIGHT_LOADING_CAP_MS);
-
     const publishFare = (ap, fare) => {
-      if (!alive || !fare || fare.miss || fare.price == null) return;
+      if (epoch !== fareEpoch.current || !fare || fare.miss || fare.price == null) return;
       const ids = apToVenues[ap] || [];
       if (!ids.length) return;
       setDuffelPrices(prev => {
@@ -13722,39 +13745,71 @@ function App() {
         if (fare) publishFare(ap, fare);
       }
     };
-
-    const ranked = Object.keys(apToVenues)
-      .filter(ap => !NO_SCHEDULED_AIRPORTS.has(ap))
-      .sort((a, b) => (flightHours(origin, a) ?? 99) - (flightHours(origin, b) ?? 99));
-    const priorityAps = ranked.slice(0, 12);
-
-    (async () => {
-      let status = await postFlightBatch(origin, priorityAps, departDate, returnDate, FLIGHT_BATCH_BUDGET_MS);
-      if (!alive) return;
-      if (status.status === "ok") applyByDest(status.byDest, origin);
-      else if (status.status === "missing") {
-        // Proxy without /api/flights/batch. One short try each, no retry loop.
-        await Promise.allSettled(priorityAps.map(async ap => {
-          const result = await fetchTravelpayoutsPrice(origin, ap, departDate, returnDate, { timeoutMs: 2000, immediate: true });
-          if (result && result.price != null && !result.miss) publishFare(ap, result);
-        }));
-      } else {
-        await new Promise(r => setTimeout(r, 200));
-        if (!alive) return;
-        status = await postFlightBatch(origin, priorityAps, departDate, returnDate, 2200);
-        if (alive && status.status === "ok") applyByDest(status.byDest, origin);
-      }
-      if (alive) setFlightsLoading(false);
-      if (!alive || !profile.homeAirport2) return;
-      const second = await postFlightBatch(profile.homeAirport2, priorityAps, departDate, returnDate, FLIGHT_BATCH_BUDGET_MS);
-      if (!alive || second.status !== "ok") return;
-      applyByDest(second.byDest, profile.homeAirport2);
-    })();
-    return () => {
-      alive = false;
-      clearTimeout(cap);
+    const pool = VENUES.filter(v => activeCat === "all" || v.category === activeCat);
+    const wanted = [];
+    const seen = new Set();
+    const consider = (fareOrigin, ap) => {
+      if (!ap || seen.has(fareOrigin + ap) || NO_SCHEDULED_AIRPORTS.has(ap)) return;
+      seen.add(fareOrigin + ap);
+      const asked = fareOrigin + "|" + ap + "|" + departDate + "|" + returnDate;
+      if (fareAsked.current.has(asked)) return;
+      if (_flightCacheRead(fareOrigin, ap, departDate, returnDate)?.fresh) return;
+      fareAsked.current.add(asked);
+      wanted.push({ fareOrigin, ap });
     };
-  }, [profile.homeAirport, profile.homeAirport2, tripWindow, tripStart, tripEnd]);
+    for (const v of pool) consider(origin, v.ap);
+    if (profile.homeAirport2) {
+      for (const v of pool) consider(profile.homeAirport2, v.ap);
+    }
+    if (!wanted.length) {
+      setFlightsLoading(false);
+      return;
+    }
+    setPendingAps(prev => {
+      const next = new Set(prev);
+      wanted.forEach(job => { if (job.fareOrigin === origin) next.add(job.ap); });
+      return next;
+    });
+    setFlightsLoading(true);
+    const chunks = [];
+    for (let i = 0; i < wanted.length; i += 12) chunks.push(wanted.slice(i, i + 12));
+    let cursor = 0;
+    const worker = async () => {
+      while (cursor < chunks.length) {
+        const chunk = chunks[cursor++];
+        if (epoch !== fareEpoch.current) return;
+        const byOrigin = {};
+        chunk.forEach(job => {
+          if (!byOrigin[job.fareOrigin]) byOrigin[job.fareOrigin] = [];
+          byOrigin[job.fareOrigin].push(job.ap);
+        });
+        const settled = [];
+        for (const fareOrigin of Object.keys(byOrigin)) {
+          const status = await postFlightBatch(fareOrigin, byOrigin[fareOrigin], departDate, returnDate, 3800);
+          if (epoch !== fareEpoch.current) return;
+          if (status.status === "ok") applyByDest(status.byDest, fareOrigin);
+          else if (status.status === "missing") {
+            await Promise.allSettled(byOrigin[fareOrigin].map(async ap => {
+              const result = await fetchTravelpayoutsPrice(fareOrigin, ap, departDate, returnDate, { timeoutMs: 2000, immediate: true });
+              if (result && result.price != null && !result.miss) publishFare(ap, result);
+            }));
+          }
+          if (fareOrigin === origin) settled.push(...byOrigin[fareOrigin]);
+        }
+        if (settled.length) {
+          setPendingAps(prev => {
+            const next = new Set(prev);
+            settled.forEach(ap => next.delete(ap));
+            return next;
+          });
+        }
+      }
+    };
+    const n = Math.min(4, chunks.length);
+    Promise.all(Array.from({ length: n }, worker)).then(() => {
+      if (epoch === fareEpoch.current) setFlightsLoading(false);
+    });
+  }, [profile.homeAirport, profile.homeAirport2, tripWindow, tripStart, tripEnd, activeCat]);
 
   // The open resort does not wait behind the catalog batch. One request,
   // two seconds, then Check flights if there is no exact fare.
@@ -13899,8 +13954,9 @@ function App() {
           weekendTrip: nights != null && nights >= 2 && nights <= 4 && new Date(confirmed.departDate + "T12:00:00Z").getUTCDay() === 5,
           driveHours: showDrive ? driveH : null,
           noFly: false,
+          pending: false,
         }
-      : { ...estimate, price: noFly ? null : estimate.price, from: homeAp, live: false, foundAt: null, depDate: null, retDate: null, nights: null, weekendTrip: false, driveHours: showDrive ? driveH : null, noFly };
+      : { ...estimate, price: noFly ? null : estimate.price, from: homeAp, live: false, foundAt: null, depDate: null, retDate: null, nights: null, weekendTrip: false, driveHours: showDrive ? driveH : null, noFly, pending: !!(homeAp && !noFly && pendingAps.has(v.ap)) };
     // Find best window in the 7-day forecast
     let bestDay = 0, bestScore = score;
     const vWx = wxData[v.id], vMar = marData[v.id];
@@ -13927,14 +13983,18 @@ function App() {
     const shownLabel = weekendReady ? wknd.label : label;
 
     const uv = wxData[v.id]?.daily?.uv_index_max?.[scoreDayIndex] ?? null;
+    const hiDi = (wknd.headlineDay && typeof wknd.headlineDay.di === "number") ? wknd.headlineDay.di : 0;
+    const hiRaw = vWx?.daily?.temperature_2m_max?.[hiDi];
+    const forecastHi = typeof hiRaw === "number" ? Math.round(hiRaw) : null;
+    const farePending = !!(homeAp && !noFly && !(confirmed && !fareStale) && pendingAps.has(v.ap));
     return {
       ...live,
       conditionScore: shownScore, conditionLabel: shownLabel, period, flight, bestWindow, flightsLoading,
-      // The number is always on the card. A saved fare or the typical-price
-      // estimate renders on the first paint; a live fare replaces it later.
-      // Gating this on a timer left iPhone cards on "Loading fares…" past 10s
-      // whenever that timer was reset or the WebView was busy.
-      farePending: false,
+      forecastHi,
+      // A dollar amount is only an exact fare. While that airport is in flight
+      // the card says "Loading fares…"; once the batch settles it says the
+      // price or "Check flights".
+      farePending,
       uv,
       weekendScore: wknd.score,
       // Confidence-discounted ranking value. The DISPLAYED score stays honest
@@ -13960,57 +14020,9 @@ function App() {
       dealPriceRatio: deal.priceRatio,
       dealIsEstimate: deal.isEstimate,
     };
-  }), [wxData, marData, duffelPrices, profile.homeAirport, profile.homeAirport2, scoreDayIndex, flightsLoading, wxGaveUp, tripWindow, tripStart, tripEnd, snowById, snowSoon]);
+  }), [wxData, marData, duffelPrices, profile.homeAirport, profile.homeAirport2, scoreDayIndex, flightsLoading, wxGaveUp, tripWindow, tripStart, tripEnd, snowById, snowSoon, pendingAps]);
 
   const firingCount = React.useMemo(() => listings.filter(l => l.conditionScore >= 90).length, [listings]);
-
-  // After scores exist, price the airports actually on screen. One batch,
-  // skipped when that route is already cached (hit or confirmed miss).
-  // This effect has to sit below `listings` — the dependency array is read
-  // during render.
-  useEffect(() => {
-    const origin = profile.homeAirport;
-    if (!origin || fareBatchBusy.current || fareGaveUp.current.size >= 24) return;
-    const win = selectedWindow(tripWindow, tripStart, tripEnd);
-    if (!win.start || !win.end) return;
-    const ranked = [...listings].sort((a, b) =>
-      (b.weekendRank ?? b.weekendScore ?? 0) - (a.weekendRank ?? a.weekendScore ?? 0));
-    const need = [];
-    const seen = new Set();
-    for (const l of ranked) {
-      if (!l.ap || seen.has(l.ap) || NO_SCHEDULED_AIRPORTS.has(l.ap)) continue;
-      if (fareGaveUp.current.has(l.ap)) continue;
-      seen.add(l.ap);
-      if (_flightCacheRead(origin, l.ap, win.start, win.end)?.fresh) continue;
-      need.push(l.ap);
-      if (need.length >= 12 || fareGaveUp.current.size + need.length >= 24) break;
-    }
-    if (!need.length) return;
-    const epoch = fareEpoch.current;
-    need.forEach(ap => fareGaveUp.current.add(ap));
-    fareBatchBusy.current = true;
-    postFlightBatch(origin, need, win.start, win.end, FLIGHT_BATCH_BUDGET_MS).then(status => {
-      fareBatchBusy.current = false;
-      if (epoch !== fareEpoch.current) return;
-      if (status.status !== "ok") return;
-      setDuffelPrices(prev => {
-        const next = { ...prev };
-        let changed = false;
-        for (const ap of Object.keys(status.byDest)) {
-          const fare = rememberFareResult(origin, ap, status.byDest[ap], win.start, win.end);
-          if (!fare) continue;
-          for (const v of VENUES) {
-            if (v.ap !== ap) continue;
-            const cur = next[v.id];
-            if (cur && typeof cur.price === "number" && cur.price <= fare.price && fareMatchesWindow(cur, win.start, win.end)) continue;
-            next[v.id] = fare;
-            changed = true;
-          }
-        }
-        return changed ? next : prev;
-      });
-    });
-  }, [listings, profile.homeAirport, tripWindow, tripStart, tripEnd]);
 
   // ─── home-screen widget feed (iOS native only) ───────────────────────────
   // The widget runs in its own process and cannot read localStorage, so we

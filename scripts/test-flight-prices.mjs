@@ -59,11 +59,12 @@ vm.runInContext([
   extractFunction('getFlightDate'),
   extractFunction('buildFlightUrl'),
   extractFunction('flightCtaLabel'),
+  extractFunction('cardFareLine'),
   extractFunction('priceWithinCap'),
 ].join('\n'), sandbox);
 
 const {
-  fareMatchesWindow, confirmedFare, buildFlightUrl, flightCtaLabel, priceWithinCap, addDaysISO,
+  fareMatchesWindow, confirmedFare, buildFlightUrl, flightCtaLabel, cardFareLine, priceWithinCap, addDaysISO,
   readDestFare, classifyFlightResponse, classifyBatchResponse, rememberFareResult,
   _flightCacheRead, _flightCacheSetMiss, flightDeadline,
 } = sandbox;
@@ -134,6 +135,13 @@ test('the app no longer invents a trip price', () => {
   assert.equal(src.includes('found_at || new Date()'), false);
   assert.match(src, /function flightCtaLabel/);
   assert.equal(src.includes('remainingAps'), false);
+});
+
+test('a card never shows an estimate as the fare', () => {
+  assert.equal(cardFareLine({ live: false, price: 364, from: 'LAX' }), 'Check flights');
+  assert.equal(cardFareLine({ live: true, price: 442, from: 'LAX' }), '$442 round trip');
+  assert.equal(cardFareLine({ live: false, price: 364, from: 'LAX', pending: true }), 'Loading fares…');
+  assert.equal(cardFareLine({ from: '' }), 'Set airport');
 });
 
 test('an empty destination object is a finished miss, not a loading fare', () => {
