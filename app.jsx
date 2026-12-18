@@ -14,7 +14,7 @@ if (typeof Sentry !== "undefined" && Sentry.init) {
 
 // Build stamp — bump in lockstep with sw.js CACHE_NAME on each ship.
 // Rendered in Profile footer so "what version am I on?" takes 1 second.
-const PEAKLY_BUILD = "20261218a";
+const PEAKLY_BUILD = "20261218b";
 
 // ─── Cloud sync (Supabase) — lazy-loaded ──────────────────────────────────────
 // Sync is "configured" when both URL + anon key are set. The Supabase JS lib
@@ -6376,6 +6376,86 @@ function confirmedFare(raw, depart, ret) {
   };
 }
 
+// A real round trip whose depart and return both sit inside the card's
+// window (2–4 nights). The calendar often has Fri–Sun for a Friday departure
+// and not the Monday return. That Fri–Sun fare is this weekend's trip. A
+// different weekend is not.
+function fareInsideWindow(fare, start, end) {
+  if (!fare || fare.exact === false) return false;
+  if (typeof fare.price !== "number" || !(fare.price > 0)) return false;
+  const dep = isoDay(fare.departDate || fare.depart_date);
+  const back = isoDay(fare.returnDate || fare.return_date);
+  const winS = isoDay(start);
+  const winE = isoDay(end);
+  if (!dep || !back || !winS || !winE) return false;
+  if (dep < winS || back > winE) return false;
+  const nights = fareNights(dep, back);
+  return nights != null && nights >= 2 && nights <= 4;
+}
+
+function pickWindowFare(raw, start, end) {
+  if (!fareInsideWindow(raw, start, end)) return null;
+  const found = raw.foundAt || raw.found_at;
+  return {
+    price: Math.round(raw.price),
+    departDate: isoDay(raw.departDate || raw.depart_date),
+    returnDate: isoDay(raw.returnDate || raw.return_date),
+    foundAt: typeof found === "string" && found ? found : null,
+    exact: true,
+  };
+}
+
+// Exact window dates win. Otherwise the cheaper real trip inside the window.
+function preferFare(current, incoming, winStart, winEnd) {
+  if (!incoming) return current || null;
+  if (!current) return incoming;
+  const start = isoDay(winStart);
+  const end = isoDay(winEnd);
+  const curExact = current.departDate === start && current.returnDate === end;
+  const inExact = incoming.departDate === start && incoming.returnDate === end;
+  if (inExact !== curExact) return inExact ? incoming : current;
+  return incoming.price < current.price ? incoming : current;
+}
+
+// Date pairs to ask Travelpayouts for. The cached calendar keeps one round
+// trip per departure day, so asking only for Monday misses a real Friday–
+// Sunday fare. Every pair here departs and returns inside the card's window.
+function farePairsForWindow(start, end) {
+  const winS = isoDay(start);
+  const winE = isoDay(end);
+  if (!winS || !winE || winE <= winS) return [];
+  const days = [];
+  let d = winS;
+  for (let n = 0; n < 8 && d && d <= winE; n++) {
+    days.push(d);
+    d = addDaysISO(d, 1);
+  }
+  const pairs = [];
+  for (let i = 0; i < days.length; i++) {
+    for (let j = i + 1; j < days.length; j++) {
+      const nights = j - i;
+      if (nights < 2 || nights > 4) continue;
+      pairs.push([days[i], days[j]]);
+    }
+  }
+  pairs.sort((a, b) => {
+    const ae = a[0] === winS && a[1] === winE ? 0 : 1;
+    const be = b[0] === winS && b[1] === winE ? 0 : 1;
+    if (ae !== be) return ae - be;
+    return (b[1] > a[1] ? 1 : 0) - (a[1] > b[1] ? 1 : 0);
+  });
+  const seen = new Set();
+  const out = [];
+  for (const p of pairs) {
+    const key = p[0] + "|" + p[1];
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(p);
+    if (out.length >= 6) break;
+  }
+  return out;
+}
+
 // Cheapest exact round trip inside one destination object, or null when the
 // object is empty / only holds a different trip. Null is a finished miss,
 // not "still loading".
@@ -6507,6 +6587,13 @@ function flightCtaLabel(flight) {
 }
 
 function flightSearchDates(listing) {
+  // A live fare opens the dates of that fare. The weekend header can be a
+  // wider Fri–Mon window than the round trip we actually priced.
+  if (listing?.flight?.live === true) {
+    const start = isoDay(listing.flight.depDate);
+    const end = isoDay(listing.flight.retDate);
+    if (start && end) return { start, end };
+  }
   return {
     start: isoDay(listing?.tripDepart) || isoDay(listing?.flight?.depDate) || null,
     end: isoDay(listing?.tripReturn) || isoDay(listing?.flight?.retDate) || null,
@@ -8040,7 +8127,17 @@ function cardFareLine(flight) {
   }
   if (!flight.from) return "Set airport";
   if (flight.pending && flight.live !== true) return "Loading fares…";
-  if (flight.live === true && flight.price != null) return `$${flight.price} round trip`;
+  if (flight.live === true && flight.price != null) {
+    const wd = iso => {
+      const d = new Date(iso + "T12:00:00Z");
+      if (Number.isNaN(d.getTime())) return "";
+      return ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"][d.getUTCDay()];
+    };
+    const a = flight.depDate ? wd(flight.depDate) : "";
+    const b = flight.retDate ? wd(flight.retDate) : "";
+    const span = a && b ? `${a}–${b} · ` : "";
+    return `${span}$${flight.price} round trip`;
+  }
   return "Check flights";
 }
 function ListingCardImpl({ listing, wishlists, onToggle, onOpen, alertedIds, onAlertToggle, priority }) {
@@ -13716,96 +13813,114 @@ function App() {
     const departDate = win.start;
     const returnDate = win.end;
     if (!departDate || !returnDate) return;
-    setDuffelPrices(readCachedFareMap(origin, profile.homeAirport2, departDate, returnDate));
+    const pairs = farePairsForWindow(departDate, returnDate);
     const epoch = fareEpoch.current;
     const apToVenues = {};
     VENUES.forEach(v => {
       if (!apToVenues[v.ap]) apToVenues[v.ap] = [];
       apToVenues[v.ap].push(v.id);
     });
+    const seeded = {};
+    for (const [dep, ret] of pairs) {
+      const map = readCachedFareMap(origin, profile.homeAirport2, dep, ret);
+      for (const id of Object.keys(map)) seeded[id] = preferFare(seeded[id], map[id], departDate, returnDate);
+    }
+    setDuffelPrices(seeded);
     const publishFare = (ap, fare) => {
       if (epoch !== fareEpoch.current || !fare || fare.miss || fare.price == null) return;
+      if (!fareInsideWindow(fare, departDate, returnDate)) return;
       const ids = apToVenues[ap] || [];
       if (!ids.length) return;
       setDuffelPrices(prev => {
         const next = { ...prev };
         let changed = false;
         for (const id of ids) {
-          const cur = next[id];
-          if (cur && typeof cur.price === "number" && cur.price <= fare.price && fareMatchesWindow(cur, departDate, returnDate)) continue;
-          next[id] = fare;
+          const chosen = preferFare(next[id], fare, departDate, returnDate);
+          if (chosen === next[id]) continue;
+          next[id] = chosen;
           changed = true;
         }
         return changed ? next : prev;
       });
+      setPendingAps(prev => {
+        if (!prev.has(ap)) return prev;
+        const next = new Set(prev);
+        next.delete(ap);
+        return next;
+      });
     };
-    const applyByDest = (byDest, fareOrigin) => {
+    const applyByDest = (byDest, fareOrigin, dep, ret) => {
       for (const ap of Object.keys(byDest)) {
-        const fare = rememberFareResult(fareOrigin, ap, byDest[ap], departDate, returnDate);
+        const fare = rememberFareResult(fareOrigin, ap, byDest[ap], dep, ret);
         if (fare) publishFare(ap, fare);
       }
     };
     const pool = VENUES.filter(v => activeCat === "all" || v.category === activeCat);
-    const wanted = [];
-    const seen = new Set();
-    const consider = (fareOrigin, ap) => {
-      if (!ap || seen.has(fareOrigin + ap) || NO_SCHEDULED_AIRPORTS.has(ap)) return;
-      seen.add(fareOrigin + ap);
-      const asked = fareOrigin + "|" + ap + "|" + departDate + "|" + returnDate;
-      if (fareAsked.current.has(asked)) return;
-      if (_flightCacheRead(fareOrigin, ap, departDate, returnDate)?.fresh) return;
-      fareAsked.current.add(asked);
-      wanted.push({ fareOrigin, ap });
-    };
-    for (const v of pool) consider(origin, v.ap);
-    if (profile.homeAirport2) {
-      for (const v of pool) consider(profile.homeAirport2, v.ap);
+    const airports = [];
+    const seenAp = new Set();
+    for (const v of pool) {
+      if (!v.ap || seenAp.has(v.ap) || NO_SCHEDULED_AIRPORTS.has(v.ap)) continue;
+      seenAp.add(v.ap);
+      airports.push(v.ap);
     }
-    if (!wanted.length) {
+    const origins = [origin];
+    if (profile.homeAirport2 && profile.homeAirport2 !== origin) origins.push(profile.homeAirport2);
+    const chunks = [];
+    const remaining = {};
+    for (const fareOrigin of origins) {
+      for (const [dep, ret] of pairs) {
+        const need = [];
+        for (const ap of airports) {
+          const asked = fareOrigin + "|" + ap + "|" + dep + "|" + ret;
+          if (fareAsked.current.has(asked)) continue;
+          if (_flightCacheRead(fareOrigin, ap, dep, ret)?.fresh) continue;
+          fareAsked.current.add(asked);
+          need.push(ap);
+          if (fareOrigin === origin) remaining[ap] = (remaining[ap] || 0) + 1;
+        }
+        for (let i = 0; i < need.length; i += 12) chunks.push({ fareOrigin, aps: need.slice(i, i + 12), dep, ret });
+      }
+    }
+    if (!chunks.length) {
       setFlightsLoading(false);
+      setPendingAps(new Set());
       return;
     }
-    setPendingAps(prev => {
-      const next = new Set(prev);
-      wanted.forEach(job => { if (job.fareOrigin === origin) next.add(job.ap); });
-      return next;
-    });
+    setPendingAps(new Set(Object.keys(remaining)));
     setFlightsLoading(true);
-    const chunks = [];
-    for (let i = 0; i < wanted.length; i += 12) chunks.push(wanted.slice(i, i + 12));
     let cursor = 0;
+    const noteSettled = (fareOrigin, aps) => {
+      if (fareOrigin !== origin) return;
+      const done = [];
+      for (const ap of aps) {
+        remaining[ap] = (remaining[ap] || 1) - 1;
+        if (remaining[ap] <= 0) done.push(ap);
+      }
+      if (!done.length) return;
+      setPendingAps(prev => {
+        const next = new Set(prev);
+        let changed = false;
+        for (const ap of done) if (next.delete(ap)) changed = true;
+        return changed ? next : prev;
+      });
+    };
     const worker = async () => {
       while (cursor < chunks.length) {
         const chunk = chunks[cursor++];
         if (epoch !== fareEpoch.current) return;
-        const byOrigin = {};
-        chunk.forEach(job => {
-          if (!byOrigin[job.fareOrigin]) byOrigin[job.fareOrigin] = [];
-          byOrigin[job.fareOrigin].push(job.ap);
-        });
-        const settled = [];
-        for (const fareOrigin of Object.keys(byOrigin)) {
-          const status = await postFlightBatch(fareOrigin, byOrigin[fareOrigin], departDate, returnDate, 3800);
-          if (epoch !== fareEpoch.current) return;
-          if (status.status === "ok") applyByDest(status.byDest, fareOrigin);
-          else if (status.status === "missing") {
-            await Promise.allSettled(byOrigin[fareOrigin].map(async ap => {
-              const result = await fetchTravelpayoutsPrice(fareOrigin, ap, departDate, returnDate, { timeoutMs: 2000, immediate: true });
-              if (result && result.price != null && !result.miss) publishFare(ap, result);
-            }));
-          }
-          if (fareOrigin === origin) settled.push(...byOrigin[fareOrigin]);
+        const status = await postFlightBatch(chunk.fareOrigin, chunk.aps, chunk.dep, chunk.ret, 3800);
+        if (epoch !== fareEpoch.current) return;
+        if (status.status === "ok") applyByDest(status.byDest, chunk.fareOrigin, chunk.dep, chunk.ret);
+        else if (status.status === "missing") {
+          await Promise.allSettled(chunk.aps.map(async ap => {
+            const result = await fetchTravelpayoutsPrice(chunk.fareOrigin, ap, chunk.dep, chunk.ret, { timeoutMs: 2000, immediate: true });
+            if (result && result.price != null && !result.miss) publishFare(ap, result);
+          }));
         }
-        if (settled.length) {
-          setPendingAps(prev => {
-            const next = new Set(prev);
-            settled.forEach(ap => next.delete(ap));
-            return next;
-          });
-        }
+        noteSettled(chunk.fareOrigin, chunk.aps);
       }
     };
-    const n = Math.min(4, chunks.length);
+    const n = Math.min(6, chunks.length);
     Promise.all(Array.from({ length: n }, worker)).then(() => {
       if (epoch === fareEpoch.current) setFlightsLoading(false);
     });
@@ -13931,7 +14046,7 @@ function App() {
     // The trip the card links to. A quote is "live" only when its depart and
     // return are exactly these dates — never a cheaper nearby trip.
     const win = selectedWindow(tripWindow, tripStart, tripEnd);
-    const confirmed = confirmedFare(duffelPrices[v.id], win.start, win.end);
+    const confirmed = pickWindowFare(duffelPrices[v.id], win.start, win.end);
     const fareAgeMs = confirmed?.foundAt ? Date.now() - new Date(confirmed.foundAt).getTime() : 0;
     const fareStale = !!(confirmed?.foundAt && fareAgeMs > 14 * 24 * 3600 * 1000);
     const driveH = homeAp ? driveHoursTo(homeAp, v.lat, v.lon) : null;

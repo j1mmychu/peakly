@@ -159,7 +159,7 @@ This is not hypothetical. On **2026-07-24** a session ran against a clone frozen
 
 ## Current State (2026-12-18 — weather on every card, fares within 5s)
 
-A cold open asks `GET /api/forecast` once (8s budget, not a 2s abort). That bundle is real Open-Meteo daily data for all 134 ski and 270 beach venues. If it fails or is missing a place, the client requests Open-Meteo directly in chunks of 40 coordinates. Cards show that day's temperature. The 7-day strip converts precipitation from millimetres to inches. A card price is an exact round trip or **Check flights** — a typical-price estimate is not shown as the fare. Airports for the open category are priced in parallel batches of 12.
+A cold open asks `GET /api/forecast` once (8s budget, not a 2s abort). That bundle is real Open-Meteo daily data for all 134 ski and 270 beach venues. If it fails or is missing a place, the client requests Open-Meteo directly in chunks of 40 coordinates. Cards show that day's temperature. The 7-day strip converts precipitation from millimetres to inches. A card price is a real round trip whose depart and return both fall inside that card's dates (the cached calendar often has Fri–Sun rather than only Fri–Mon). The booking link opens those exact dates. No cached round trip inside the window stays **Check flights** — a typical-price estimate is not shown as the fare.
 
 ## Current State (2026-12-17 — fare honesty)
 
