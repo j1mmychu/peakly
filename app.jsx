@@ -14,7 +14,7 @@ if (typeof Sentry !== "undefined" && Sentry.init) {
 
 // Build stamp — bump in lockstep with sw.js CACHE_NAME on each ship.
 // Rendered in Profile footer so "what version am I on?" takes 1 second.
-const PEAKLY_BUILD = "20261218b";
+const PEAKLY_BUILD = "20261218c";
 
 // ─── Cloud sync (Supabase) — lazy-loaded ──────────────────────────────────────
 // Sync is "configured" when both URL + anon key are set. The Supabase JS lib
@@ -6396,12 +6396,14 @@ function fareInsideWindow(fare, start, end) {
 function pickWindowFare(raw, start, end) {
   if (!fareInsideWindow(raw, start, end)) return null;
   const found = raw.foundAt || raw.found_at;
+  const book = raw.bookUrl || raw.book_url;
   return {
     price: Math.round(raw.price),
     departDate: isoDay(raw.departDate || raw.depart_date),
     returnDate: isoDay(raw.returnDate || raw.return_date),
     foundAt: typeof found === "string" && found ? found : null,
     exact: true,
+    bookUrl: typeof book === "string" && book.startsWith("https://") ? book : null,
   };
 }
 
@@ -6538,6 +6540,34 @@ function flightDeadline(promise, ms) {
 const FLIGHT_BATCH_BUDGET_MS = 4200;
 const FLIGHT_LOADING_CAP_MS = 4500;
 
+async function postWeekendFares(origin, destinations, departDate, returnDate, timeoutMs) {
+  const ms = timeoutMs || 4000;
+  if (!origin || !destinations || !destinations.length) return {};
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), ms);
+  try {
+    const r = await flightDeadline(fetch(`${FLIGHT_PROXY}/api/weekend-fares`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        origin,
+        destinations,
+        depart_date: departDate,
+        return_date: returnDate,
+      }),
+      signal: ctrl.signal,
+      priority: "high",
+    }), ms);
+    if (!r.ok) return {};
+    const json = await r.json();
+    return (json && json.success === true && json.results) ? json.results : {};
+  } catch {
+    return {};
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 async function postFlightBatch(origin, destinations, departDate, returnDate, timeoutMs) {
   const ms = timeoutMs || FLIGHT_BATCH_BUDGET_MS;
   if (!origin || !destinations || !destinations.length) return { status: "error", byDest: {} };
@@ -6584,6 +6614,13 @@ function flightCtaLabel(flight) {
   }
   if (flight?.live === true && typeof flight.price === "number") return `Flights · from $${flight.price}`;
   return "Check flights";
+}
+
+function flightHref(listing) {
+  const direct = listing?.flight?.bookUrl;
+  if (typeof direct === "string" && direct.startsWith("https://")) return direct;
+  const dates = flightSearchDates(listing);
+  return buildFlightUrl(listing?.flight?.from, listing?.ap, { startDate: dates.start, endDate: dates.end });
 }
 
 function flightSearchDates(listing) {
@@ -8180,7 +8217,7 @@ function ListingCardImpl({ listing, wishlists, onToggle, onOpen, alertedIds, onA
             {fare || "Fare unavailable"}
           </div>
           {bookable && (
-            <a href={buildFlightUrl(listing.flight.from, listing.ap, { startDate: flightSearchDates(listing).start, endDate: flightSearchDates(listing).end })} target="_blank" rel="noopener noreferrer"
+            <a href={flightHref(listing)} target="_blank" rel="noopener noreferrer"
               onClick={e => { e.stopPropagation(); haptic("heavy"); if (window.plausible) plausible('book_click', {props: {venue: listing.title, category: listing.category}}); }}
               style={{ textDecoration:"none", flexShrink:0 }}>
               <div className="pressable" style={{
@@ -8235,7 +8272,7 @@ function FeaturedCardImpl({ listing, wishlists, onToggle, onOpen, priority }) {
             {cardFareLine(listing.flight) || "Fare unavailable"}
           </div>
           {listing.flight.from && !listing.flight.noFly && listing.flight.driveHours == null && (
-          <a href={buildFlightUrl(listing.flight.from, listing.ap, { startDate: flightSearchDates(listing).start, endDate: flightSearchDates(listing).end })} target="_blank" rel="noopener noreferrer"
+          <a href={flightHref(listing)} target="_blank" rel="noopener noreferrer"
             onClick={e => { e.stopPropagation(); haptic("heavy"); if (window.plausible) plausible('book_click', {props: {venue: listing.title, category: listing.category}}); }} style={{ textDecoration:"none" }}>
             <div className="pressable" style={{ background:"linear-gradient(135deg,#1a56db,#0ea5e9)", borderRadius:20, padding:"8px 14px", minHeight:36, display:"flex", alignItems:"center", gap:4 }}>
               <span style={{ fontSize:11 }}>✈️</span>
@@ -12474,10 +12511,7 @@ function VenueDetailSheet({ listing, rawWx, rawMar, wishlists, onToggle, onClose
   })) : [];
 
   const groundOnly = !!(listing.flight?.noFly || listing.flight?.driveHours != null);
-  const booked = flightSearchDates(listing);
-  const flightUrl  = !groundOnly && listing.flight.from ? buildFlightUrl(listing.flight.from, listing.ap, {
-    startDate: booked.start, endDate: booked.end, whenId: search?.when,
-  }) : "";
+  const flightUrl  = !groundOnly && listing.flight.from ? flightHref(listing) : "";
   const hotelIn = booked.start || "";
   const hotelOut = booked.end || "";
   const blackout = venueOnPass(listing, "ikon") ? ikonBaseBlackout(hotelIn || listing.tripDepart, hotelOut || listing.tripReturn) : null;
@@ -13881,13 +13915,32 @@ function App() {
         for (let i = 0; i < need.length; i += 12) chunks.push({ fareOrigin, aps: need.slice(i, i + 12), dep, ret });
       }
     }
-    if (!chunks.length) {
+    // An airport is still open if none of its venues already has a cached in-window fare.
+    const openAps = airports.filter(ap => {
+      const ids = apToVenues[ap] || [];
+      return !ids.some(id => seeded[id] && typeof seeded[id].price === "number");
+    });
+    if (!chunks.length && !openAps.length) {
       setFlightsLoading(false);
       setPendingAps(new Set());
       return;
     }
-    setPendingAps(new Set(Object.keys(remaining)));
+    setPendingAps(new Set([...Object.keys(remaining), ...openAps]));
     setFlightsLoading(true);
+    const weekendP = postWeekendFares(origin, openAps, departDate, returnDate, 4000).then(results => {
+      if (epoch !== fareEpoch.current || !results) return;
+      for (const ap of Object.keys(results)) {
+        const row = results[ap];
+        if (!row || typeof row.price !== "number") continue;
+        publishFare(ap, {
+          price: row.price,
+          departDate: row.depart_date,
+          returnDate: row.return_date,
+          exact: true,
+          bookUrl: row.book_url,
+        });
+      }
+    });
     let cursor = 0;
     const noteSettled = (fareOrigin, aps) => {
       if (fareOrigin !== origin) return;
@@ -13921,7 +13974,7 @@ function App() {
       }
     };
     const n = Math.min(6, chunks.length);
-    Promise.all(Array.from({ length: n }, worker)).then(() => {
+    Promise.all([weekendP, ...Array.from({ length: n }, worker)]).then(() => {
       if (epoch === fareEpoch.current) setFlightsLoading(false);
     });
   }, [profile.homeAirport, profile.homeAirport2, tripWindow, tripStart, tripEnd, activeCat]);
@@ -14070,8 +14123,9 @@ function App() {
           driveHours: showDrive ? driveH : null,
           noFly: false,
           pending: false,
+          bookUrl: confirmed.bookUrl || null,
         }
-      : { ...estimate, price: noFly ? null : estimate.price, from: homeAp, live: false, foundAt: null, depDate: null, retDate: null, nights: null, weekendTrip: false, driveHours: showDrive ? driveH : null, noFly, pending: !!(homeAp && !noFly && pendingAps.has(v.ap)) };
+      : { ...estimate, price: noFly ? null : estimate.price, from: homeAp, live: false, foundAt: null, depDate: null, retDate: null, nights: null, weekendTrip: false, driveHours: showDrive ? driveH : null, noFly, pending: !!(homeAp && !noFly && pendingAps.has(v.ap)), bookUrl: null };
     // Find best window in the 7-day forecast
     let bestDay = 0, bestScore = score;
     const vWx = wxData[v.id], vMar = marData[v.id];

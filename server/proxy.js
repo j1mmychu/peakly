@@ -10,6 +10,7 @@ const snow = require('./snow');
 const forecast = require('./forecast');
 const { selectExactFare } = require('./fare-policy');
 const { createFareService } = require('./fare-lookup');
+const { lookupWindowFares } = require('./weekend-fares');
 
 const app = express();
 app.use(express.json({ limit: '16kb' }));
@@ -215,6 +216,27 @@ app.get('/api/flights', async (req, res) => {
 // once instead of once per card. Each destination settles inside
 // FARE_UPSTREAM_MS; the whole batch settles inside batchDeadlineMs even
 // when Travelpayouts hangs. An empty `data[dest]` is a finished miss.
+// Dated seller fares for airports the calendar cache does not price.
+// One request from the phone; this fans out and returns whatever finished
+// inside the deadline so the grid can still settle within 5 seconds.
+app.post('/api/weekend-fares', async (req, res) => {
+  try {
+    const results = await lookupWindowFares({
+      origin: req.body?.origin,
+      destinations: req.body?.destinations,
+      start: req.body?.depart_date,
+      end: req.body?.return_date,
+      concurrency: 20,
+      deadlineMs: 3800,
+      timeoutMs: 3500,
+    });
+    return res.json({ success: true, results });
+  } catch (err) {
+    console.error('[/api/weekend-fares] error:', err.message);
+    return res.status(500).json({ success: false, error: err.message });
+  }
+});
+
 app.post('/api/flights/batch', async (req, res) => {
   try {
     const out = await fareService.lookupBatch({
