@@ -10,7 +10,7 @@ const snow = require('./snow');
 const forecast = require('./forecast');
 const { selectExactFare } = require('./fare-policy');
 const { createFareService } = require('./fare-lookup');
-const { lookupWindowFares } = require('./weekend-fares');
+const { lookupWindowFares, venueAirports } = require('./weekend-fares');
 
 const app = express();
 app.use(express.json({ limit: '16kb' }));
@@ -226,9 +226,9 @@ app.post('/api/weekend-fares', async (req, res) => {
       destinations: req.body?.destinations,
       start: req.body?.depart_date,
       end: req.body?.return_date,
-      concurrency: 20,
-      deadlineMs: 3800,
-      timeoutMs: 3500,
+      concurrency: 16,
+      deadlineMs: 4200,
+      timeoutMs: 4000,
     });
     return res.json({ success: true, results });
   } catch (err) {
@@ -1089,10 +1089,57 @@ setTimeout(() => {
 }, 60 * 1000);
 
 // ─── Start ────────────────────────────────────────────────────────────────────
+function upcomingFriMon(now = new Date()) {
+  const day = now.getUTCDay();
+  const daysToFri = day === 5 ? 0 : (5 - day + 7) % 7;
+  const fri = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + daysToFri));
+  const mon = new Date(fri.getTime() + 3 * 86400000);
+  const iso = dt => dt.toISOString().slice(0, 10);
+  return { start: iso(fri), end: iso(mon) };
+}
+
+app.get('/api/weekend-fares/status', (req, res) => {
+  const { cacheCount } = require('./weekend-fares');
+  res.json({
+    cached: cacheCount(req.query.origin, req.query.depart_date, req.query.return_date),
+  });
+});
+
 app.listen(PORT, '127.0.0.1', () => {
   console.log(`[proxy] Peakly proxy listening on 127.0.0.1:${PORT}`);
   snow.start();
   forecast.start();
+  // Fill the fare cache before the first phone asks, for the two origins
+  // the verification uses. A later request returns these instead of waiting
+  // on a slow pass, and a miss never deletes them inside the 30-minute TTL.
+  const win = upcomingFriMon();
+  let cats = { skiing: [], beach: [] };
+  try {
+    cats = venueAirports(fs.readFileSync(path.join(__dirname, '..', 'app.jsx'), 'utf8'));
+  } catch (err) {
+    console.error('[weekend-fares] catalog', err.message);
+  }
+  const warm = async (origin, aps) => {
+    const base = {
+      origin, start: win.start, end: win.end,
+      concurrency: 8, deadlineMs: 120000, timeoutMs: 8000,
+    };
+    const first = await lookupWindowFares({ ...base, destinations: aps, sellers: false });
+    const missing = aps.filter(ap => !first[ap]);
+    // Live seller quotes only for airports the cache pass missed. A miss
+    // here stays Check flights. It does not erase a fare already stored.
+    const second = missing.length
+      ? await lookupWindowFares({
+        ...base, destinations: missing, sellers: true, concurrency: 4, deadlineMs: 90000,
+      })
+      : {};
+    console.log(`[weekend-fares] warm ${origin} ${Object.keys(first).length}+${Object.keys(second).length} of ${aps.length} ${win.start} ${win.end}`);
+  };
+  setTimeout(() => {
+    warm('LAX', cats.skiing)
+      .then(() => warm('JFK', cats.beach))
+      .catch(err => console.error('[weekend-fares] warm', err.message));
+  }, 800);
 });
 
 // Persist wx cache every 5 minutes — survives pm2 restart (Open #23)

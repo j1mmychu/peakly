@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { pickInWindow } from './weekend-fares.js';
+import fs from 'node:fs';
+import { pickInWindow, venueAirports } from './weekend-fares.js';
 
 const start = '2026-12-18';
 const end = '2026-12-21';
@@ -49,6 +50,16 @@ test('prefers the exact window over a cheaper shorter trip', () => {
   ], 'DEN', start, end);
   assert.equal(fare.price, 321);
   assert.equal(fare.return_date, '2026-12-21');
+});
+
+test('warm airports are the catalog codes, not the coord files', () => {
+  const src = fs.readFileSync(new URL('../app.jsx', import.meta.url), 'utf8');
+  const got = venueAirports(src);
+  assert.ok(got.skiing.includes('DEN'));
+  assert.ok(got.skiing.includes('SLC'));
+  assert.ok(got.beach.includes('CUN'));
+  assert.ok(got.skiing.length >= 40);
+  assert.ok(got.beach.length >= 80);
 });
 
 test('a fare with no booking link is not shown', () => {

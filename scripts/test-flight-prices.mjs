@@ -146,6 +146,14 @@ test('a card never shows an estimate as the fare', () => {
   assert.equal(cardFareLine({ live: false, price: 364, from: 'LAX' }), 'Check flights');
   assert.equal(cardFareLine({ live: true, price: 442, from: 'LAX' }), '$442 round trip');
   assert.equal(cardFareLine({ live: true, price: 257, from: 'LAX', depDate: '2026-12-18', retDate: '2026-12-20' }), 'Fri–Sun · $257 round trip');
+  assert.equal(
+    cardFareLine({ live: true, price: 257, from: 'LAX', depDate: '2026-12-18', retDate: '2026-12-20' }, '2026-12-18', '2026-12-21'),
+    'Fri Dec 18–Sun Dec 20 · $257 round trip'
+  );
+  assert.equal(
+    cardFareLine({ live: true, price: 442, from: 'LAX', depDate: '2026-12-18', retDate: '2026-12-21' }, '2026-12-18', '2026-12-21'),
+    'Fri–Mon · $442 round trip'
+  );
   assert.equal(cardFareLine({ live: false, price: 364, from: 'LAX', pending: true }), 'Loading fares…');
   assert.equal(cardFareLine({ from: '' }), 'Set airport');
 });
