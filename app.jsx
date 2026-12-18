@@ -14,7 +14,7 @@ if (typeof Sentry !== "undefined" && Sentry.init) {
 
 // Build stamp — bump in lockstep with sw.js CACHE_NAME on each ship.
 // Rendered in Profile footer so "what version am I on?" takes 1 second.
-const PEAKLY_BUILD = "20261218l";
+const PEAKLY_BUILD = "20261218m";
 
 // ─── Cloud sync (Supabase) — lazy-loaded ──────────────────────────────────────
 // Sync is "configured" when both URL + anon key are set. The Supabase JS lib
@@ -5445,7 +5445,7 @@ const MARINE_DAILY_FIELDS = "wave_height_max,swell_wave_height_max,swell_wave_pe
 // before a dozen calendar calls. Weekend fares stay on their own request.
 let _forecastDone = Promise.resolve();
 
-async function fetchForecastBundle(timeoutMs) {
+async function fetchProxyForecast(timeoutMs) {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), timeoutMs);
   try {
@@ -5457,12 +5457,45 @@ async function fetchForecastBundle(timeoutMs) {
   finally { clearTimeout(timer); }
 }
 
+// The live proxy forecast is one uncompressed 600KB JSON. Open-Meteo gzips
+// the same daily fields, so a cold phone finishes the catalog inside 5s.
+// Venue id is the key. Two beaches can share a name and still stay apart.
+async function fetchForecastBundle(timeoutMs) {
+  const ski = VENUES.filter(v => v.category === "skiing");
+  const beach = VENUES.filter(v => v.category === "beach");
+  const jobs = [];
+  const push = (list, kind) => {
+    for (let i = 0; i < list.length; i += 100) jobs.push({ kind, venues: list.slice(i, i + 100) });
+  };
+  push(ski, "wx");
+  push(beach, "wx");
+  push(beach, "marine");
+  const out = { success: true, ski: {}, beach: {} };
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  try {
+    await Promise.all(jobs.map(job => omFill(job.kind, job.venues, ctrl.signal, (v, row) => {
+      const bucket = v.category === "skiing" ? out.ski : out.beach;
+      const prev = bucket[v.id] || {};
+      if (job.kind === "marine") bucket[v.id] = { ...prev, id: v.id, marine: row.daily };
+      else if (row && row.daily) bucket[v.id] = { ...prev, id: v.id, daily: row.daily };
+    })));
+  } catch { /* a failed chunk leaves those ids empty */ }
+  finally { clearTimeout(timer); }
+  const wxCount = VENUES.filter(v => {
+    const row = v.category === "skiing" ? out.ski[v.id] : out.beach[v.id];
+    return row && row.daily;
+  }).length;
+  if (wxCount >= VENUES.length - 5) return out;
+  return fetchProxyForecast(Math.min(timeoutMs, 8000));
+}
+
 async function omFill(kind, slice, signal, accept) {
   if (!slice.length || (signal && signal.aborted)) return;
   const base = kind === "marine" ? `${MARINE}/marine` : `${METEO}/forecast`;
   const q = kind === "marine"
     ? `daily=${MARINE_DAILY_FIELDS}&forecast_days=7&timezone=auto`
-    : `daily=${WX_DAILY_FIELDS}&temperature_unit=fahrenheit&wind_speed_unit=mph&forecast_days=14&timezone=auto`;
+    : `daily=${WX_DAILY_FIELDS}&temperature_unit=fahrenheit&wind_speed_unit=mph&forecast_days=10&timezone=auto`;
   const url = `${base}?latitude=${slice.map(v => v.lat).join(",")}&longitude=${slice.map(v => v.lon).join(",")}&${q}`;
   const ctrl = new AbortController();
   const onAbort = () => ctrl.abort();
@@ -8234,7 +8267,7 @@ function ListingCardImpl({ listing, wishlists, onToggle, onOpen, alertedIds, onA
   const fare = cardFareLine(listing.flight, listing.tripDepart, listing.tripReturn);
   const bookable = listing.flight && listing.flight.from && !listing.flight.noFly && listing.flight.driveHours == null;
   return (
-    <div className="card" onClick={() => onOpen && onOpen(listing)} style={{ borderRadius:16, overflow:"hidden", background:"#fff", boxShadow:"0 1px 6px rgba(0,0,0,0.08)" }}>
+    <div className="card" data-venue-id={listing.id} onClick={() => onOpen && onOpen(listing)} style={{ borderRadius:16, overflow:"hidden", background:"#fff", boxShadow:"0 1px 6px rgba(0,0,0,0.08)" }}>
       <div style={{ position:"relative", height:148, overflow:"hidden", background:listing.gradient }}>
         {deferPhoto(listing) ? (
           <img src={cardPhoto(listing.photo)} alt={listing.title} decoding="async" loading={priority ? "eager" : "lazy"} fetchPriority="low"
@@ -8293,7 +8326,7 @@ const ListingCard = React.memo(ListingCardImpl);
 // ─── featured card (horizontal scroll) ───────────────────────────────────────
 function FeaturedCardImpl({ listing, wishlists, onToggle, onOpen, priority }) {
   return (
-    <div className="card" onClick={() => onOpen && onOpen(listing)} style={{ minWidth:300, borderRadius:20, overflow:"hidden", flexShrink:0, background:"#fff", boxShadow:"0 1px 6px rgba(0,0,0,0.08)" }}>
+    <div className="card" data-venue-id={listing.id} onClick={() => onOpen && onOpen(listing)} style={{ minWidth:300, borderRadius:20, overflow:"hidden", flexShrink:0, background:"#fff", boxShadow:"0 1px 6px rgba(0,0,0,0.08)" }}>
       <div style={{
         height:180, background:listing.gradient, position:"relative",
         display:"flex", alignItems:"center", justifyContent:"center",
@@ -8345,7 +8378,7 @@ function CompactCardImpl({ listing, wishlists, onToggle, onOpen, priority }) {
   const shortTitle = listing.title.split(",")[0];
   const shortLoc   = listing.location.split(",").slice(-1)[0]?.trim() || listing.location.split(",")[0];
   return (
-    <div className="card" onClick={() => onOpen && onOpen(listing)} style={{ borderRadius:12, overflow:"hidden", background:"#fff", boxShadow:"0 1px 6px rgba(0,0,0,0.08)" }}>
+    <div className="card" data-venue-id={listing.id} onClick={() => onOpen && onOpen(listing)} style={{ borderRadius:12, overflow:"hidden", background:"#fff", boxShadow:"0 1px 6px rgba(0,0,0,0.08)" }}>
       <div style={{ position:"relative", height:128, overflow:"hidden", background:listing.gradient }}>
         {deferPhoto(listing) ? (
           <img src={cardPhoto(listing.photo)} alt={listing.title} decoding="async" loading={priority ? "eager" : "lazy"} fetchPriority="low"
@@ -10379,7 +10412,7 @@ function ExploreTab({ listings, loading, wishlists, onToggle, alertedIds, onAler
               background:"#fff",
               border: weatherLoaded ? `2px solid ${verdict.color}33` : "2px solid #f0f0f0",
               boxShadow:"0 2px 12px rgba(0,0,0,0.08)",
-            }} onClick={() => onOpenDetail(hero)} className="card">
+            }} onClick={() => onOpenDetail(hero)} className="card" data-venue-id={hero.id}>
               {/* Hero photo */}
               {hero.photo && (
                 <div style={{ position:"relative", height:170, overflow:"hidden" }}>
@@ -10489,7 +10522,7 @@ function ExploreTab({ listings, loading, wishlists, onToggle, alertedIds, onAler
               {carouselVenues.map(l => {
                 const v = getGoVerdict(l.conditionScore);
                 return (
-                  <div key={l.id} className="card" onClick={() => onOpenDetail(l)}
+                  <div key={l.id} className="card" data-venue-id={l.id} onClick={() => onOpenDetail(l)}
                     style={{
                       minWidth:170, maxWidth:170, scrollSnapAlign:"start",
                       background:"#fff", borderRadius:14, overflow:"hidden",
@@ -10538,7 +10571,7 @@ function ExploreTab({ listings, loading, wishlists, onToggle, alertedIds, onAler
               {dealCarousel.map(l => {
                 const pctOff = Math.max(0, Math.round((1 - l.dealPriceRatio) * 100));
                 return (
-                  <div key={l.id} className="card" onClick={() => onOpenDetail(l)}
+                  <div key={l.id} className="card" data-venue-id={l.id} onClick={() => onOpenDetail(l)}
                     style={{
                       minWidth:180, maxWidth:180, scrollSnapAlign:"start",
                       background:"#fff", borderRadius:14, overflow:"hidden",
