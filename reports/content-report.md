@@ -1,6 +1,6 @@
-# Daily Content Report — 2026-12-18
+# Daily Content Report — 2026-12-19
 
-**Run:** 2026-12-18 15:09 UTC (automated). Verified against fresh `git fetch` (origin/main `c04077d`).
+**Run:** 2026-12-19 15:09 UTC (automated). Verified against fresh `git fetch` (origin/main `d6bf479`). Catalog unchanged from 12-18: 404 venues (134 ski / 270 beach), 0 dup ids, 0 dup photos, 225 venues ≤2 tags, 0 invalid IATA, all airports in AP_CONTINENT.
 **Season:** N-hemisphere peak ski (Christmas week); Caribbean/SE Asia/Pacific tropical peak; S-hemisphere summer.
 
 ## Data health score: 94/100 (unchanged)
@@ -22,7 +22,7 @@ Deduction: 225/404 venues have ≤2 tags (−4); minor cosmetic (−2). Note: th
 ## Gear items
 None by design (v1 cut). Nothing to paste.
 
-## 5 new venue objects (yesterday's 5 were reported but NOT added to app.jsx — all IDs still absent; re-validated: none duplicate an existing id/title, all APs exist in AP_CONTINENT + BASE_PRICES)
+## 5 new venue objects (the same 5 reported 12-18 are STILL not added to app.jsx — all IDs still absent; re-validated: none duplicate an existing id/title, all APs exist in AP_CONTINENT + BASE_PRICES)
 Photos are left as `PHOTO_TODO` — they need a verified real photo of the place (catalog policy). Run through `node scripts/validate-venues.mjs` before pasting.
 ```js
 {id:"la-plagne",category:"skiing",title:"La Plagne",location:"Savoie, France",lat:45.5069,lon:6.6786,ap:"GVA",icon:"🎿",gradient:"linear-gradient(160deg,#0a1a3a,#1a3a6e,#3a6ebf)",accent:"#90caf9",tags:["Paradiski","Glacier Skiing","Family Friendly"],photo:"PHOTO_TODO",skiPass:"independent"},
