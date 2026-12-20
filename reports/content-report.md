@@ -1,10 +1,10 @@
-# Daily Content Report — 2026-12-19
+# Daily Content Report — 2026-12-20
 
-**Run:** 2026-12-19 15:09 UTC (automated). Verified against fresh `git fetch` (origin/main `d6bf479`). Catalog unchanged from 12-18: 404 venues (134 ski / 270 beach), 0 dup ids, 0 dup photos, 225 venues ≤2 tags, 0 invalid IATA, all airports in AP_CONTINENT.
-**Season:** N-hemisphere peak ski (Christmas week); Caribbean/SE Asia/Pacific tropical peak; S-hemisphere summer.
+**Run:** 2026-12-20 15:09 UTC (automated). Fresh `git fetch` done; main == origin/main (`3bd2c53`). No app.jsx change since 12-19 (last: `04484fd`). Catalog unchanged: 404 venues (134 ski / 270 beach), 0 dup ids, 0 dup photos (404 distinct), 0 missing lat/lon/ap/tags/photo, 0 airports missing from BASE_PRICES.
+**Season:** N-hemisphere ski in season (Christmas week); Caribbean/SE Asia/Pacific beach peak; S-hemisphere ski (NZ/AUS/Chile/Argentina) out of season; S-hemisphere beach (Australia, Brazil, S. Africa) in summer.
 
 ## Data health score: 94/100 (unchanged)
-Deduction: 225/404 venues have ≤2 tags (−4); minor cosmetic (−2). Note: the stored prompt (182 venues, 12 categories, hiking gear) is stale. Catalog is skiing + beach only since 2026-05-03; GEAR_ITEMS intentionally absent (Amazon cut for v1).
+Deduction: venues with sparse tags (~225/404 have ≤2 tags, −4); cosmetic (−2). The stored prompt (182 venues, 12 categories, hiking gear) is stale: catalog is skiing + beach only; GEAR_ITEMS intentionally absent (Amazon cut for v1). Venues carry no description field, so description-length checks don't apply.
 
 ## Category breakdown (eval-counted)
 | Category | Count | Status |
@@ -13,16 +13,10 @@ Deduction: 225/404 venues have ≤2 tags (−4); minor cosmetic (−2). Note: th
 | Beach | 270 | OK |
 | **Total** | **404** | no stub categories |
 
-## Integrity (eval of VENUES)
-- Duplicate IDs: 0. Duplicate photo URLs: 0 (max reuse 1×).
-- Missing lat/lon, ap, tags, photo: 0. Venues carry no `desc` field (data model is title/location/tags), so the prompt's description-length checks don't apply.
-- ≤2 tags: 225 — still the main content-quality gap.
-- Seasonality: ski venues in season N-hemisphere now; S-hemisphere ski (NZ/AUS/Chile/Argentina) is out of season and should rank low. The 15 `lateSeason` flags are unchanged.
-
 ## Gear items
-None by design (v1 cut). Nothing to paste.
+None by design. Nothing to paste.
 
-## 5 new venue objects (the same 5 reported 12-18 are STILL not added to app.jsx — all IDs still absent; re-validated: none duplicate an existing id/title, all APs exist in AP_CONTINENT + BASE_PRICES)
+## 5 new venue objects (the same 5 reported 12-18/12-19 are STILL not added to app.jsx — all IDs still absent; re-validated: none duplicate an existing id/title, all APs exist in AP_CONTINENT + BASE_PRICES)
 Photos are left as `PHOTO_TODO` — they need a verified real photo of the place (catalog policy). Run through `node scripts/validate-venues.mjs` before pasting.
 ```js
 {id:"la-plagne",category:"skiing",title:"La Plagne",location:"Savoie, France",lat:45.5069,lon:6.6786,ap:"GVA",icon:"🎿",gradient:"linear-gradient(160deg,#0a1a3a,#1a3a6e,#3a6ebf)",accent:"#90caf9",tags:["Paradiski","Glacier Skiing","Family Friendly"],photo:"PHOTO_TODO",skiPass:"independent"},
@@ -34,4 +28,4 @@ Photos are left as `PHOTO_TODO` — they need a verified real photo of the place
 (Swapped yesterday's `beach_ko_tao` for Tanote Bay — `koh-tao-sairee-t25` already exists. Coordinates are from memory; confirm by reverse geocode per VENUE-INTEGRITY process before shipping.)
 
 ## Observation for the PM
-Two days running, content has produced paste-ready venues that nobody applies, and the tag gap (225 venues ≤2 tags) feeds search/filter quality. A single 30-min batch (apply these 5 plus a tag backfill for the top ~50 venues) would do more than another report. Also: ~346 venues still show generic stock photos (Open #20).
+Third day running the same 5 venues sit unapplied. Photos are `PHOTO_TODO`, which is the real blocker (catalog policy needs a verified real photo), so a fresh report adds nothing until someone applies them or supplies photos. Recommend Jack either run `scripts/photos-fetch.mjs` (needs `UNSPLASH_KEY`) for these 5 plus the tag backfill, or tell this agent to stop proposing venues. Content is otherwise a no-change day.
