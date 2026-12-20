@@ -1,8 +1,8 @@
-# Daily DevOps Report — 2026-12-19
+# Daily DevOps Report — 2026-12-20
 
-**Status: YELLOW** (unchanged from 12-18; app code untouched since PR #37 — only daily report commits landed)
+**Status: YELLOW** (unchanged from 12-19; app code untouched since PR #37 — only report commits landed)
 
-HEAD `2991b39` = origin/main (fetched this run). Working tree clean.
+HEAD `71aa3d9` = origin/main (fetched + fast-forwarded this run; local checkout was 6 behind at start). Working tree clean.
 
 ## Integrity checks
 | Check | Result |
@@ -21,7 +21,7 @@ HEAD `2991b39` = origin/main (fetched this run). Working tree clean.
 ## VPS status — UNVERIFIED
 This run's sandbox blocks `peakly-api.duckdns.org` (proxy 403 `connect_rejected`). That is an egress block, **not an outage**. Last known state (PM v244): VPS Day 128 undeployed.
 
-## P0 — VPS redeploy (carried, Day 129)
+## P0 — VPS redeploy (carried, Day 130)
 `/opt/peakly-proxy` is a hand-copied dir. After PRs #35/#37 the deploy needs **all 7 files**: `proxy.js`, `snow.js`, `forecast.js`, `fare-lookup.js`, `fare-policy.js`, `ski-venues.json`, `beach-venues.json`. Until then, the old nearest-date fare fallback (LAX→SEA $207 for wrong dates vs $442 real) stays live for shipped builds, plus no snow scoring, no 14-day forecast, no iOS CORS, alert deletion broken.
 ```bash
 cd ~/peakly/server && scp proxy.js snow.js forecast.js fare-lookup.js fare-policy.js ski-venues.json beach-venues.json root@198.199.80.21:/opt/peakly-proxy/
