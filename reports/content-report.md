@@ -1,10 +1,10 @@
-# Daily Content Report — 2026-12-20
+# Daily Content Report — 2026-12-21
 
-**Run:** 2026-12-20 15:09 UTC (automated). Fresh `git fetch` done; main == origin/main (`3bd2c53`). No app.jsx change since 12-19 (last: `04484fd`). Catalog unchanged: 404 venues (134 ski / 270 beach), 0 dup ids, 0 dup photos (404 distinct), 0 missing lat/lon/ap/tags/photo, 0 airports missing from BASE_PRICES.
-**Season:** N-hemisphere ski in season (Christmas week); Caribbean/SE Asia/Pacific beach peak; S-hemisphere ski (NZ/AUS/Chile/Argentina) out of season; S-hemisphere beach (Australia, Brazil, S. Africa) in summer.
+**Run:** 2026-12-21 15:09 UTC (automated). Fresh `git fetch` + ff-pull done; main == origin/main (`ac620cc`). No app.jsx change since `04484fd`. Catalog unchanged: 404 venues (134 ski / 270 beach), 0 dup ids, 0 dup photos, 0 missing lat/lon/ap/tags/photo, all 167 airports present in AIRPORT_COORDS + AP_CONTINENT + BASE_PRICES.
+**Season (Dec 21):** N-hemisphere ski (111 venues) in season for Christmas; Caribbean/SE Asia/Pacific beach peak; S-hemisphere ski (23: NZ/AUS/Chile/Argentina) out of season and should rank low; S-hemisphere beach (69) in summer.
 
-## Data health score: 94/100 (unchanged)
-Deduction: venues with sparse tags (~225/404 have ≤2 tags, −4); cosmetic (−2). The stored prompt (182 venues, 12 categories, hiking gear) is stale: catalog is skiing + beach only; GEAR_ITEMS intentionally absent (Amazon cut for v1). Venues carry no description field, so description-length checks don't apply.
+## Data health score: 93/100 (-1)
+Deductions: sparse tags (225/404 have <=2 tags, -4); NEW possible duplicate venue (Gili Trawangan, -1); cosmetic (-2). Stored prompt (182 venues, 12 categories, hiking gear) is stale: catalog is skiing + beach only; GEAR_ITEMS intentionally absent (Amazon cut for v1). Venues carry no description field, so description-length checks don't apply.
 
 ## Category breakdown (eval-counted)
 | Category | Count | Status |
@@ -13,10 +13,13 @@ Deduction: venues with sparse tags (~225/404 have ≤2 tags, −4); cosmetic (�
 | Beach | 270 | OK |
 | **Total** | **404** | no stub categories |
 
+## New finding: probable duplicate venue
+`beach_gilit` ("Gili Trawangan", Lombok, ap LOP, -8.352,116.05) and `gili-trawangan` ("Gili Trawangan", West Lombok, ap DPS, -8.35,116.0353) are the same island, about 1.5 km apart. Same title, different id/airport, so the id and title+location guards miss it. Suggest deleting one (keep the one with the better photo/airport; LOP is closer but DPS is the common fare route). Not auto-fixed: it is a catalog edit and needs a call.
+
 ## Gear items
 None by design. Nothing to paste.
 
-## 5 new venue objects (the same 5 reported 12-18/12-19 are STILL not added to app.jsx — all IDs still absent; re-validated: none duplicate an existing id/title, all APs exist in AP_CONTINENT + BASE_PRICES)
+## 5 new venue objects (the same 5 reported 12-18/12-19/12-20 are STILL not added to app.jsx — all IDs still absent; re-validated: none duplicate an existing id/title, all APs exist in AP_CONTINENT + BASE_PRICES)
 Photos are left as `PHOTO_TODO` — they need a verified real photo of the place (catalog policy). Run through `node scripts/validate-venues.mjs` before pasting.
 ```js
 {id:"la-plagne",category:"skiing",title:"La Plagne",location:"Savoie, France",lat:45.5069,lon:6.6786,ap:"GVA",icon:"🎿",gradient:"linear-gradient(160deg,#0a1a3a,#1a3a6e,#3a6ebf)",accent:"#90caf9",tags:["Paradiski","Glacier Skiing","Family Friendly"],photo:"PHOTO_TODO",skiPass:"independent"},
@@ -28,4 +31,4 @@ Photos are left as `PHOTO_TODO` — they need a verified real photo of the place
 (Swapped yesterday's `beach_ko_tao` for Tanote Bay — `koh-tao-sairee-t25` already exists. Coordinates are from memory; confirm by reverse geocode per VENUE-INTEGRITY process before shipping.)
 
 ## Observation for the PM
-Third day running the same 5 venues sit unapplied. Photos are `PHOTO_TODO`, which is the real blocker (catalog policy needs a verified real photo), so a fresh report adds nothing until someone applies them or supplies photos. Recommend Jack either run `scripts/photos-fetch.mjs` (needs `UNSPLASH_KEY`) for these 5 plus the tag backfill, or tell this agent to stop proposing venues. Content is otherwise a no-change day.
+Fourth day running the same 5 venues sit unapplied. Photos are `PHOTO_TODO`, which is the real blocker (catalog policy needs a verified real photo), so a fresh report adds nothing until someone applies them or supplies photos. Recommend Jack either run `scripts/photos-fetch.mjs` (needs `UNSPLASH_KEY`) for these 5 plus the tag backfill, or tell this agent to stop proposing venues. Content is otherwise a no-change day.
