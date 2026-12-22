@@ -1,6 +1,6 @@
-# Daily Content Report — 2026-12-21
+# Daily Content Report — 2026-12-22
 
-**Run:** 2026-12-21 15:09 UTC (automated). Fresh `git fetch` + ff-pull done; main == origin/main (`ac620cc`). No app.jsx change since `04484fd`. Catalog unchanged: 404 venues (134 ski / 270 beach), 0 dup ids, 0 dup photos, 0 missing lat/lon/ap/tags/photo, all 167 airports present in AIRPORT_COORDS + AP_CONTINENT + BASE_PRICES.
+**Run:** 2026-12-22 15:09 UTC (automated). Fresh `git fetch` + ff-pull done; main == origin/main (`562f20b`). Re-eval-counted: identical to 12-21. No app.jsx change since `04484fd`. Catalog unchanged: 404 venues (134 ski / 270 beach), 0 dup ids, 0 dup photos, 0 missing lat/lon/ap/tags/photo, all 167 airports present in AIRPORT_COORDS + AP_CONTINENT + BASE_PRICES.
 **Season (Dec 21):** N-hemisphere ski (111 venues) in season for Christmas; Caribbean/SE Asia/Pacific beach peak; S-hemisphere ski (23: NZ/AUS/Chile/Argentina) out of season and should rank low; S-hemisphere beach (69) in summer.
 
 ## Data health score: 93/100 (-1)
@@ -31,4 +31,4 @@ Photos are left as `PHOTO_TODO` — they need a verified real photo of the place
 (Swapped yesterday's `beach_ko_tao` for Tanote Bay — `koh-tao-sairee-t25` already exists. Coordinates are from memory; confirm by reverse geocode per VENUE-INTEGRITY process before shipping.)
 
 ## Observation for the PM
-Fourth day running the same 5 venues sit unapplied. Photos are `PHOTO_TODO`, which is the real blocker (catalog policy needs a verified real photo), so a fresh report adds nothing until someone applies them or supplies photos. Recommend Jack either run `scripts/photos-fetch.mjs` (needs `UNSPLASH_KEY`) for these 5 plus the tag backfill, or tell this agent to stop proposing venues. Content is otherwise a no-change day.
+Fifth day running the same 5 venues sit unapplied. Photos are `PHOTO_TODO`, which is the real blocker (catalog policy needs a verified real photo), so a fresh report adds nothing until someone applies them or supplies photos. Recommend Jack either run `scripts/photos-fetch.mjs` (needs `UNSPLASH_KEY`) for these 5 plus the tag backfill, or tell this agent to stop proposing venues. Content is otherwise a no-change day.
