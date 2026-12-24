@@ -1,4 +1,30 @@
-# Daily DevOps Report — 2026-12-23
+# Daily DevOps Report — 2026-12-24
+
+**Status: YELLOW** (unchanged; app.jsx/sw.js/index.html/server untouched since 12-21 — last 3 commits are reports only)
+
+HEAD `24a0247` = origin/main (fetched). app.jsx 14,604 lines / 779,762 bytes. Cache stamp `20261217b` in app.jsx, sw.js, index.html in lockstep ✅. Plausible present ✅. Sentry DSN set ✅. No secrets or Travelpayouts token in client files ✅. `.gitignore` covers `.env*`, `*.p8`, `*.pem` ✅. Proxy is HTTPS (`FLIGHT_PROXY` = duckdns/Caddy), 0 refs to legacy IP ✅. CDN deps (React 18.3.1, Babel 7.24.7) on cdnjs ✅. Proxy `fetchJson` has 8s timeout ✅. `loading="lazy"`: 0 occurrences (P2, carried).
+
+**VPS and live site UNVERIFIED** — sandbox egress returns 403 `connect_rejected` for duckdns and github.io. This is an egress block, not an outage.
+
+## P0 — VPS redeploy (carried, Day 134)
+The old nearest-date fare fallback stays live for shipped builds (wrong-date fares such as $207 vs $442). Also still missing: the 14-day forecast, iOS CORS, and working alert deletion. 10 min:
+```bash
+cd ~/peakly/server && scp proxy.js snow.js forecast.js fare-lookup.js fare-policy.js ski-venues.json beach-venues.json root@198.199.80.21:/opt/peakly-proxy/
+ssh root@198.199.80.21 'cd /opt/peakly-proxy && node --check proxy.js && pm2 restart peakly-proxy && sleep 2 && curl -s localhost:3001/health'
+```
+Bundle Open #23 (`_wxCache` disk persistence) in the same session.
+
+## P2
+- Add `loading="lazy"` to the below-fold `<img>` tags (15 min).
+
+## What breaks first
+Open-Meteo's free-tier ceiling once real traffic hits. The shared weather cache lives only on the un-redeployed VPS and is in-memory. Redeploy, add disk persistence, then post. Cost: the $6/mo droplet is fine at 1K MAU, ~$12 at 10K, ~$24–48 at 100K.
+
+---
+
+# Previous report
+
+# Daily DevOps Report — 2026-12-23 (prev)
 
 **Status: YELLOW** (unchanged; no code shipped since 12-21 — `git diff 3554991 HEAD -- app.jsx sw.js index.html server` is empty)
 
