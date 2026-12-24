@@ -1,4 +1,20 @@
-# Daily Content Report — 2026-12-23
+# Daily Content Report — 2026-12-24
+
+**Run:** 2026-12-24 15:10 UTC (automated). Fresh `git fetch` + ff-pull done. Last app.jsx change is still `04484fd`. Eval-counted: 404 venues (134 ski / 270 beach), 0 dup ids, 0 dup photos (404 distinct), 0 dup title+location, 0 missing lat/lon/ap/tags/photo; every `ap` is in AIRPORT_COORDS + AP_CONTINENT. Identical to 12-23.
+**Season (Dec 24):** N-hemisphere ski in season (Christmas peak); Caribbean/SE Asia beach peak; the 23 S-hemisphere ski venues are out of season; S-hemisphere beach is in summer.
+
+## Data health score: 93/100 (unchanged)
+Deductions: sparse tags (-4), unresolved Gili Trawangan duplicate (-1), cosmetic (-2). The stored prompt's 182 venues / 12 categories / hiking gear is stale: the catalog is skiing + beach only, there is no description field (description-length checks don't apply), and GEAR_ITEMS is cut by design, so there is nothing to paste.
+
+## Open items (carried)
+- Possible duplicate: `beach_gilit` vs `gili-trawangan` (same island, ~1.5 km apart). Needs a call; not auto-fixed.
+- The same 5 proposed venues (La Plagne, Megève, Seminyak, Ko Lanta Long Beach, Tanote Bay) are still not added. Their paste-ready objects are in the 12-22 section below. All are still absent from app.jsx. The blocker is `PHOTO_TODO` (catalog policy needs a verified real photo).
+
+## Observation for the PM
+Seventh day with no catalog change. Content has nothing new to add until someone supplies `UNSPLASH_KEY` for `scripts/photos-fetch.mjs` or tells this agent to stop proposing venues.
+
+---
+## Previous run (2026-12-23)
 
 **Run:** 2026-12-23 15:19 UTC (automated). Fresh `git fetch` + ff-pull done. No app.jsx change since `04484fd`. Re-eval-counted: 404 venues (134 ski / 270 beach), 0 dup ids, 0 dup photos, 0 missing lat/lon/ap/tags/photo. Identical to 12-22.
 **Season (Dec 23):** N-hemisphere ski in season (Christmas peak); Caribbean/SE Asia beach peak; S-hemisphere ski (23 venues) out of season; S-hemisphere beach in summer.
