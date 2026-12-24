@@ -1,4 +1,10 @@
-# Peakly PM Report v250 — 2026-12-23 (LAUNCH DAY +66, App Review T+10, VPS Day 134)
+# Peakly PM Report v251 — 2026-12-24 (LAUNCH DAY +67, App Review T+11, VPS Day 135)
+
+> **v251 delta (Dec 24):** no state change since v250. origin/main `2c689d2` has only DevOps and Content reports since the last product commit (12-17). PR #38 is still open and untouched since 12-18. This sandbox gets 403 from peakly-api.duckdns.org and j1mmychu.github.io (egress block, not an outage), so VPS and live site are unverified. Everything below stands. Today is the Dec 24 ski peak. Every day the VPS deploy and App Review reply slip is a day off the Christmas window. **Decisions unchanged: SHIP VPS deploy, SHIP App Review reply, DEFER Reddit, CUT estimate fallback.**
+
+---
+
+# v250 baseline (2026-12-23)
 
 **Status: 🔴 RED (unchanged) — sixth day with zero product commits on main (last: PR #37, 12-17). Dec 24 ski peak is tomorrow and Apple's holiday review slowdown has started. Both Jack-only P0s (VPS deploy, App Review reply) are still open.**
 
