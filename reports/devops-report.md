@@ -1,8 +1,8 @@
-# Daily DevOps Report — 2026-12-24
+# Daily DevOps Report — 2026-12-25
 
 **Status: YELLOW** (unchanged; app.jsx/sw.js/index.html/server untouched since 12-21 — last 3 commits are reports only)
 
-HEAD `24a0247` = origin/main (fetched). app.jsx 14,604 lines / 779,762 bytes. Cache stamp `20261217b` in app.jsx, sw.js, index.html in lockstep ✅. Plausible present ✅. Sentry DSN set ✅. No secrets or Travelpayouts token in client files ✅. `.gitignore` covers `.env*`, `*.p8`, `*.pem` ✅. Proxy is HTTPS (`FLIGHT_PROXY` = duckdns/Caddy), 0 refs to legacy IP ✅. CDN deps (React 18.3.1, Babel 7.24.7) on cdnjs ✅. Proxy `fetchJson` has 8s timeout ✅. `loading="lazy"`: 0 occurrences (P2, carried).
+HEAD `421a652` = origin/main (fetched 12-25; still no app.jsx/sw.js/index.html/server change since 12-21 — reports only). app.jsx 14,604 lines / 779,762 bytes. Cache stamp `20261217b` in app.jsx, sw.js, index.html in lockstep ✅. Plausible present ✅. Sentry DSN set ✅. No secrets or Travelpayouts token in client files ✅. `.gitignore` covers `.env*`, `*.p8`, `*.pem` ✅. Proxy is HTTPS (`FLIGHT_PROXY` = duckdns/Caddy), 0 refs to legacy IP ✅. CDN deps (React 18.3.1, Babel 7.24.7) on cdnjs ✅. Proxy `fetchJson` has 8s timeout ✅. `loading="lazy"`: 0 occurrences (P2, carried).
 
 **VPS and live site UNVERIFIED** — sandbox egress returns 403 `connect_rejected` for duckdns and github.io. This is an egress block, not an outage.
 
