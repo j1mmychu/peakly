@@ -1,4 +1,20 @@
-# Daily Content Report — 2026-12-24
+# Daily Content Report — 2026-12-25
+
+**Run:** 2026-12-25 15:09 UTC (automated). Fresh fetch + ff-pull done. Eval-counted: 404 venues (134 ski / 270 beach), 0 dup ids, 0 dup photos (404 distinct), 0 missing lat/lon/ap/tags/photo. Identical to 12-24; app.jsx last changed in `04484fd`.
+**Season (Dec 25):** N-hemisphere ski (111) in season; Caribbean/SE Asia beach peak; 23 S-hemisphere ski out of season; 69 S-hemisphere beach in summer.
+
+## Data health score: 93/100 (unchanged)
+Deductions: sparse tags (-4), unresolved Gili Trawangan duplicate (-1), cosmetic (-2). Stored prompt (182 venues / 12 categories / hiking gear) is stale: catalog is skiing + beach only, venues have no description field, GEAR_ITEMS is cut by design (nothing to paste).
+
+## Open items (carried)
+- `beach_gilit` vs `gili-trawangan` possible duplicate (same island, ~1.5 km). Needs a call.
+- 5 proposed venues (La Plagne, Megève, Seminyak, Ko Lanta Long Beach, Tanote Bay) still not added; paste-ready objects are in the 12-22 section below. Blocker: `PHOTO_TODO` policy (needs a verified real photo).
+
+## Observation for the PM
+Eighth day with no catalog change. Content has nothing new until someone supplies `UNSPLASH_KEY` for `scripts/photos-fetch.mjs` or tells this agent to stop proposing venues.
+
+---
+## Previous run (2026-12-24)
 
 **Run:** 2026-12-24 15:10 UTC (automated). Fresh `git fetch` + ff-pull done. Last app.jsx change is still `04484fd`. Eval-counted: 404 venues (134 ski / 270 beach), 0 dup ids, 0 dup photos (404 distinct), 0 dup title+location, 0 missing lat/lon/ap/tags/photo; every `ap` is in AIRPORT_COORDS + AP_CONTINENT. Identical to 12-23.
 **Season (Dec 24):** N-hemisphere ski in season (Christmas peak); Caribbean/SE Asia beach peak; the 23 S-hemisphere ski venues are out of season; S-hemisphere beach is in summer.
