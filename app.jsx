@@ -14,7 +14,7 @@ if (typeof Sentry !== "undefined" && Sentry.init) {
 
 // Build stamp — bump in lockstep with sw.js CACHE_NAME on each ship.
 // Rendered in Profile footer so "what version am I on?" takes 1 second.
-const PEAKLY_BUILD = "20261217b";
+const PEAKLY_BUILD = "20261225a";
 
 // ─── Cloud sync (Supabase) — lazy-loaded ──────────────────────────────────────
 // Sync is "configured" when both URL + anon key are set. The Supabase JS lib
@@ -6270,7 +6270,20 @@ function confirmedFare(raw, depart, ret) {
     returnDate: isoDay(raw.returnDate || raw.return_date),
     foundAt: typeof found === "string" && found ? found : null,
     exact: true,
+    bookUrl: typeof (raw.bookUrl || raw.book_url) === "string" && String(raw.bookUrl || raw.book_url).startsWith("https://")
+      ? (raw.bookUrl || raw.book_url)
+      : null,
   };
+}
+
+// The booking link bound to this fare, when the fare source gave one.
+// Otherwise the Aviasales search for the same dates.
+function flightHref(listing) {
+  const book = listing && listing.flight && listing.flight.bookUrl;
+  if (typeof book === "string" && book.startsWith("https://")) return book;
+  if (!listing || !listing.flight || !listing.flight.from) return "";
+  const dates = flightSearchDates(listing);
+  return buildFlightUrl(listing.flight.from, listing.ap, { startDate: dates.start, endDate: dates.end });
 }
 
 // Cheapest exact round trip inside one destination object, or null when the
@@ -6288,6 +6301,7 @@ function readDestFare(destData, depart, ret) {
       returnDate: d.return_date || d.returnDate || null,
       foundAt: typeof d.found_at === "string" ? d.found_at : (typeof d.foundAt === "string" ? d.foundAt : null),
       exact: d.exact,
+      book_url: d.book_url || d.bookUrl || null,
     }, depart, ret);
     if (hit && (!best || hit.price < best.price)) best = hit;
   }
@@ -6352,7 +6366,7 @@ function flightDeadline(promise, ms) {
   });
 }
 
-const FLIGHT_BATCH_BUDGET_MS = 4200;
+const FLIGHT_BATCH_BUDGET_MS = 6500;
 const FLIGHT_LOADING_CAP_MS = 4500;
 
 async function postFlightBatch(origin, destinations, departDate, returnDate, timeoutMs) {
@@ -7860,14 +7874,7 @@ function FarePrice({ flight, pending, size = 14, tone = "dark" }) {
     const note = flight.weekendTrip ? "" : (flight.nights > 4 ? "" : "");
     return <span style={{ fontSize:size, fontWeight:800, color:cLive, fontFamily:F }}>${flight.price}{note}</span>;
   }
-  if (flight?.price == null) {
-    return <span style={{ fontSize:Math.max(10, size - 2), fontWeight:700, color:cEst, fontFamily:F }}>Set airport</span>;
-  }
-  return (
-    <span style={{ fontSize:size, fontWeight:700, color:cEst, fontFamily:F }}>
-      ~${flight.price} <span style={{ fontSize:Math.max(9, size - 4), fontWeight:800, letterSpacing:0.2 }}>estimate</span>
-    </span>
-  );
+  return <span style={{ fontSize:Math.max(10, size - 2), fontWeight:700, color:cEst, fontFamily:F }}>Check flights</span>;
 }
 function FareNote({ flight }) {
   if (!flight || flight.noFly || flight.driveHours != null || !flight.from) return null;
@@ -7943,8 +7950,7 @@ function cardFareLine(flight) {
   }
   if (!flight.from) return "";
   if (flight.live === true && flight.price != null) return `$${flight.price} round trip`;
-  if (flight.price == null) return "Check flights";
-  return `~$${flight.price} estimate`;
+  return "Check flights";
 }
 function ListingCardImpl({ listing, wishlists, onToggle, onOpen, alertedIds, onAlertToggle, priority }) {
   const ready = listing.conditionLabel !== "Checking conditions…" && listing.conditionLabel !== "Conditions unavailable";
@@ -7986,7 +7992,7 @@ function ListingCardImpl({ listing, wishlists, onToggle, onOpen, alertedIds, onA
             {fare || "Fare unavailable"}
           </div>
           {bookable && (
-            <a href={buildFlightUrl(listing.flight.from, listing.ap, { startDate: flightSearchDates(listing).start, endDate: flightSearchDates(listing).end })} target="_blank" rel="noopener noreferrer"
+            <a href={flightHref(listing)} target="_blank" rel="noopener noreferrer"
               onClick={e => { e.stopPropagation(); haptic("heavy"); if (window.plausible) plausible('book_click', {props: {venue: listing.title, category: listing.category}}); }}
               style={{ textDecoration:"none", flexShrink:0 }}>
               <div className="pressable" style={{
@@ -8041,7 +8047,7 @@ function FeaturedCardImpl({ listing, wishlists, onToggle, onOpen, priority }) {
             {cardFareLine(listing.flight) || "Fare unavailable"}
           </div>
           {listing.flight.from && !listing.flight.noFly && listing.flight.driveHours == null && (
-          <a href={buildFlightUrl(listing.flight.from, listing.ap, { startDate: flightSearchDates(listing).start, endDate: flightSearchDates(listing).end })} target="_blank" rel="noopener noreferrer"
+          <a href={flightHref(listing)} target="_blank" rel="noopener noreferrer"
             onClick={e => { e.stopPropagation(); haptic("heavy"); if (window.plausible) plausible('book_click', {props: {venue: listing.title, category: listing.category}}); }} style={{ textDecoration:"none" }}>
             <div className="pressable" style={{ background:"linear-gradient(135deg,#1a56db,#0ea5e9)", borderRadius:20, padding:"8px 14px", minHeight:36, display:"flex", alignItems:"center", gap:4 }}>
               <span style={{ fontSize:11 }}>✈️</span>
@@ -12281,9 +12287,7 @@ function VenueDetailSheet({ listing, rawWx, rawMar, wishlists, onToggle, onClose
 
   const groundOnly = !!(listing.flight?.noFly || listing.flight?.driveHours != null);
   const booked = flightSearchDates(listing);
-  const flightUrl  = !groundOnly && listing.flight.from ? buildFlightUrl(listing.flight.from, listing.ap, {
-    startDate: booked.start, endDate: booked.end, whenId: search?.when,
-  }) : "";
+  const flightUrl  = !groundOnly && listing.flight.from ? flightHref(listing) : "";
   const hotelIn = booked.start || "";
   const hotelOut = booked.end || "";
   const blackout = venueOnPass(listing, "ikon") ? ikonBaseBlackout(hotelIn || listing.tripDepart, hotelOut || listing.tripReturn) : null;
@@ -13673,6 +13677,7 @@ function App() {
   // up past 10s on a phone, and an aborted batch threw away empty misses
   // (`data: { SEA: {} }`) instead of settling them to Check flights.
   const fareBatchBusy = useRef(false);
+  const [fareTick, setFareTick] = useState(0);
   const fareGaveUp = useRef(new Set());
   const fareEpoch = useRef(0);
   useEffect(() => {
@@ -13899,6 +13904,7 @@ function App() {
           weekendTrip: nights != null && nights >= 2 && nights <= 4 && new Date(confirmed.departDate + "T12:00:00Z").getUTCDay() === 5,
           driveHours: showDrive ? driveH : null,
           noFly: false,
+          bookUrl: confirmed.bookUrl || null,
         }
       : { ...estimate, price: noFly ? null : estimate.price, from: homeAp, live: false, foundAt: null, depDate: null, retDate: null, nights: null, weekendTrip: false, driveHours: showDrive ? driveH : null, noFly };
     // Find best window in the 7-day forecast
@@ -13970,7 +13976,7 @@ function App() {
   // during render.
   useEffect(() => {
     const origin = profile.homeAirport;
-    if (!origin || fareBatchBusy.current || fareGaveUp.current.size >= 24) return;
+    if (!origin || fareBatchBusy.current) return;
     const win = selectedWindow(tripWindow, tripStart, tripEnd);
     if (!win.start || !win.end) return;
     const ranked = [...listings].sort((a, b) =>
@@ -13983,16 +13989,17 @@ function App() {
       seen.add(l.ap);
       if (_flightCacheRead(origin, l.ap, win.start, win.end)?.fresh) continue;
       need.push(l.ap);
-      if (need.length >= 12 || fareGaveUp.current.size + need.length >= 24) break;
+      if (need.length >= 12) break;
     }
     if (!need.length) return;
     const epoch = fareEpoch.current;
-    need.forEach(ap => fareGaveUp.current.add(ap));
     fareBatchBusy.current = true;
     postFlightBatch(origin, need, win.start, win.end, FLIGHT_BATCH_BUDGET_MS).then(status => {
       fareBatchBusy.current = false;
       if (epoch !== fareEpoch.current) return;
       if (status.status !== "ok") return;
+      need.forEach(ap => fareGaveUp.current.add(ap));
+      setFareTick(n => n + 1);
       setDuffelPrices(prev => {
         const next = { ...prev };
         let changed = false;
@@ -14010,7 +14017,7 @@ function App() {
         return changed ? next : prev;
       });
     });
-  }, [listings, profile.homeAirport, tripWindow, tripStart, tripEnd]);
+  }, [listings, profile.homeAirport, tripWindow, tripStart, tripEnd, fareTick]);
 
   // ─── home-screen widget feed (iOS native only) ───────────────────────────
   // The widget runs in its own process and cannot read localStorage, so we

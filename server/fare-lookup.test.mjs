@@ -33,6 +33,8 @@ function service(overrides) {
     selectExactFare,
     fetchCalendar,
     fetchMatrix,
+    fetchFallback: overrides.fetchFallback,
+    fallbackMs: overrides.fallbackMs || 200,
     upstreamMs: overrides.upstreamMs || 200,
     batchConcurrency: overrides.batchConcurrency || 6,
     batchDeadlineMs: overrides.batchDeadlineMs || 800,
@@ -127,6 +129,40 @@ test('two callers share one upstream pair', async () => {
   assert.equal(calendarCalls, 1);
   assert.equal(a.body.data.SEA['2026-12'].price, 442);
   assert.equal(b.body.data.SEA['2026-12'].price, 442);
+});
+
+test('a calendar miss still returns the exact seller fare and its booking link', async () => {
+  const { svc } = service({
+    fetchFallback: async () => ({
+      price: 726,
+      depart_date: DEPART,
+      return_date: RET,
+      book_url: 'https://whentofly.io/book/mia',
+      exact: true,
+      source: 'seller',
+    }),
+  });
+  const out = await svc.lookupFare('JFK', 'MIA', DEPART, RET);
+  const fare = out.body.data.MIA['2026-12'];
+  assert.equal(fare.price, 726);
+  assert.equal(fare.depart_date, DEPART);
+  assert.equal(fare.return_date, RET);
+  assert.equal(fare.book_url, 'https://whentofly.io/book/mia');
+  assert.equal(fare.exact, true);
+});
+
+test('a seller fare for different dates is not returned', async () => {
+  const { svc } = service({
+    fetchFallback: async () => ({
+      price: 217,
+      depart_date: '2026-12-26',
+      return_date: '2026-12-29',
+      book_url: 'https://whentofly.io/book/den',
+      exact: true,
+    }),
+  });
+  const out = await svc.lookupFare('LAX', 'DEN', DEPART, RET);
+  assert.deepEqual(out.body.data.DEN, {});
 });
 
 test('a batch returns hits and empty misses without waiting on a hung route', async () => {
