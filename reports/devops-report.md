@@ -1,12 +1,12 @@
-# Daily DevOps Report — 2026-12-25
+# Daily DevOps Report — 2026-12-26
 
-**Status: YELLOW** (unchanged; app.jsx/sw.js/index.html/server untouched since 12-21 — last 3 commits are reports only)
+**Status: YELLOW** (unchanged; app.jsx/sw.js/index.html/server last touched 12-17 (`04484fd`) — every commit since is a report only)
 
-HEAD `421a652` = origin/main (fetched 12-25; still no app.jsx/sw.js/index.html/server change since 12-21 — reports only). app.jsx 14,604 lines / 779,762 bytes. Cache stamp `20261217b` in app.jsx, sw.js, index.html in lockstep ✅. Plausible present ✅. Sentry DSN set ✅. No secrets or Travelpayouts token in client files ✅. `.gitignore` covers `.env*`, `*.p8`, `*.pem` ✅. Proxy is HTTPS (`FLIGHT_PROXY` = duckdns/Caddy), 0 refs to legacy IP ✅. CDN deps (React 18.3.1, Babel 7.24.7) on cdnjs ✅. Proxy `fetchJson` has 8s timeout ✅. `loading="lazy"`: 0 occurrences (P2, carried).
+HEAD `63788d5` = origin/main (fetched 12-26; braces balanced 6032/6032; still no app.jsx/sw.js/index.html/server change since 12-21 — reports only). app.jsx 14,604 lines / 779,762 bytes. Cache stamp `20261217b` in app.jsx, sw.js, index.html in lockstep ✅. Plausible present ✅. Sentry DSN set ✅. No secrets or Travelpayouts token in client files ✅. `.gitignore` covers `.env*`, `*.p8`, `*.pem` ✅. Proxy is HTTPS (`FLIGHT_PROXY` = duckdns/Caddy), 0 refs to legacy IP ✅. CDN deps (React 18.3.1, Babel 7.24.7) on cdnjs ✅. Proxy `fetchJson` has 8s timeout ✅. `loading="lazy"`: 0 occurrences (P2, carried).
 
 **VPS and live site UNVERIFIED** — sandbox egress returns 403 `connect_rejected` for duckdns and github.io. This is an egress block, not an outage.
 
-## P0 — VPS redeploy (carried, Day 134)
+## P0 — VPS redeploy (carried, Day 135)
 The old nearest-date fare fallback stays live for shipped builds (wrong-date fares such as $207 vs $442). Also still missing: the 14-day forecast, iOS CORS, and working alert deletion. 10 min:
 ```bash
 cd ~/peakly/server && scp proxy.js snow.js forecast.js fare-lookup.js fare-policy.js ski-venues.json beach-venues.json root@198.199.80.21:/opt/peakly-proxy/
