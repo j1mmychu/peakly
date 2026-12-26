@@ -1,3 +1,15 @@
+# Peakly PM Report v253 — 2026-12-26 (LAUNCH DAY +69, App Review T+13, VPS Day 137)
+
+> **v253 delta (Dec 26):** one state change. **PR #39 opened 12-25 (Cursor agent, Jack's account): "Show real weekend fares when the flight calendar comes back empty."** It adds an exact depart/return lookup on the proxy when the calendar and month-matrix are empty, asks about every airport (not the first 24), and shows "Check flights" instead of `~$` estimates. 7 files, +187/−28, 25 fare tests pass. Its own test: JFK→MIA shows $726 with a bound booking link, but **no ski airport has an exact Fri–Mon fare for this weekend, so 133 ski cards would say "Check flights."** Still no product commit on main since PR #37 (12-17, nine days). PR #38 still open. Sandbox gets 403 from the VPS and the live site (egress block), so both are unverified.
+>
+> **Decisions on #39:** **SHIP, but sequence it.** (1) VPS deploy now needs `proxy.js`, `fare-lookup.js`, `seller-fare.js` plus the earlier files. Do ONE combined deploy, not two. (2) Merge #38 and #39 together (both touch fare flow; resolve conflicts once). (3) Build 12 on TestFlight still shows estimates and asks only 24 airports, so a new build is required. **CUT the estimate fallback stays CUT.** **New risk: 133 of ~135 ski cards saying "Check flights" at peak ski season is honest but looks like a broken product. Settle that copy and a "typical fare" hint before any Reddit post.** Everything else from v252 stands: SHIP VPS deploy, SHIP App Review reply, DEFER Reddit.
+>
+> **Top 3 this week:** 1) one combined VPS deploy; 2) App Review reply/resubmit; 3) merge #38+#39, cut TestFlight build 13.
+> **Rejected:** another fare-fallback layer (two arcs already: #35, #39); new features while the server is 8+ files behind.
+> **Risk nobody is discussing:** fare honesty correctly removed fake prices, but the product's core promise ("cheap flight + firing weather") now renders mostly as "Check flights" for ski. The deal score has little to rank on until fares fill in.
+
+---
+
 # Peakly PM Report v252 — 2026-12-25 (LAUNCH DAY +68, App Review T+12, VPS Day 136)
 
 > **v252 delta (Dec 25):** no state change. origin/main `af89c4a`: the only commits since v251 are DevOps and Content reports; zero product commits since PR #37 (12-17, eight days). PR #38 still open and untouched. Sandbox gets 403 from the VPS and the live site (egress block, not an outage), so both are unverified. **Decisions unchanged: SHIP VPS 7-file deploy, SHIP App Review reply, SHIP PR #38 after the deploy, DEFER Reddit, CUT estimate fallback.** Per v250's own rule, further reports add nothing until one of the two Jack-only actions moves.
