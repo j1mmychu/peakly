@@ -1,3 +1,13 @@
+# Peakly PM Report v254 — 2026-12-27 (LAUNCH DAY +70, App Review T+14, VPS Day 138)
+
+> **v254 delta (Dec 27):** no state change. origin/main `aee76e4`: only DevOps, Content and PM reports since PR #37 (12-17, ten days, zero product commits). PR #38 (open since 12-18) and PR #39 (open since 12-25) are both unmerged. Sandbox gets 403 from the VPS (egress block, not an outage), so VPS and live site are unverified.
+>
+> **Decisions unchanged:** SHIP one combined VPS deploy (all fare/snow/forecast files), SHIP App Review reply, SHIP merge of #38+#39 then TestFlight build 13, DEFER Reddit, CUT estimate fallback. **Rejected this week:** any new fare-fallback layer and any new feature while the server is 8+ files behind main.
+> **Risk nobody is discussing (carried):** with fare honesty on, ~133 ski cards say "Check flights" in peak season, so the deal score has little to rank on. Settle that copy and a typical-fare hint before any Reddit post.
+> **Success criteria:** 5K by day 90 needs a working App Store listing and live exact fares; 8K needs the Reddit post to land on a deployed server with fares populated for most ski routes.
+
+---
+
 # Peakly PM Report v253 — 2026-12-26 (LAUNCH DAY +69, App Review T+13, VPS Day 137)
 
 > **v253 delta (Dec 26):** one state change. **PR #39 opened 12-25 (Cursor agent, Jack's account): "Show real weekend fares when the flight calendar comes back empty."** It adds an exact depart/return lookup on the proxy when the calendar and month-matrix are empty, asks about every airport (not the first 24), and shows "Check flights" instead of `~$` estimates. 7 files, +187/−28, 25 fare tests pass. Its own test: JFK→MIA shows $726 with a bound booking link, but **no ski airport has an exact Fri–Mon fare for this weekend, so 133 ski cards would say "Check flights."** Still no product commit on main since PR #37 (12-17, nine days). PR #38 still open. Sandbox gets 403 from the VPS and the live site (egress block), so both are unverified.
