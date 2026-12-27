@@ -1,3 +1,19 @@
+# Daily Content Report — 2026-12-27
+
+**Run:** 2026-12-27 15:09 UTC (automated). Fresh fetch + ff-pull done. Eval-counted: 404 venues (134 ski / 270 beach), 0 dup ids, 0 dup photos, 0 missing lat/lon/ap/tags/photo. Identical to 12-26; app.jsx last changed in `04484fd`.
+**Season (Dec 27):** N-hemisphere ski in season (holiday peak); Caribbean/SE Asia beach peak; 23 S-hemisphere ski out of season.
+
+## Data health score: 93/100 (unchanged)
+Deductions: sparse tags (-4), unresolved Gili Trawangan duplicate (-1), cosmetic (-2). Stored prompt (182 venues / 12 categories / hiking gear) is stale: catalog is skiing + beach only, GEAR_ITEMS cut by design.
+
+## Open items (carried)
+- `beach_gilit` vs `gili-trawangan` possible duplicate. Needs a call.
+- 5 proposed venues (La Plagne, Megève, Seminyak, Ko Lanta Long Beach, Tanote Bay) not added; objects are in the 12-22 section below. Blocker: `PHOTO_TODO` policy.
+
+## Observation for the PM
+Tenth day with no catalog change. Content has nothing new until `UNSPLASH_KEY` is supplied or this agent's prompt is updated.
+
+---
 # Daily Content Report — 2026-12-26
 
 **Run:** 2026-12-26 15:09 UTC (automated). Fresh fetch + ff-pull done. Eval-counted: 404 venues (134 ski / 270 beach), 0 dup ids, 0 dup photos (404 distinct), 0 missing lat/lon/ap/tags/photo. Identical to 12-25; no app.jsx change.
