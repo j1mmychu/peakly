@@ -14,7 +14,7 @@ if (typeof Sentry !== "undefined" && Sentry.init) {
 
 // Build stamp — bump in lockstep with sw.js CACHE_NAME on each ship.
 // Rendered in Profile footer so "what version am I on?" takes 1 second.
-const PEAKLY_BUILD = "20261228b";
+const PEAKLY_BUILD = "20261228c";
 
 // ─── Cloud sync (Supabase) — lazy-loaded ──────────────────────────────────────
 // Sync is "configured" when both URL + anon key are set. The Supabase JS lib
@@ -4927,24 +4927,46 @@ const VENUES = [
   }
 })();
 
+// Departure origins Peakly prices right now. Add a row here to reopen a city.
 const US_AIRPORTS = [
-  { code:"JFK", label:"New York",      flag:"🗽" },
   { code:"LAX", label:"Los Angeles",   flag:"🎬" },
   { code:"SFO", label:"San Francisco", flag:"🌉" },
-  { code:"ORD", label:"Chicago",       flag:"🏙️" },
-  { code:"MIA", label:"Miami",         flag:"🌴" },
-  { code:"SEA", label:"Seattle",       flag:"☕" },
+  { code:"JFK", label:"NYC · JFK",     flag:"🗽" },
   { code:"BOS", label:"Boston",        flag:"🦞" },
-  { code:"ATL", label:"Atlanta",       flag:"🍑" },
-  { code:"DEN", label:"Denver",        flag:"🏔️" },
-  { code:"DFW", label:"Dallas",        flag:"⭐" },
-  { code:"LAS", label:"Las Vegas",     flag:"🎰" },
-  { code:"PHX", label:"Phoenix",       flag:"🌵" },
-  { code:"MSP", label:"Minneapolis",   flag:"❄️" },
-  { code:"DTW", label:"Detroit",       flag:"🚗" },
-  { code:"IAH", label:"Houston",       flag:"🚀" },
-  { code:"PHL", label:"Philadelphia",  flag:"🔔" },
 ];
+const ORIGIN_CODES = new Set(US_AIRPORTS.map(a => a.code));
+const DEFAULT_ORIGIN = "LAX";
+const NYC_ORIGIN_ALIASES = new Set(["NYC", "JFK", "EWR", "LGA"]);
+
+function normalizeOrigin(code, fallback = DEFAULT_ORIGIN) {
+  const ap = String(code || "").trim().toUpperCase();
+  if (NYC_ORIGIN_ALIASES.has(ap)) return "JFK";
+  if (ORIGIN_CODES.has(ap)) return ap;
+  return fallback;
+}
+
+function originSearchHits(query) {
+  const q = String(query || "").trim().toLowerCase();
+  if (q.length < 2) return [];
+  return US_AIRPORTS.filter(a =>
+    a.code.toLowerCase().includes(q) ||
+    a.label.toLowerCase().includes(q) ||
+    (a.code === "JFK" && (q.includes("nyc") || q.includes("new york") || q.includes("jfk")))
+  );
+}
+
+function sanitizeProfileOrigins(profile) {
+  const next = { ...(profile || {}) };
+  if (next.homeAirport) next.homeAirport = normalizeOrigin(next.homeAirport);
+  if (next.homeAirport2) {
+    const second = normalizeOrigin(next.homeAirport2, "");
+    next.homeAirport2 = second && second !== next.homeAirport ? second : "";
+  }
+  if (Array.isArray(next.homeAirports) && next.homeAirports.length) {
+    next.homeAirports = [next.homeAirport || DEFAULT_ORIGIN];
+  }
+  return next;
+}
 
 // ─── full searchable airport list ─────────────────────────────────────────────
 const ALL_AIRPORTS = [
@@ -5309,7 +5331,7 @@ function _flightCacheRead(origin, dest, departDate, returnDate) {
 }
 
 function readCachedFareMap(homeAirport, homeAirport2, departDate, returnDate) {
-  const origins = [homeAirport || "JFK"];
+  const origins = [homeAirport || DEFAULT_ORIGIN];
   if (homeAirport2) origins.push(homeAirport2);
   const byAp = {};
   for (const origin of origins) {
@@ -7625,9 +7647,11 @@ function seasonalDefaultCat(homeAirport) {
 }
 
 function findNearestAirport(userLat, userLon) {
-  let nearest = "JFK", minDist = Infinity;
+  let nearest = DEFAULT_ORIGIN, minDist = Infinity;
   const toRad = d => d * Math.PI / 180;
-  Object.entries(AIRPORT_COORDS).forEach(([code, c]) => {
+  US_AIRPORTS.forEach(({ code }) => {
+    const c = AIRPORT_COORDS[code];
+    if (!c) return;
     const dlat = toRad(userLat - c.lat), dlon = toRad(userLon - c.lon);
     const a = Math.sin(dlat/2)**2 + Math.cos(toRad(userLat)) * Math.cos(toRad(c.lat)) * Math.sin(dlon/2)**2;
     const dist = 2 * Math.asin(Math.sqrt(a));
@@ -7822,6 +7846,17 @@ function useLocalStorage(key, initial) {
           s = s.replace(/,\s*"surfing"/g, '');
           s = s.replace(/"surfing"/g, '"skiing"');
           mutated = true;
+        }
+        if (key === "peakly_profile") {
+          try {
+            const parsed = JSON.parse(s);
+            const cleaned = sanitizeProfileOrigins(parsed);
+            const rewritten = JSON.stringify(cleaned);
+            if (rewritten !== JSON.stringify(parsed)) {
+              s = rewritten;
+              mutated = true;
+            }
+          } catch {}
         }
         if (mutated) localStorage.setItem(key, s);
       }
@@ -8601,19 +8636,8 @@ function SearchSheet({ search, setSearch, onApply, onClose, listings, filters, s
     setLocal(l => ({ ...l, continent: l.continent === id ? "" : id }));
   };
 
-  const apResults = apQuery.length >= 2
-    ? ALL_AIRPORTS.filter(a =>
-        a.city.toLowerCase().includes(apQuery.toLowerCase()) ||
-        a.code.toLowerCase().includes(apQuery.toLowerCase())
-      ).slice(0, 6)
-    : [];
-
-  const apResults2 = apQuery2.length >= 2
-    ? ALL_AIRPORTS.filter(a =>
-        a.city.toLowerCase().includes(apQuery2.toLowerCase()) ||
-        a.code.toLowerCase().includes(apQuery2.toLowerCase())
-      ).slice(0, 6)
-    : [];
+  const apResults = originSearchHits(apQuery);
+  const apResults2 = originSearchHits(apQuery2);
 
   const matchCount = (() => {
     let out = local.activities.length > 0
@@ -8683,7 +8707,7 @@ function SearchSheet({ search, setSearch, onApply, onClose, listings, filters, s
           <SectionLabel>Flying from</SectionLabel>
           <div style={{ position:"relative", marginBottom:8 }}>
             <svg style={{ position:"absolute", left:10, top:"50%", transform:"translateY(-50%)", pointerEvents:"none" }} width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#aaa" strokeWidth="2" strokeLinecap="round"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
-            <input type="text" placeholder="Search airports…"
+            <input type="text" placeholder="Search LAX, SFO, NYC, Boston…"
               value={apQuery}
               onChange={e => setApQuery(e.target.value)}
               onFocus={() => setApFocus(true)}
@@ -8713,16 +8737,15 @@ function SearchSheet({ search, setSearch, onApply, onClose, listings, filters, s
                 }}>
                   <div style={{ flex:1 }}>
                     <span style={{ fontSize:13, fontWeight:800, color:"#222" }}>{ap.code}</span>
-                    <span style={{ fontSize:11, color:"#717171" }}> {ap.city}</span>
+                    <span style={{ fontSize:11, color:"#717171" }}> {ap.label}</span>
                   </div>
                   {local.fromAirport === ap.code && <span style={{ color:"#0284c7", fontSize:14, fontWeight:800 }}>✓</span>}
                 </button>
               ))}
             </div>
           )}
-          {/* Popular airports — full even grid (16 = 4×4, no ragged row) */}
           {!apFocus && (
-            <div style={{ display:"grid", gridTemplateColumns:"repeat(4, 1fr)", gap:6, marginBottom:6 }}>
+            <div style={{ display:"grid", gridTemplateColumns:"repeat(2, 1fr)", gap:6, marginBottom:6 }}>
               {US_AIRPORTS.map(ap => {
                 const sel1 = local.fromAirport === ap.code;
                 return (
@@ -8732,7 +8755,7 @@ function SearchSheet({ search, setSearch, onApply, onClose, listings, filters, s
                       color:      sel1 ? "#fff" : "#555",
                       border:"none",
                       fontSize:12, fontWeight:700, fontFamily:F,
-                  }}>{ap.code}</button>
+                  }}>{ap.code}<div style={{ fontSize:10, fontWeight:600, opacity:0.8 }}>{ap.label}</div></button>
                 );
               })}
             </div>
@@ -8750,7 +8773,7 @@ function SearchSheet({ search, setSearch, onApply, onClose, listings, filters, s
             <div style={{ fontSize:11, fontWeight:800, color:"#bbb", fontFamily:F, letterSpacing:"0.08em", textTransform:"uppercase", marginBottom:6 }}>Or also from</div>
             <div style={{ position:"relative" }}>
               <svg style={{ position:"absolute", left:10, top:"50%", transform:"translateY(-50%)", pointerEvents:"none" }} width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#aaa" strokeWidth="2" strokeLinecap="round"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
-              <input type="text" placeholder="Add second airport…"
+              <input type="text" placeholder="Add LAX, SFO, NYC, or Boston…"
                 value={apQuery2}
                 onChange={e => setApQuery2(e.target.value)}
                 onFocus={() => setApFocus2(true)}
@@ -8787,7 +8810,7 @@ function SearchSheet({ search, setSearch, onApply, onClose, listings, filters, s
                   }}>
                     <div style={{ flex:1 }}>
                       <span style={{ fontSize:13, fontWeight:800, color:"#222" }}>{ap.code}</span>
-                      <span style={{ fontSize:11, color:"#717171" }}> {ap.city}</span>
+                      <span style={{ fontSize:11, color:"#717171" }}> {ap.label}</span>
                     </div>
                     {local.fromAirport2 === ap.code && <span style={{ color:"#0284c7", fontSize:14, fontWeight:800 }}>✓</span>}
                   </button>
@@ -12254,14 +12277,12 @@ function OnboardingSheet({ profile, setProfile, cloudSync, setImportToast, onClo
     // Email is collected in the account-creation flow (Alerts tab / nudge banner),
     // not in onboarding. Onboarding stays friction-free: airport + done.
     // onboarded_at lets the account-nudge banner know when to first prompt.
-    setProfile(p => ({ ...p, homeAirport: airport, skiPass: pass || "", hasAccount:true, onboarded_at: Date.now() }));
+    setProfile(p => ({ ...p, homeAirport: normalizeOrigin(airport), skiPass: pass || "", hasAccount:true, onboarded_at: Date.now() }));
     window.plausible && window.plausible('Onboarding Complete', {props: {airport: airport || 'none'}});
     onClose();
   };
 
-  const apResults = apQuery.length >= 2
-    ? ALL_AIRPORTS.filter(a => a.city.toLowerCase().includes(apQuery.toLowerCase()) || a.code.toLowerCase().includes(apQuery.toLowerCase())).slice(0,5)
-    : [];
+  const apResults = originSearchHits(apQuery);
 
   return (
     <>
@@ -12349,13 +12370,13 @@ function OnboardingSheet({ profile, setProfile, cloudSync, setImportToast, onClo
               <div style={{ marginTop:14 }}>
                 <div style={{ position:"relative", marginBottom:14 }}>
                   <span style={{ position:"absolute", left:14, top:"50%", transform:"translateY(-50%)", fontSize:16, pointerEvents:"none" }}>🔍</span>
-                  <input type="text" placeholder="Search any airport worldwide…"
+                  <input type="text" placeholder="Search LAX, SFO, NYC, Boston…"
                     value={apQuery} onChange={e => setApQuery(e.target.value)}
                     onFocus={() => setApFocus(true)} onBlur={() => setTimeout(() => setApFocus(false), 180)}
                     style={{ width:"100%", padding:"13px 14px 13px 40px", borderRadius:14, border:"1.5px solid #e8e8e8", fontSize:14, fontFamily:F, color:"#222", background:"#fafafa" }}
                   />
                 </div>
-                <div style={{ display:"grid", gridTemplateColumns:"repeat(4, 1fr)", gap:8, marginBottom:8 }}>
+                <div style={{ display:"grid", gridTemplateColumns:"repeat(2, 1fr)", gap:8, marginBottom:8 }}>
                   {US_AIRPORTS.map(ap => {
                     const sel = airport === ap.code;
                     return (
@@ -12366,7 +12387,7 @@ function OnboardingSheet({ profile, setProfile, cloudSync, setImportToast, onClo
                           border:"2px solid", borderColor: sel ? "#0284c7" : "transparent",
                           fontSize:13, fontWeight:700, fontFamily:F,
                           boxShadow: sel ? "0 2px 10px rgba(2,132,199,0.32)" : "none",
-                      }}>{ap.code}</button>
+                      }}>{ap.code}<div style={{ fontSize:11, fontWeight:600, opacity:0.85 }}>{ap.label}</div></button>
                     );
                   })}
                 </div>
@@ -12381,7 +12402,7 @@ function OnboardingSheet({ profile, setProfile, cloudSync, setImportToast, onClo
                         <span style={{ fontSize:20 }}>{ap.flag}</span>
                         <div style={{ flex:1 }}>
                           <span style={{ fontSize:14, fontWeight:800, color:"#222" }}>{ap.code}</span>
-                          <span style={{ fontSize:12, color:"#717171" }}> · {ap.city}</span>
+                          <span style={{ fontSize:12, color:"#717171" }}> · {ap.label}</span>
                         </div>
                         {airport===ap.code && <span style={{ color:"#0284c7", fontSize:16, fontWeight:800 }}>✓</span>}
                       </button>
@@ -13014,7 +13035,7 @@ function TripBuilderSheet({ listings, duffelPrices, onClose, onSaveTrip, profile
   const [endDate, setEndDate] = useState("");
   const [budget, setBudget] = useState(5000);
   const [days, setDays] = useState(5);
-  const [departureAirport, setDepartureAirport] = useState(profile.homeAirport || "JFK");
+  const [departureAirport, setDepartureAirport] = useState(normalizeOrigin(profile.homeAirport));
   const [generating, setGenerating] = useState(false);
   const [trip, setTrip] = useState(null);
 
@@ -13296,7 +13317,7 @@ function TripBuilderSheet({ listings, duffelPrices, onClose, onSaveTrip, profile
         {step === 4 && (
           <div className="fade-in">
             <div style={{ fontSize:14, fontWeight:700, color:"#222", fontFamily:F, marginBottom:12 }}>Departure airport?</div>
-            <input type="text" placeholder="E.g. JFK, LAX, LHR" value={departureAirport} onChange={e => setDepartureAirport(e.target.value.toUpperCase())} style={{
+            <input type="text" placeholder="LAX, SFO, JFK, or BOS" value={departureAirport} onChange={e => setDepartureAirport(e.target.value.toUpperCase())} onBlur={() => setDepartureAirport(normalizeOrigin(departureAirport))} style={{
               width:"100%", padding:12, borderRadius:12, border:"1.5px solid #e8e8e8", fontSize:13, fontFamily:F, marginBottom:14,
             }} />
             <button onClick={buildTrip} disabled={!departureAirport} style={{
@@ -13895,13 +13916,13 @@ function App() {
       try {
         const p = JSON.parse(localStorage.getItem("peakly_profile") || "{}");
         const airports = p.homeAirports?.length ? p.homeAirports : (p.homeAirport ? [p.homeAirport] : []);
-        return airports[0] || "";
+        return airports[0] ? normalizeOrigin(airports[0]) : "";
       } catch { return ""; }
     })(),
     fromAirport2: (() => {
       try {
         const p = JSON.parse(localStorage.getItem("peakly_profile") || "{}");
-        return p.homeAirport2 || "";
+        return p.homeAirport2 ? normalizeOrigin(p.homeAirport2, "") : "";
       } catch { return ""; }
     })(),
   }));
@@ -14983,8 +15004,8 @@ function App() {
               else setActiveCat("all");
               setProfile(p => ({
                 ...p,
-                homeAirport: s.fromAirport || p.homeAirport,
-                homeAirport2: s.fromAirport2 || p.homeAirport2 || "",
+                homeAirport: normalizeOrigin(s.fromAirport || p.homeAirport),
+                homeAirport2: s.fromAirport2 ? normalizeOrigin(s.fromAirport2, "") : "",
               }));
             }}
             onClose={() => setShowSearch(false)}

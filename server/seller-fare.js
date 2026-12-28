@@ -7,6 +7,7 @@
 // Callers must keep only the requested depart and return dates.
 
 const https = require('https');
+const { parseJsonBuffer } = require('./upstream-json');
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const IATA_RE = /^[A-Z]{3}$/;
@@ -14,15 +15,19 @@ const IATA_RE = /^[A-Z]{3}$/;
 function getJson(url, timeoutMs) {
   return new Promise((resolve, reject) => {
     const req = https.get(url, {
-      headers: { 'User-Agent': 'Peakly/1.0', Accept: 'application/json' },
+      headers: {
+        'User-Agent': 'Peakly/1.0',
+        Accept: 'application/json',
+        'Accept-Encoding': 'gzip, deflate',
+      },
     }, res => {
       const chunks = [];
       res.on('data', c => chunks.push(c));
       res.on('end', () => {
-        const text = Buffer.concat(chunks).toString('utf8');
         if (res.statusCode !== 200) return reject(new Error('HTTP ' + res.statusCode));
-        try { resolve(JSON.parse(text)); }
-        catch (e) { reject(e); }
+        const parsed = parseJsonBuffer(Buffer.concat(chunks), res.headers['content-encoding']);
+        if (parsed.parseError) return reject(new Error('JSON parse error: ' + parsed.parseError));
+        resolve(parsed.json);
       });
     });
     req.setTimeout(timeoutMs, () => { req.destroy(); reject(new Error('timeout')); });

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { pickInWindow, venueAirports, cacheSnapshot } from './weekend-fares.js';
+import { pickInWindow, venueAirports, cacheSnapshot, lookupWindowFares, rememberFare, markMisses, windowPairs } from './weekend-fares.js';
 
 const start = '2026-12-18';
 const end = '2026-12-21';
@@ -75,4 +75,97 @@ test('a fare with no booking link is not shown', () => {
     return_date: '2026-12-21',
     price: { amount: 400 },
   }], 'SLC', start, end), null);
+});
+
+test('Friday–Monday window pairs prefer the exact endpoints', () => {
+  const pairs = windowPairs('2027-01-01', '2027-01-04');
+  assert.deepEqual(pairs[0], ['2027-01-01', '2027-01-04']);
+  assert.ok(pairs.some(p => p[0] === '2027-01-01' && p[1] === '2027-01-03'));
+  assert.ok(pairs.some(p => p[0] === '2027-01-02' && p[1] === '2027-01-04'));
+});
+
+function sellerRow(dest, price, dep, ret) {
+  return {
+    results: [{
+      destination_airport: dest,
+      departure_date: dep,
+      return_date: ret,
+      outside_requested_window: false,
+      price: { amount: price },
+      book_url: 'https://whentofly.io/book/' + dest.toLowerCase(),
+      price_provenance: { provider: 'tp_v3' },
+    }],
+  };
+}
+
+function isoPlus(days) {
+  return new Date(Date.UTC(2099, 0, 2 + days)).toISOString().slice(0, 10);
+}
+
+test('a warm pass keeps looking after the cache already has a fare', async () => {
+  const stamp = Date.now() % 200;
+  const start = isoPlus(stamp);
+  const end = isoPlus(stamp + 3);
+  const fullStart = isoPlus(stamp + 10);
+  const fullEnd = isoPlus(stamp + 13);
+  rememberFare('LAX', 'DEN', start, end, {
+    price: 239,
+    depart_date: start,
+    return_date: end,
+    book_url: 'https://whentofly.io/book/den',
+    source: 'kiwi_mcp',
+  });
+  const dests = ['DEN', 'SLC', 'SEA', 'BOS', 'CUN', 'HNL'];
+  const fetchJson = async (url) => {
+    const dest = new URL(url).searchParams.get('to');
+    await new Promise(r => setTimeout(r, 450));
+    return sellerRow(dest, 300, start, end);
+  };
+  const capped = await lookupWindowFares({
+    origin: 'LAX', destinations: dests, start, end,
+    concurrency: 2, deadlineMs: 2000, timeoutMs: 1000, fetchJson,
+  });
+  const full = await lookupWindowFares({
+    origin: 'LAX', destinations: dests, start: fullStart, end: fullEnd,
+    concurrency: 2, deadlineMs: 2000, timeoutMs: 1000, waitFull: true,
+    fetchJson: async (url) => {
+      const dest = new URL(url).searchParams.get('to');
+      await new Promise(r => setTimeout(r, 220));
+      return sellerRow(dest, 310, fullStart, fullEnd);
+    },
+  });
+  assert.ok(Object.keys(capped).length < dests.length, 'phone path should return cached prices before every miss finishes');
+  assert.equal(Object.keys(full).length, dests.length);
+  assert.equal(full.SLC.price, 310);
+});
+
+test('a confirmed warm miss does not start another seller search', async () => {
+  const start = '2099-02-06';
+  const end = '2099-02-09';
+  markMisses('SFO', ['ASE'], start, end);
+  let calls = 0;
+  const results = await lookupWindowFares({
+    origin: 'SFO', destinations: ['ASE'], start, end,
+    concurrency: 1, deadlineMs: 500, timeoutMs: 400,
+    fetchJson: async () => { calls += 1; return { results: [] }; },
+  });
+  assert.equal(calls, 0);
+  assert.equal(results.ASE, undefined);
+});
+
+test('calendar fares fill a seller miss without inventing a booking host', () => {
+  const start = isoPlus(40 + (Date.now() % 50));
+  const end = isoPlus(40 + (Date.now() % 50) + 3);
+  const ok = rememberFare('BOS', 'SEA', start, end, {
+    price: 412,
+    depart_date: start,
+    return_date: end,
+    book_url: null,
+    source: 'calendar',
+  });
+  assert.equal(ok, true);
+  const snap = cacheSnapshot('BOS', start, end);
+  assert.equal(snap.results.SEA.price, 412);
+  assert.equal(snap.results.SEA.depart_date, start);
+  assert.equal(snap.results.SEA.return_date, end);
 });

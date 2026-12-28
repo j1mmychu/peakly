@@ -157,6 +157,10 @@ This is not hypothetical. On **2026-07-24** a session ran against a clone frozen
 
 **Corollary:** the Cowork sandbox has **no network egress for git**. If `git fetch` fails there, say so out loud and treat all repo state as unverified — do not fall back to the stale ref and call it current.
 
+## Current State (2026-12-28 — four origins, fuller fare warm)
+
+Departure airports are LAX, SFO, NYC/JFK, and Boston only. A saved origin outside that set falls back to LAX; EWR/LGA/NYC map to JFK. Fare pre-warm now waits for every destination (the old 700ms cap fired as soon as one cached fare existed), then fills remaining routes from the Travelpayouts calendar, and only then records a confirmed miss. `/api/flights/latest` was dying on Travelpayouts' plain-text `404 page not found` (`JSON.parse` error at position 4); it now calls `/aviasales/v3/get_latest_prices` and gunzips upstream bodies. Most of the 143 destination airports still have no real Fri–Mon fare in either cache — those stay Check flights. Deploy: VPS (`proxy.js`, `weekend-fares.js`, `seller-fare.js`, `upstream-json.js`, `fare-lookup.js`) + GitHub Pages + TestFlight.
+
 ## Current State (2026-12-28 — prices and photos from disk)
 
 Flight prices paint from a local fare snapshot and `GET /api/weekend-fares/snapshot` before any seller search. A fare up to 24 hours old still shows; anything older than 30 minutes refreshes in the background. Calendar batches no longer wait for the forecast. The proxy gzips JSON (the catalog forecast drops from ~615KB to ~130KB), persists fare caches to disk, and warms the 16 US origins. Web and iOS both ship the 404 venue JPEGs under `photos/`; the service worker keeps those files cache-first. Deploy needs a GitHub Pages update (photos + client) and a VPS redeploy (gzip, snapshot, disk fare cache, broader warm). A new TestFlight build picks up the same client and the already-bundled iOS photos.
