@@ -157,6 +157,14 @@ This is not hypothetical. On **2026-07-24** a session ran against a clone frozen
 
 **Corollary:** the Cowork sandbox has **no network egress for git**. If `git fetch` fails there, say so out loud and treat all repo state as unverified — do not fall back to the stale ref and call it current.
 
+## Current State (2026-12-18 — weather on every card, fares within 5s)
+
+A cold open asks `GET /api/forecast` once (8s budget, not a 2s abort). That bundle is real Open-Meteo daily data for all 134 ski and 270 beach venues. If it fails or is missing a place, the client requests Open-Meteo directly in chunks of 40 coordinates. Cards show that day's temperature. The 7-day strip converts precipitation from millimetres to inches. A card price is a real round trip inside that card's dates. The calendar route still runs. Airports it misses are filled from `POST /api/weekend-fares`, which asks whentofly (no key) for a Travelpayouts v3 or Kiwi.com fare and uses that fare's booking link. That route is not on the live VPS until the proxy is redeployed. No in-window fare stays **Check flights**.
+
+## Current State (2026-12-18 — weekend fares on the card)
+
+`POST /api/weekend-fares` is in this branch and is not on the live VPS. The proxy keeps a found in-window fare for 30 minutes and warms LAX ski and JFK beach from the catalog airport codes in `app.jsx` (the coord JSON has no `ap` field, so a warm that reads it prices nothing). A later slow pass does not delete that fare. A fare older than 30 minutes is not shown as the current price. Cards that are not the exact Fri–Mon pair name their own dates. The grid no longer hides Check flights once 40% of a category has a price, which was why the beach list stopped short of 270. Cards carry `data-venue-id`. The cold forecast comes from gzipped Open-Meteo chunks, not the live proxy's uncompressed 616KB `/api/forecast`. Sellers=true on whentofly still has no in-window fare for the 21 ski cards (YVR, EGE, SLC, MTJ, HDN, SAF, GUC, SEA, BOS). They stay Check flights. No estimate.
+
 ## Current State (2026-12-17 — fare honesty)
 
 A displayed flight price must be the round trip the booking link opens: same airports, same depart date, same return date, 1 adult. The proxy's nearest-date fallback (LAX→SEA Fri Dec 18–Mon Dec 21 came back as **$207 for Dec 24–27**, `exact: false`, while Aviasales for the opened dates was **$442**) is gone. No exact cached round trip → empty fare → the button says **Check flights**, with no dollar and no "2m ago". Do not restore a nearest-day or month-cheapest price as if it were this weekend. `server/proxy.js` changed — redeploy the VPS or the old nearest-fare behavior stays live for already-shipped builds.
