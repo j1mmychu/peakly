@@ -157,6 +157,10 @@ This is not hypothetical. On **2026-07-24** a session ran against a clone frozen
 
 **Corollary:** the Cowork sandbox has **no network egress for git**. If `git fetch` fails there, say so out loud and treat all repo state as unverified — do not fall back to the stale ref and call it current.
 
+## Current State (2026-12-28 — prices and photos from disk)
+
+Flight prices paint from a local fare snapshot and `GET /api/weekend-fares/snapshot` before any seller search. A fare up to 24 hours old still shows; anything older than 30 minutes refreshes in the background. Calendar batches no longer wait for the forecast. The proxy gzips JSON (the catalog forecast drops from ~615KB to ~130KB), persists fare caches to disk, and warms the 16 US origins. Web and iOS both ship the 404 venue JPEGs under `photos/`; the service worker keeps those files cache-first. Deploy needs a GitHub Pages update (photos + client) and a VPS redeploy (gzip, snapshot, disk fare cache, broader warm). A new TestFlight build picks up the same client and the already-bundled iOS photos.
+
 ## Current State (2026-12-18 — weather on every card, fares within 5s)
 
 A cold open asks `GET /api/forecast` once (8s budget, not a 2s abort). That bundle is real Open-Meteo daily data for all 134 ski and 270 beach venues. If it fails or is missing a place, the client requests Open-Meteo directly in chunks of 40 coordinates. Cards show that day's temperature. The 7-day strip converts precipitation from millimetres to inches. A card price is a real round trip inside that card's dates. The calendar route still runs. Airports it misses are filled from `POST /api/weekend-fares`, which asks whentofly (no key) for a Travelpayouts v3 or Kiwi.com fare and uses that fare's booking link. That route is not on the live VPS until the proxy is redeployed. No in-window fare stays **Check flights**.

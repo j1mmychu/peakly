@@ -195,3 +195,25 @@ test('a batch returns hits and empty misses without waiting on a hung route', as
   assert.equal(out.body.results.DEN.settled, false);
   assert.equal(out.body.results.SEA.data.SEA.price, undefined);
 });
+
+test('a stale hit is returned immediately while the refresh runs', async () => {
+  let clock = 1_000_000;
+  let calendarCalls = 0;
+  const { svc } = service({
+    now: () => clock,
+    fetchCalendar: async () => {
+      calendarCalls += 1;
+      return [exactEntry(calendarCalls === 1 ? 442 : 399)];
+    },
+    fetchMatrix: async () => [],
+  });
+  const first = await svc.lookupFare('LAX', 'SEA', DEPART, RET);
+  assert.equal(first.body.data.SEA['2026-12'].price, 442);
+  clock += 31 * 60 * 1000;
+  const stale = await svc.lookupFare('LAX', 'SEA', DEPART, RET);
+  assert.equal(stale.cache, 'stale');
+  assert.equal(stale.body.data.SEA['2026-12'].price, 442);
+  await new Promise(r => setTimeout(r, 30));
+  const fresh = await svc.lookupFare('LAX', 'SEA', DEPART, RET);
+  assert.equal(fresh.body.data.SEA['2026-12'].price, 399);
+});

@@ -50,6 +50,24 @@ async function main() {
     if (fs.existsSync(srcPath)) fs.copyFileSync(srcPath, path.join(DIST, f));
   }
 
+  // Venue photos ship with the site so cards load from disk / the service
+  // worker instead of Unsplash and Wikimedia on every scroll and relaunch.
+  const photoSrc = path.join(ROOT, "venue-photos");
+  const photoDist = path.join(DIST, "photos");
+  fs.mkdirSync(photoDist, { recursive: true });
+  let photoCount = 0;
+  if (fs.existsSync(photoSrc)) {
+    for (const name of fs.readdirSync(photoSrc)) {
+      if (!name.endsWith(".jpg")) continue;
+      fs.copyFileSync(path.join(photoSrc, name), path.join(photoDist, name));
+      photoCount++;
+    }
+  }
+  if (photoCount !== 404) {
+    console.error(`[build-web] ❌ venue photos ${photoCount}, expected 404`);
+    process.exit(1);
+  }
+
   // 3. dist/index.html — drop Babel, load pre-built app.min.js.
   let html = fs.readFileSync(path.join(ROOT, "index.html"), "utf8");
   html = html

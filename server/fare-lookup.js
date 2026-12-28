@@ -1,5 +1,7 @@
 'use strict';
 
+const fs = require('fs');
+
 // Flight lookup with a hard time budget.
 //
 // Travelpayouts calendar + month-matrix are cached data, usually well under a
@@ -56,19 +58,51 @@ function createFareService(opts) {
   // A timeout is "we could not check", not "there is no fare". Short TTL so
   // the next open can try again without hammering a sick upstream.
   const timeoutTtlMs = opts.timeoutTtlMs != null ? opts.timeoutTtlMs : 60 * 1000;
+  const maxAgeMs = opts.maxAgeMs != null ? opts.maxAgeMs : 24 * 60 * 60 * 1000;
   const batchConcurrency = opts.batchConcurrency || 6;
   const batchDeadlineMs = opts.batchDeadlineMs || 3800;
+  const cacheFile = opts.cacheFile || null;
   const cache = new Map();
   const inflight = new Map();
+  let saveTimer = null;
+
+  function persist() {
+    if (!cacheFile) return;
+    if (saveTimer) return;
+    saveTimer = setTimeout(() => {
+      saveTimer = null;
+      try {
+        const obj = {};
+        const t = now();
+        for (const [k, v] of cache) {
+          if (v && v.body && t - v.ts <= maxAgeMs) obj[k] = v;
+        }
+        fs.writeFileSync(cacheFile, JSON.stringify(obj));
+      } catch { /* cache is an optimization */ }
+    }, 400);
+  }
+
+  function loadDisk() {
+    if (!cacheFile) return;
+    try {
+      const obj = JSON.parse(fs.readFileSync(cacheFile, 'utf8'));
+      const t = now();
+      for (const [k, v] of Object.entries(obj || {})) {
+        if (v && v.body && v.ts && v.ttl && t - v.ts <= maxAgeMs) cache.set(k, v);
+      }
+    } catch { /* no cache yet */ }
+  }
+  loadDisk();
 
   function cacheGet(key) {
     const hit = cache.get(key);
     if (!hit) return null;
-    if (now() - hit.ts >= hit.ttl) {
+    const age = now() - hit.ts;
+    if (!(age >= 0) || age > maxAgeMs) {
       cache.delete(key);
       return null;
     }
-    return hit.body;
+    return { body: hit.body, stale: age >= hit.ttl, kind: hit.kind || 'ok' };
   }
 
   function cacheSet(key, body, kind) {
@@ -77,7 +111,8 @@ function createFareService(opts) {
       const oldest = cache.keys().next().value;
       if (oldest) cache.delete(oldest);
     }
-    cache.set(key, { ts: now(), body, ttl });
+    cache.set(key, { ts: now(), body, ttl, kind });
+    persist();
   }
 
   async function lookupFare(originRaw, destinationRaw, depart_date, return_date) {
@@ -95,14 +130,24 @@ function createFareService(opts) {
 
     const fareKey = `${origin}|${destination}|${depart_date || ''}|${return_date || ''}`;
     const cached = cacheGet(fareKey);
-    if (cached) return { status: 200, body: cached, cache: 'hit' };
+    if (cached && !cached.stale) return { status: 200, body: cached.body, cache: 'hit' };
 
     const pending = inflight.get(fareKey);
-    if (pending) return pending;
+    if (pending) {
+      // A stale price is already on the phone's next paint. Don't make this
+      // caller wait for the refresh that is filling the cache.
+      if (cached && cached.stale && cached.kind !== 'timeout') {
+        return { status: 200, body: cached.body, cache: 'stale' };
+      }
+      return pending;
+    }
 
     const job = computeFare(origin, destination, depart_date, return_date, fareKey)
       .finally(() => { inflight.delete(fareKey); });
     inflight.set(fareKey, job);
+    if (cached && cached.stale && cached.kind !== 'timeout') {
+      return { status: 200, body: cached.body, cache: 'stale' };
+    }
     return job;
   }
 

@@ -58,6 +58,7 @@ vm.runInContext([
   extractFunction('_flightCacheKey'),
   extractFunction('_flightCacheRead'),
   extractFunction('_flightCacheSet'),
+  'const WEEKEND_FARE_MAX_AGE = 24 * 60 * 60 * 1000;',
   extractFunction('_flightCacheSetMiss'),
   extractFunction('flightDeadline'),
   extractFunction('getFlightDate'),
@@ -239,6 +240,20 @@ test('a timeout miss is not remembered as "no flight"', () => {
   assert.equal(_flightCacheRead('LAX', 'SEA', '2026-12-18', '2026-12-21'), null);
   _flightCacheSetMiss('LAX', 'BOS', '2026-12-18', '2026-12-21');
   assert.equal(_flightCacheRead('LAX', 'BOS', '2026-12-18', '2026-12-21').miss, true);
+});
+
+test('a fare from this morning still paints after the 30-minute refresh window', () => {
+  store.clear();
+  const fare = {
+    price: 442, departDate: '2026-12-18', returnDate: '2026-12-21', exact: true,
+  };
+  sandbox._flightCacheSet('LAX', 'SEA', fare, '2026-12-18', '2026-12-21');
+  const raw = JSON.parse(store.get('peakly_flights_LAX_SEA_2026-12-18_2026-12-21'));
+  raw.ts = Date.now() - (2 * 60 * 60 * 1000);
+  store.set('peakly_flights_LAX_SEA_2026-12-18_2026-12-21', JSON.stringify(raw));
+  const hit = sandbox._flightCacheRead('LAX', 'SEA', '2026-12-18', '2026-12-21');
+  assert.equal(hit.data.price, 442);
+  assert.equal(hit.fresh, false);
 });
 
 test('a hung fetch settles on the client deadline', async () => {

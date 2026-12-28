@@ -28,6 +28,7 @@ server/snotel-stations.json
 server/wx-cache.json
 server/forecast-cache.json
 server/weekend-fare-cache.json
+server/fare-cache.json
 server/tide-stations.json
 
 # Venue validator working files (the .example.json + script stay tracked)
