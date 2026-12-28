@@ -10,6 +10,7 @@ const snow = require('./snow');
 const forecast = require('./forecast');
 const { selectExactFare } = require('./fare-policy');
 const { createFareService } = require('./fare-lookup');
+const { fetchExactSellerFare } = require('./seller-fare');
 
 const app = express();
 app.use(express.json({ limit: '16kb' }));
@@ -193,10 +194,16 @@ const fareService = createFareService({
   upstreamMs: FARE_UPSTREAM_MS,
   // 12 airports, 6 at a time, each source capped at FARE_UPSTREAM_MS:
   // two waves ≈ 3.2s, and the deadline below will not wait past that.
-  batchConcurrency: 6,
-  batchDeadlineMs: 3800,
+  // One wave of 12. The seller lookup is about 3s, and two waves of 6
+  // would miss the phone's 4.2s batch budget.
+  batchConcurrency: 12,
+  batchDeadlineMs: 4500,
   fetchCalendar: (origin, destination, month) => _fetchCalendarEntries(origin, destination, month),
   fetchMatrix: (origin, destination, month) => _fetchMonthMatrixEntries(origin, destination, `${month}-01`),
+  // Calendar and month-matrix miss real exact-date trips. This asks the
+  // no-key seller cache for that same depart and return, and only that pair.
+  fetchFallback: (origin, destination, depart, ret) => fetchExactSellerFare(origin, destination, depart, ret, 2800),
+  fallbackMs: 3000,
 });
 
 app.get('/api/flights', async (req, res) => {
