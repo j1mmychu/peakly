@@ -1,5 +1,5 @@
 // Peakly Service Worker — lightweight cache-first for static assets + web push handler
-const CACHE_NAME = "peakly-20261228a";
+const CACHE_NAME = "peakly-20261228b";
 const PRECACHE = [];
 
 self.addEventListener("install", (e) => {
@@ -29,6 +29,23 @@ self.addEventListener("fetch", (e) => {
   if (path === "/peakly/" || path === "/peakly/index.html" || path === "/peakly") {
     e.respondWith(
       fetch(e.request).catch(() => caches.match(e.request))
+    );
+    return;
+  }
+
+  // Venue photos stay on disk. A relaunch or a second scroll does not
+  // re-download Unsplash / Wikimedia, or even the same-origin JPEG.
+  if (path.includes("/photos/") && path.endsWith(".jpg")) {
+    e.respondWith(
+      caches.open(CACHE_NAME).then((cache) =>
+        cache.match(e.request).then((cached) => {
+          if (cached) return cached;
+          return fetch(e.request).then((response) => {
+            if (response.ok) cache.put(e.request, response.clone());
+            return response;
+          });
+        })
+      )
     );
     return;
   }

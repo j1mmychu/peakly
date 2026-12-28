@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { pickInWindow, venueAirports } from './weekend-fares.js';
+import { pickInWindow, venueAirports, cacheSnapshot } from './weekend-fares.js';
 
 const start = '2026-12-18';
 const end = '2026-12-21';
@@ -60,6 +60,12 @@ test('warm airports are the catalog codes, not the coord files', () => {
   assert.ok(got.beach.includes('CUN'));
   assert.ok(got.skiing.length >= 40);
   assert.ok(got.beach.length >= 80);
+});
+
+test('snapshot of an empty cache is instant and empty', () => {
+  const snap = cacheSnapshot('LAX', '2026-12-18', '2026-12-21');
+  assert.equal(snap.cached, 0);
+  assert.deepEqual(snap.results, {});
 });
 
 test('a fare with no booking link is not shown', () => {

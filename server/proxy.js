@@ -5,16 +5,41 @@ const https = require('https');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const zlib = require('zlib');
 const http2 = require('http2');   // APNs is HTTP/2-only; global fetch is HTTP/1.1
 const snow = require('./snow');
 const forecast = require('./forecast');
 const { selectExactFare } = require('./fare-policy');
 const { createFareService } = require('./fare-lookup');
-const { lookupWindowFares, venueAirports } = require('./weekend-fares');
+const { lookupWindowFares, venueAirports, cacheSnapshot } = require('./weekend-fares');
 const { fetchExactSellerFare } = require('./seller-fare');
 
 const app = express();
 app.use(express.json({ limit: '16kb' }));
+
+// The catalog forecast is ~615KB uncompressed and Caddy is not gzipping it.
+// One compressed response is the difference between a 2–3s phone download
+// and a sub-second cache paint. Bodies under 1KB stay plain.
+app.use((req, res, next) => {
+  const ae = String(req.headers['accept-encoding'] || '');
+  if (!ae.includes('gzip')) return next();
+  const sendJson = res.json.bind(res);
+  res.json = (body) => {
+    let raw;
+    try { raw = Buffer.from(JSON.stringify(body)); }
+    catch { return sendJson(body); }
+    if (raw.length < 1024) return sendJson(body);
+    zlib.gzip(raw, (err, gz) => {
+      if (err) return sendJson(body);
+      res.setHeader('Content-Encoding', 'gzip');
+      res.setHeader('Vary', 'Accept-Encoding');
+      res.setHeader('Content-Type', 'application/json; charset=utf-8');
+      res.end(gz);
+    });
+    return res;
+  };
+  next();
+});
 
 const TOKEN = process.env.TRAVELPAYOUTS_TOKEN;
 if (!TOKEN) {
@@ -32,8 +57,10 @@ const ALLOWED_ORIGINS = [
   'https://peakly.app',
   'https://www.peakly.app',
   'http://localhost:8000',
+  'http://localhost:8002',
   'http://localhost:3000',
   'http://127.0.0.1:8000',
+  'http://127.0.0.1:8002',
   'capacitor://localhost',   // iOS native (Capacitor WKWebView origin)
   'ionic://localhost',       // legacy Capacitor scheme, harmless to allow
   'https://localhost',       // Capacitor when iosScheme is https
@@ -205,6 +232,7 @@ const fareService = createFareService({
   // no-key seller cache for that same depart and return, and only that pair.
   fetchFallback: (origin, destination, depart, ret) => fetchExactSellerFare(origin, destination, depart, ret, 2800),
   fallbackMs: 3000,
+  cacheFile: process.env.FARE_CACHE_PATH || path.join(__dirname, 'fare-cache.json'),
 });
 
 app.get('/api/flights', async (req, res) => {
@@ -1112,6 +1140,13 @@ app.get('/api/weekend-fares/status', (req, res) => {
   });
 });
 
+// Instant cache read. The phone paints these prices before any seller search.
+app.get('/api/weekend-fares/snapshot', (req, res) => {
+  const snap = cacheSnapshot(req.query.origin, req.query.depart_date, req.query.return_date);
+  res.setHeader('x-peakly-cache', snap.stale ? 'stale' : (snap.cached ? 'hit' : 'miss'));
+  res.json({ success: true, results: snap.results, cached: snap.cached, stale: snap.stale });
+});
+
 app.listen(PORT, '127.0.0.1', () => {
   console.log(`[proxy] Peakly proxy listening on 127.0.0.1:${PORT}`);
   snow.start();
@@ -1126,9 +1161,9 @@ app.listen(PORT, '127.0.0.1', () => {
   } catch (err) {
     console.error('[weekend-fares] catalog', err.message);
   }
-  const warm = async (origin, aps) => {
+  const warm = async (origin, aps, window) => {
     const base = {
-      origin, start: win.start, end: win.end,
+      origin, start: window.start, end: window.end,
       concurrency: 8, deadlineMs: 120000, timeoutMs: 8000,
     };
     const first = await lookupWindowFares({ ...base, destinations: aps, sellers: false });
@@ -1140,12 +1175,20 @@ app.listen(PORT, '127.0.0.1', () => {
         ...base, destinations: missing, sellers: true, concurrency: 4, deadlineMs: 90000,
       })
       : {};
-    console.log(`[weekend-fares] warm ${origin} ${Object.keys(first).length}+${Object.keys(second).length} of ${aps.length} ${win.start} ${win.end}`);
+    console.log(`[weekend-fares] warm ${origin} ${Object.keys(first).length}+${Object.keys(second).length} of ${aps.length} ${window.start} ${window.end}`);
   };
+  const warmOrigins = ['LAX', 'JFK', 'SFO', 'ORD', 'MIA', 'SEA', 'BOS', 'ATL', 'DEN', 'DFW', 'LAS', 'PHX', 'MSP', 'DTW', 'IAH', 'PHL'];
+  const allAps = [...new Set([...(cats.skiing || []), ...(cats.beach || [])])];
+  const nextWin = { start: upcomingFriMon(new Date(Date.now() + 7 * 86400000)).start, end: upcomingFriMon(new Date(Date.now() + 7 * 86400000)).end };
   setTimeout(() => {
-    warm('LAX', cats.skiing)
-      .then(() => warm('JFK', cats.beach))
-      .catch(err => console.error('[weekend-fares] warm', err.message));
+    (async () => {
+      for (const origin of warmOrigins) {
+        await warm(origin, allAps, win);
+      }
+      for (const origin of warmOrigins.slice(0, 6)) {
+        await warm(origin, allAps, nextWin);
+      }
+    })().catch(err => console.error('[weekend-fares] warm', err.message));
   }, 800);
 });
 

@@ -12,8 +12,10 @@ const path = require('path');
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const IATA_RE = /^[A-Z]{3}$/;
-// A fare we just saw. Older than this is not served as the current price.
+// Fresh window: skip the network. Older than this is still served immediately
+// (stale-while-revalidate) until CACHE_MAX_AGE_MS, then refreshed in the background.
 const CACHE_TTL_MS = 30 * 60 * 1000;
+const CACHE_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 const CACHE_FILE = process.env.WEEKEND_FARE_CACHE || path.join(__dirname, 'weekend-fare-cache.json');
 
 const _cache = new Map(); // key -> { fare, fetchedAt }
@@ -26,11 +28,12 @@ function cacheKey(origin, dest, start, end) {
 function cacheGet(key) {
   const hit = _cache.get(key);
   if (!hit) return null;
-  if (Date.now() - hit.fetchedAt > CACHE_TTL_MS) {
+  const age = Date.now() - hit.fetchedAt;
+  if (!(age >= 0) || age > CACHE_MAX_AGE_MS) {
     _cache.delete(key);
     return null;
   }
-  return hit;
+  return { fare: hit.fare, fetchedAt: hit.fetchedAt, stale: age > CACHE_TTL_MS };
 }
 
 function cacheSet(key, fare) {
@@ -46,7 +49,7 @@ function scheduleSave() {
     try {
       const obj = {};
       for (const [k, v] of _cache) {
-        if (Date.now() - v.fetchedAt <= CACHE_TTL_MS) obj[k] = v;
+        if (Date.now() - v.fetchedAt <= CACHE_MAX_AGE_MS) obj[k] = v;
       }
       fs.writeFileSync(CACHE_FILE, JSON.stringify(obj));
     } catch { /* cache is an optimization */ }
@@ -58,7 +61,7 @@ function loadCache() {
     const obj = JSON.parse(fs.readFileSync(CACHE_FILE, 'utf8'));
     const now = Date.now();
     for (const [k, v] of Object.entries(obj || {})) {
-      if (v && v.fare && v.fetchedAt && now - v.fetchedAt <= CACHE_TTL_MS) _cache.set(k, v);
+      if (v && v.fare && v.fetchedAt && now - v.fetchedAt <= CACHE_MAX_AGE_MS) _cache.set(k, v);
     }
   } catch { /* no cache yet */ }
 }
@@ -194,7 +197,7 @@ function venueAirports(src) {
   return { skiing: [...skiing], beach: [...beach] };
 }
 
-async function lookupWindowFares({ origin, destinations, start, end, concurrency, deadlineMs, timeoutMs, sellers }) {
+async function lookupWindowFares({ origin, destinations, start, end, concurrency, deadlineMs, timeoutMs, sellers, refreshStale }) {
   const from = String(origin || '').toUpperCase();
   const winS = String(start || '').slice(0, 10);
   const winE = String(end || '').slice(0, 10);
@@ -212,10 +215,24 @@ async function lookupWindowFares({ origin, destinations, start, end, concurrency
     return results;
   }
   const missing = [];
+  const stale = [];
   for (const dest of dests) {
     const hit = cacheGet(cacheKey(from, dest, winS, winE));
-    if (hit) results[dest] = hit.fare;
-    else missing.push(dest);
+    if (hit && !(refreshStale && hit.stale)) {
+      results[dest] = hit.fare;
+      if (hit.stale) stale.push(dest);
+    } else missing.push(dest);
+  }
+  // Stale prices are this response. Refresh them after the phone already has
+  // a number, so a 30-minute-old fare does not become a cold wait.
+  if (stale.length) {
+    setImmediate(() => {
+      lookupWindowFares({
+        origin: from, destinations: stale, start: winS, end: winE,
+        concurrency, deadlineMs: Math.max(deadlineMs || 3400, 8000), timeoutMs, sellers,
+        refreshStale: true,
+      }).catch(() => {});
+    });
   }
   if (!missing.length) return results;
 
@@ -282,9 +299,45 @@ function cacheCount(origin, start, end) {
   let n = 0;
   for (const [k, v] of _cache) {
     if (!k.startsWith(prefix) || !k.endsWith('|' + winS + '|' + winE)) continue;
-    if (Date.now() - v.fetchedAt <= CACHE_TTL_MS) n++;
+    if (Date.now() - v.fetchedAt <= CACHE_MAX_AGE_MS) n++;
   }
   return n;
 }
 
-module.exports = { pickInWindow, lookupWindowFares, cacheCount, venueAirports };
+// Instant cache read for one origin and weekend. No upstream call.
+function cacheSnapshot(origin, start, end) {
+  const from = String(origin || '').toUpperCase();
+  const winS = String(start || '').slice(0, 10);
+  const winE = String(end || '').slice(0, 10);
+  const results = {};
+  let stale = 0;
+  if (!IATA_RE.test(from) || !DATE_RE.test(winS) || !DATE_RE.test(winE)) {
+    return { results, stale, cached: 0 };
+  }
+  const prefix = from + '|';
+  const suffix = '|' + winS + '|' + winE;
+  const refresh = [];
+  for (const [k, v] of _cache) {
+    if (!k.startsWith(prefix) || !k.endsWith(suffix) || !v || !v.fare) continue;
+    const age = Date.now() - v.fetchedAt;
+    if (!(age >= 0) || age > CACHE_MAX_AGE_MS) continue;
+    const dest = k.split('|')[1];
+    if (!IATA_RE.test(dest)) continue;
+    results[dest] = v.fare;
+    if (age > CACHE_TTL_MS) {
+      stale++;
+      refresh.push(dest);
+    }
+  }
+  if (refresh.length) {
+    setImmediate(() => {
+      lookupWindowFares({
+        origin: from, destinations: refresh, start: winS, end: winE,
+        concurrency: 8, deadlineMs: 12000, timeoutMs: 4000, refreshStale: true,
+      }).catch(() => {});
+    });
+  }
+  return { results, stale, cached: Object.keys(results).length };
+}
+
+module.exports = { pickInWindow, lookupWindowFares, cacheCount, cacheSnapshot, venueAirports };
