@@ -1,3 +1,56 @@
+# Peakly PM Report v254 — 2026-12-28 (LAUNCH DAY +71, App Review T+15, VPS Day 139)
+
+> **Status: 🟡 AMBER (up from RED).** The nine-day product drought ended. Four PRs merged to main on 12-28 (#38, #39, #40, #42, plus #41). The Jack-only P0s are still open, and the server is now further behind than before.
+> **Verification limit:** this sandbox gets 403 from peakly-api.duckdns.org and j1mmychu.github.io (egress block, not an outage). VPS and live site are unverified. Git state is verified against a fresh fetch (origin/main `2d8c1a0`).
+
+## Shipped since last report (v253 → v254)
+- **#38 + #39 merged:** real Open-Meteo forecast for all 404 venues in one bundle (8s budget, direct chunked fallback), exact-trip fare lookup, "Check flights" instead of `~$` estimates.
+- **#41 (15c2320):** prices and photos paint from a local disk snapshot. The proxy gzips JSON (forecast ~615KB → ~130KB), persists fare caches to disk, and warms 16 US origins. Web and iOS ship the 404 venue JPEGs; the service worker caches them first.
+- **#42 (4933ab4):** departure origins cut to four (LAX, SFO, JFK, BOS). Fare warm now waits for every destination, then fills from the calendar. This also fixes `/api/flights/latest`, which was crashing on a plain-text 404.
+- **#40:** TestFlight 409 Invalid Certificate fix (double-encoded CSR). The phone-only release path should now work.
+- Opportunity cost: all of this is client-side or in unreleased server files. **None of the fare or speed gains reach users until the VPS is redeployed.** Shipping more server code on top of an undeployed server raises the cost of the deploy each time.
+
+## Blocked
+| Item | Blocker | Owner |
+|------|---------|-------|
+| All fare/forecast/speed work above | VPS not redeployed. Files needed: `proxy.js`, `weekend-fares.js`, `seller-fare.js`, `upstream-json.js`, `fare-lookup.js`, `fare-policy.js`, `snow.js`, `forecast.js`, `ski-venues.json`, `beach-venues.json` (the old 7-file list is stale). | Jack, SSH, ~10 min |
+| App Store approval | Submission `468d466e` (Guideline 2.1) awaiting a reply. Use `docs/APP_REVIEW_NOTES_SHORT.txt`. | Jack, ASC, ~2 min |
+| New TestFlight build | Run the `TestFlight` workflow. Existing builds still show estimates. | Jack, phone |
+| Reddit/HN | Gated on the VPS deploy and a fill-rate measurement. | Jack |
+
+## Bug triage
+- **P0:** VPS stale. Old builds can still show a wrong-date fare (LAX→SEA $207 vs $442). Honesty bug, live today.
+- **P0:** App Review reply is 15 days old. The holiday queue is slow, and each day costs launch time.
+- **P1:** Most of the 143 destination airports have no real Fri–Mon fare, so most cards say "Check flights." The Weekend Score has little price signal to rank on.
+- **P2:** The four-origin limit (anyone else falls back to LAX) is a silent wrong-origin for users in Chicago, Denver and so on. Needs a visible "showing fares from LAX" label.
+- **P3:** The stored cron prompt is stale (182 venues, Pro $9/mo, Sentry empty). Reality: 404 venues, Pro cut, Sentry live. Fix the prompt.
+
+## Decisions
+1. **SHIP:** one combined VPS deploy using the 10-file list above, plus `_wxCache` disk persistence in the same SSH session.
+2. **SHIP:** the App Review reply today.
+3. **SHIP:** a "fares from LAX" label for out-of-set origins, and a typical-fare hint on "Check flights" cards. Small, copy-level.
+4. **DEFER:** Reddit/HN until the deploy lands and a fill-rate number exists. Target: at least 60% of ski cards with a real fare.
+5. **DEFER:** the APNS fix verification, BASE_PRICES backfill and photo upgrades until after launch traffic.
+6. **CUT:** estimate fallback (stays cut), JSON-LD/static h1 as a priority (low impact next to fares), Wishlists/Trips un-hide.
+
+## This week's top 3
+1. One combined VPS deploy, then `curl /health` and `/api/weekend-fares/snapshot`.
+2. App Review reply or resubmit, then a TestFlight build off current main.
+3. Measure real-fare fill rate per origin and fix the biggest gap (ski airports).
+
+## Rejected this week
+- Another fare-fallback layer: this is the third arc (#35, #39, #42), and the answer is deploy and measure, not more code.
+- More origins beyond four: each added origin multiplies warm load on a 1GB droplet.
+- New features while the server is 10 files behind.
+
+## Success criteria
+Fill rate above 60% of cards with a real fare, App Review approved, VPS `/health` shows the new build. For 8K users and not 5K: App Store approval by mid-January, a Reddit post landing in the snow season, and ski cards showing real prices at that moment. A first-open that shows "Check flights" everywhere will not retain.
+
+## Product risk nobody is discussing
+Four PRs in one day, 466+ lines of server code, and a 1GB droplet with in-memory plus disk caches that will be warmed by 16 origins. Nobody has run this under load. The first deploy could OOM or hit Travelpayouts rate limits during the warm, and a Reddit post right after would be the first real load test. Deploy, watch `pm2 monit` for an hour, and only then post.
+
+---
+
 # Peakly PM Report v254 — 2026-12-27 (LAUNCH DAY +70, App Review T+14, VPS Day 138)
 
 > **v254 delta (Dec 27):** no state change. origin/main `aee76e4`: only DevOps, Content and PM reports since PR #37 (12-17, ten days, zero product commits). PR #38 (open since 12-18) and PR #39 (open since 12-25) are both unmerged. Sandbox gets 403 from the VPS (egress block, not an outage), so VPS and live site are unverified.
