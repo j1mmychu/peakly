@@ -11,8 +11,9 @@ const snow = require('./snow');
 const forecast = require('./forecast');
 const { selectExactFare } = require('./fare-policy');
 const { createFareService } = require('./fare-lookup');
-const { lookupWindowFares, venueAirports, cacheSnapshot } = require('./weekend-fares');
+const { lookupWindowFares, venueAirports, cacheSnapshot, rememberFare, markMisses, windowPairs } = require('./weekend-fares');
 const { fetchExactSellerFare } = require('./seller-fare');
+const { parseJsonBuffer } = require('./upstream-json');
 
 const app = express();
 app.use(express.json({ limit: '16kb' }));
@@ -119,16 +120,22 @@ setInterval(() => {
 function fetchJson(url, timeoutMs) {
   const ms = Number(timeoutMs) > 0 ? Number(timeoutMs) : 8000;
   return new Promise((resolve, reject) => {
-    const req = https.get(url, (res) => {
+    const req = https.get(url, {
+      headers: { Accept: 'application/json', 'Accept-Encoding': 'gzip, deflate' },
+    }, (res) => {
       res.setTimeout(ms, () => { req.destroy(); reject(new Error('Response body timeout')); });
-      let body = '';
-      res.on('data', chunk => { body += chunk; });
+      const chunks = [];
+      res.on('data', chunk => { chunks.push(chunk); });
       res.on('end', () => {
-        try {
-          resolve({ status: res.statusCode, json: JSON.parse(body) });
-        } catch (e) {
-          reject(new Error(`JSON parse error: ${e.message}`));
+        const parsed = parseJsonBuffer(Buffer.concat(chunks), res.headers['content-encoding']);
+        if (parsed.parseError) {
+          // A retired Travelpayouts path returns "404 page not found". Parsing
+          // that text is what logged "Unexpected non-whitespace character
+          // after JSON at position 4".
+          reject(new Error(`HTTP ${res.statusCode}: non-JSON body`));
+          return;
         }
+        resolve({ status: res.statusCode, json: parsed.json });
       });
     });
     req.setTimeout(ms, () => { req.destroy(); reject(new Error('Request timeout')); });
@@ -264,6 +271,7 @@ app.post('/api/weekend-fares', async (req, res) => {
       concurrency: 16,
       deadlineMs: 4200,
       timeoutMs: 4000,
+      waitFull: false,
     });
     return res.json({ success: true, results });
   } catch (err) {
@@ -359,7 +367,9 @@ app.get('/api/flights/latest', async (req, res) => {
     return res.status(400).json({ success: false, error: 'period_type must be month or year' });
   }
 
-  const url = `https://api.travelpayouts.com/v1/prices/latest`
+  // v1/prices/latest now 404s with the plain text "404 page not found".
+  // The current cache endpoint is /aviasales/v3/get_latest_prices.
+  const url = `https://api.travelpayouts.com/aviasales/v3/get_latest_prices`
     + `?origin=${encodeURIComponent(origin)}`
     + `&destination=${encodeURIComponent(destination)}`
     + `&period_type=${encodeURIComponent(period_type)}`
@@ -376,24 +386,24 @@ app.get('/api/flights/latest', async (req, res) => {
     if (status >= 500) {
       return res.status(502).json({ success: false, error: 'Upstream server error' });
     }
-    if (!json.success) {
+    if (!json || !json.success) {
       return res.status(502).json({ success: false, error: 'Upstream returned failure', upstream: json });
     }
 
     // Reshape: array → { [destination]: { [YYYY-MM]: { price } } }
-    // v1/prices/latest returns: { success, data: [ { origin, destination, price, depart_date, ... } ] }
     const prices = Array.isArray(json.data) ? json.data : [];
     const byMonth = {};
     for (const entry of prices) {
       if (typeof entry.price !== 'number' || entry.price <= 0) continue;
-      const dateKey = (entry.depart_date || '').slice(0, 7); // YYYY-MM
+      const depart = entry.depart_date || entry.departure_at || '';
+      const dateKey = String(depart).slice(0, 7); // YYYY-MM
       if (!dateKey) continue;
       if (!byMonth[dateKey] || entry.price < byMonth[dateKey].price) {
         byMonth[dateKey] = {
           price: entry.price,
-          depart_date: entry.depart_date,
+          depart_date: String(depart).slice(0, 10),
           number_of_changes: entry.number_of_changes,
-          found_at: entry.found_at,
+          found_at: entry.found_at || null,
         };
       }
     }
@@ -1154,17 +1164,52 @@ app.listen(PORT, '127.0.0.1', () => {
   // Fill the fare cache before the first phone asks, for the two origins
   // the verification uses. A later request returns these instead of waiting
   // on a slow pass, and a miss never deletes them inside the 30-minute TTL.
-  const win = upcomingFriMon();
   let cats = { skiing: [], beach: [] };
   try {
     cats = venueAirports(fs.readFileSync(path.join(__dirname, '..', 'app.jsx'), 'utf8'));
   } catch (err) {
     console.error('[weekend-fares] catalog', err.message);
   }
+  const fillCalendarFares = async (origin, aps, window) => {
+    const pairs = windowPairs(window.start, window.end);
+    let filled = 0;
+    const unsettled = new Set();
+    const missing = aps.filter(ap => ap !== origin);
+    let cursor = 0;
+    const worker = async () => {
+      while (cursor < missing.length) {
+        const dest = missing[cursor++];
+        for (const [dep, ret] of pairs) {
+          try {
+            const out = await fareService.lookupFare(origin, dest, dep, ret);
+            if (!out || out.cache === 'timeout' || (out.body && out.body.settled === false)) {
+              unsettled.add(dest);
+              continue;
+            }
+            const row = out.body && out.body.data && out.body.data[dest]
+              ? out.body.data[dest][dep.slice(0, 7)]
+              : null;
+            if (!row || !(row.price > 0) || row.exact !== true) continue;
+            if (rememberFare(origin, dest, window.start, window.end, {
+              price: row.price,
+              depart_date: row.depart_date,
+              return_date: row.return_date,
+              book_url: row.book_url || null,
+              source: out.body.source || 'calendar',
+            })) filled += 1;
+          } catch {
+            unsettled.add(dest);
+          }
+        }
+      }
+    };
+    await Promise.all(Array.from({ length: Math.min(6, missing.length || 1) }, worker));
+    return { filled, unsettled };
+  };
   const warm = async (origin, aps, window) => {
     const base = {
       origin, start: window.start, end: window.end,
-      concurrency: 8, deadlineMs: 120000, timeoutMs: 8000,
+      concurrency: 8, deadlineMs: 180000, timeoutMs: 8000, waitFull: true,
     };
     const first = await lookupWindowFares({ ...base, destinations: aps, sellers: false });
     const missing = aps.filter(ap => !first[ap]);
@@ -1172,24 +1217,39 @@ app.listen(PORT, '127.0.0.1', () => {
     // here stays Check flights. It does not erase a fare already stored.
     const second = missing.length
       ? await lookupWindowFares({
-        ...base, destinations: missing, sellers: true, concurrency: 4, deadlineMs: 90000,
+        ...base, destinations: missing, sellers: true, concurrency: 4, deadlineMs: 120000,
       })
       : {};
-    console.log(`[weekend-fares] warm ${origin} ${Object.keys(first).length}+${Object.keys(second).length} of ${aps.length} ${window.start} ${window.end}`);
+    const stillMissing = aps.filter(ap => !first[ap] && !second[ap]);
+    const calendar = stillMissing.length
+      ? await fillCalendarFares(origin, stillMissing, window)
+      : { filled: 0, unsettled: new Set() };
+    const snap = cacheSnapshot(origin, window.start, window.end);
+    markMisses(
+      origin,
+      aps.filter(ap => !snap.results[ap] && !calendar.unsettled.has(ap)),
+      window.start,
+      window.end,
+    );
+    console.log(`[weekend-fares] warm ${origin} ${Object.keys(first).length}+${Object.keys(second).length}+${calendar.filled} of ${aps.length} cached=${snap.cached} ${window.start} ${window.end}`);
   };
-  const warmOrigins = ['LAX', 'JFK', 'SFO', 'ORD', 'MIA', 'SEA', 'BOS', 'ATL', 'DEN', 'DFW', 'LAS', 'PHX', 'MSP', 'DTW', 'IAH', 'PHL'];
+  // Jack 2026-12-28: only LAX, SFO, NYC/JFK, and Boston until more origins return.
+  const warmOrigins = ['LAX', 'SFO', 'JFK', 'BOS'];
   const allAps = [...new Set([...(cats.skiing || []), ...(cats.beach || [])])];
-  const nextWin = { start: upcomingFriMon(new Date(Date.now() + 7 * 86400000)).start, end: upcomingFriMon(new Date(Date.now() + 7 * 86400000)).end };
-  setTimeout(() => {
+  const runWarm = () => {
+    const win = upcomingFriMon();
+    const nextWin = upcomingFriMon(new Date(Date.now() + 7 * 86400000));
     (async () => {
       for (const origin of warmOrigins) {
         await warm(origin, allAps, win);
       }
-      for (const origin of warmOrigins.slice(0, 6)) {
+      for (const origin of warmOrigins) {
         await warm(origin, allAps, nextWin);
       }
     })().catch(err => console.error('[weekend-fares] warm', err.message));
-  }, 800);
+  };
+  setTimeout(runWarm, 800);
+  setInterval(runWarm, 25 * 60 * 1000);
 });
 
 // Persist wx cache every 5 minutes — survives pm2 restart (Open #23)

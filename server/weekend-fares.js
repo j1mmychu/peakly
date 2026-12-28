@@ -9,6 +9,7 @@
 const https = require('https');
 const fs = require('fs');
 const path = require('path');
+const { parseJsonBuffer } = require('./upstream-json');
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const IATA_RE = /^[A-Z]{3}$/;
@@ -19,7 +20,9 @@ const CACHE_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 const CACHE_FILE = process.env.WEEKEND_FARE_CACHE || path.join(__dirname, 'weekend-fare-cache.json');
 
 const _cache = new Map(); // key -> { fare, fetchedAt }
+const _miss = new Map(); // key -> fetchedAt. Confirmed empty after a finished lookup.
 const _inflight = new Map();
+const MISS_TTL_MS = 30 * 60 * 1000;
 
 function cacheKey(origin, dest, start, end) {
   return origin + '|' + dest + '|' + start + '|' + end;
@@ -38,7 +41,23 @@ function cacheGet(key) {
 
 function cacheSet(key, fare) {
   _cache.set(key, { fare, fetchedAt: Date.now() });
+  _miss.delete(key);
   scheduleSave();
+}
+
+function missGet(key) {
+  const at = _miss.get(key);
+  if (!at) return false;
+  if (Date.now() - at > MISS_TTL_MS) {
+    _miss.delete(key);
+    return false;
+  }
+  return true;
+}
+
+function missSet(key) {
+  if (_cache.has(key)) return;
+  _miss.set(key, Date.now());
 }
 
 let _saveTimer = null;
@@ -71,15 +90,19 @@ function getJson(url, timeoutMs) {
   const ms = timeoutMs || 4000;
   return new Promise((resolve, reject) => {
     const req = https.get(url, {
-      headers: { 'User-Agent': 'Peakly/1.0', Accept: 'application/json' },
+      headers: {
+        'User-Agent': 'Peakly/1.0',
+        Accept: 'application/json',
+        'Accept-Encoding': 'gzip, deflate',
+      },
     }, res => {
       const chunks = [];
       res.on('data', c => chunks.push(c));
       res.on('end', () => {
-        const text = Buffer.concat(chunks).toString('utf8');
         if (res.statusCode !== 200) return reject(new Error('HTTP ' + res.statusCode));
-        try { resolve(JSON.parse(text)); }
-        catch (e) { reject(e); }
+        const parsed = parseJsonBuffer(Buffer.concat(chunks), res.headers['content-encoding']);
+        if (parsed.parseError) return reject(new Error('JSON parse error: ' + parsed.parseError));
+        resolve(parsed.json);
       });
     });
     req.setTimeout(ms, () => { req.destroy(); reject(new Error('timeout')); });
@@ -148,6 +171,7 @@ function searchUrl(origin, dest, start, end, sellers) {
     one_way: 'false',
     currency: 'USD',
     top_n: '5',
+    ch: 'out-peakly',
     // sellers=true asks Kiwi for a live quote. It is slow, so the phone
     // request stays on the cached seller=false rows. The warm pass uses it
     // only for airports that pass missed.
@@ -197,7 +221,84 @@ function venueAirports(src) {
   return { skiing: [...skiing], beach: [...beach] };
 }
 
-async function lookupWindowFares({ origin, destinations, start, end, concurrency, deadlineMs, timeoutMs, sellers, refreshStale }) {
+function windowPairs(start, end) {
+  const winS = String(start || '').slice(0, 10);
+  const winE = String(end || '').slice(0, 10);
+  if (!DATE_RE.test(winS) || !DATE_RE.test(winE) || winE <= winS) return [];
+  const days = [];
+  let cursor = Date.parse(winS + 'T00:00:00Z');
+  const last = Date.parse(winE + 'T00:00:00Z');
+  while (cursor <= last && days.length < 8) {
+    days.push(new Date(cursor).toISOString().slice(0, 10));
+    cursor += 86400000;
+  }
+  const pairs = [];
+  for (let i = 0; i < days.length; i++) {
+    for (let j = i + 1; j < days.length; j++) {
+      const n = j - i;
+      if (n < 2 || n > 4) continue;
+      pairs.push([days[i], days[j]]);
+    }
+  }
+  pairs.sort((a, b) => {
+    const ae = a[0] === winS && a[1] === winE ? 0 : 1;
+    const be = b[0] === winS && b[1] === winE ? 0 : 1;
+    return ae - be;
+  });
+  return pairs;
+}
+
+function fareFitsWindow(fare, dest, start, end) {
+  if (!fare || !(fare.price > 0)) return false;
+  const dep = String(fare.depart_date || '').slice(0, 10);
+  const ret = String(fare.return_date || '').slice(0, 10);
+  if (!DATE_RE.test(dep) || !DATE_RE.test(ret)) return false;
+  if (dep < start || ret > end || ret <= dep) return false;
+  const n = nights(dep, ret);
+  return n != null && n >= 2 && n <= 4;
+}
+
+function rememberFare(origin, dest, start, end, fare) {
+  const from = String(origin || '').toUpperCase();
+  const ap = String(dest || '').toUpperCase();
+  const winS = String(start || '').slice(0, 10);
+  const winE = String(end || '').slice(0, 10);
+  if (!IATA_RE.test(from) || !IATA_RE.test(ap) || !fareFitsWindow(fare, ap, winS, winE)) return false;
+  const key = cacheKey(from, ap, winS, winE);
+  const prev = cacheGet(key);
+  const next = {
+    price: Math.round(fare.price),
+    depart_date: String(fare.depart_date).slice(0, 10),
+    return_date: String(fare.return_date).slice(0, 10),
+    book_url: typeof fare.book_url === 'string' && fare.book_url.startsWith('https://') ? fare.book_url : null,
+    source: fare.source || 'calendar',
+  };
+  if (prev && prev.fare) {
+    const prevExact = prev.fare.depart_date === winS && prev.fare.return_date === winE;
+    const nextExact = next.depart_date === winS && next.return_date === winE;
+    if (prevExact !== nextExact) {
+      if (prevExact) return false;
+    } else if (prev.fare.price <= next.price) {
+      return false;
+    }
+  }
+  cacheSet(key, next);
+  return true;
+}
+
+function markMisses(origin, destinations, start, end) {
+  const from = String(origin || '').toUpperCase();
+  const winS = String(start || '').slice(0, 10);
+  const winE = String(end || '').slice(0, 10);
+  for (const raw of destinations || []) {
+    const ap = String(raw || '').toUpperCase();
+    if (!IATA_RE.test(ap)) continue;
+    const key = cacheKey(from, ap, winS, winE);
+    if (!cacheGet(key)) missSet(key);
+  }
+}
+
+async function lookupWindowFares({ origin, destinations, start, end, concurrency, deadlineMs, timeoutMs, sellers, refreshStale, waitFull, fetchJson }) {
   const from = String(origin || '').toUpperCase();
   const winS = String(start || '').slice(0, 10);
   const winE = String(end || '').slice(0, 10);
@@ -217,10 +318,15 @@ async function lookupWindowFares({ origin, destinations, start, end, concurrency
   const missing = [];
   const stale = [];
   for (const dest of dests) {
-    const hit = cacheGet(cacheKey(from, dest, winS, winE));
+    const key = cacheKey(from, dest, winS, winE);
+    const hit = cacheGet(key);
     if (hit && !(refreshStale && hit.stale)) {
       results[dest] = hit.fare;
       if (hit.stale) stale.push(dest);
+    } else if (!refreshStale && missGet(key)) {
+      // A finished warm already checked this route. Don't make the phone wait
+      // on the same empty seller search.
+      continue;
     } else missing.push(dest);
   }
   // Stale prices are this response. Refresh them after the phone already has
@@ -238,10 +344,14 @@ async function lookupWindowFares({ origin, destinations, start, end, concurrency
 
   const conc = Math.max(1, Math.min(concurrency || 12, missing.length));
   const deadline = deadlineMs == null ? 3400 : deadlineMs;
-  // Prices already in the cache are this response. A few airports still
-  // missing must not hold those prices until the slow ones time out.
-  const waitMs = Object.keys(results).length ? Math.min(deadline, 700) : deadline;
+  // Phone requests that already have some prices return those immediately.
+  // Warm passes set waitFull so a disk-cache hit cannot cut the remaining
+  // 140 airports off after 700ms — that is why LAX stayed at 6 of 143.
+  const waitMs = waitFull
+    ? deadline
+    : (Object.keys(results).length ? Math.min(deadline, 700) : deadline);
   const perReq = timeoutMs || 3200;
+  const fetchJsonFn = fetchJson || getJson;
   let cursor = 0;
   let stop = false;
   const timer = setTimeout(() => { stop = true; }, waitMs);
@@ -251,9 +361,15 @@ async function lookupWindowFares({ origin, destinations, start, end, concurrency
     const pending = _inflight.get(key);
     if (pending) return pending;
     const job = (async () => {
-      const json = await getJson(searchUrl(from, dest, winS, winE, sellers), perReq);
+      let json;
+      try {
+        json = await fetchJsonFn(searchUrl(from, dest, winS, winE, sellers), perReq);
+      } catch {
+        json = await fetchJsonFn(searchUrl(from, dest, winS, winE, sellers), perReq);
+      }
       const fare = pickInWindow(json && json.results, dest, winS, winE);
-      // A miss does not erase a fare we already stored.
+      // A miss does not erase a fare we already stored. Confirmed empties
+      // are recorded only after the warm pipeline finishes every source.
       if (fare) cacheSet(key, fare);
       return fare;
     })().finally(() => { _inflight.delete(key); });
@@ -340,4 +456,7 @@ function cacheSnapshot(origin, start, end) {
   return { results, stale, cached: Object.keys(results).length };
 }
 
-module.exports = { pickInWindow, lookupWindowFares, cacheCount, cacheSnapshot, venueAirports };
+module.exports = {
+  pickInWindow, lookupWindowFares, cacheCount, cacheSnapshot, venueAirports,
+  rememberFare, markMisses, windowPairs,
+};

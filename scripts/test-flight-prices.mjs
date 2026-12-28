@@ -66,6 +66,13 @@ vm.runInContext([
   extractFunction('flightCtaLabel'),
   extractFunction('cardFareLine'),
   extractFunction('priceWithinCap'),
+  'const US_AIRPORTS = [{ code:"LAX", label:"Los Angeles" }, { code:"SFO", label:"San Francisco" }, { code:"JFK", label:"NYC · JFK" }, { code:"BOS", label:"Boston" }];',
+  'const ORIGIN_CODES = new Set(US_AIRPORTS.map(a => a.code));',
+  'const DEFAULT_ORIGIN = "LAX";',
+  'const NYC_ORIGIN_ALIASES = new Set(["NYC", "JFK", "EWR", "LGA"]);',
+  extractFunction('normalizeOrigin'),
+  extractFunction('originSearchHits'),
+  extractFunction('sanitizeProfileOrigins'),
 ].join('\n'), sandbox);
 
 const {
@@ -73,6 +80,7 @@ const {
   buildFlightUrl, flightCtaLabel, cardFareLine, priceWithinCap, addDaysISO,
   readDestFare, classifyFlightResponse, classifyBatchResponse, rememberFareResult,
   _flightCacheRead, _flightCacheSetMiss, flightDeadline,
+  normalizeOrigin, originSearchHits, sanitizeProfileOrigins,
 } = sandbox;
 
 test('the $207 different-weekend fare is not shown for Fri–Mon', () => {
@@ -261,4 +269,18 @@ test('a hung fetch settles on the client deadline', async () => {
   await assert.rejects(flightDeadline(new Promise(() => {}), 80), /timeout/);
   const elapsed = Date.now() - t0;
   assert.ok(elapsed < 400, `deadline took ${elapsed}ms`);
+});
+
+test('departure origins stay on LAX, SFO, NYC/JFK, and Boston', () => {
+  assert.equal(normalizeOrigin('lax'), 'LAX');
+  assert.equal(normalizeOrigin('NYC'), 'JFK');
+  assert.equal(normalizeOrigin('EWR'), 'JFK');
+  assert.equal(normalizeOrigin('ORD'), 'LAX');
+  assert.equal(normalizeOrigin(''), 'LAX');
+  assert.equal(originSearchHits('nyc').map(a => a.code).join(','), 'JFK');
+  assert.equal(originSearchHits('chicago').length, 0);
+  const cleaned = sanitizeProfileOrigins({ homeAirport: 'SEA', homeAirport2: 'LGA', homeAirports: ['SEA'] });
+  assert.equal(cleaned.homeAirport, 'LAX');
+  assert.equal(cleaned.homeAirport2, 'JFK');
+  assert.equal(cleaned.homeAirports.join(','), 'LAX');
 });
