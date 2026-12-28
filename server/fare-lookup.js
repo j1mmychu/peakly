@@ -47,6 +47,8 @@ function createFareService(opts) {
   const selectExactFare = opts.selectExactFare;
   const fetchCalendar = opts.fetchCalendar;
   const fetchMatrix = opts.fetchMatrix;
+  const fetchFallback = opts.fetchFallback;
+  const fallbackMs = opts.fallbackMs || 3000;
   const upstreamMs = opts.upstreamMs || 1600;
   const now = opts.now || Date.now;
   const hitTtlMs = opts.hitTtlMs != null ? opts.hitTtlMs : 30 * 60 * 1000;
@@ -112,12 +114,28 @@ function createFareService(opts) {
     }
 
     const month = depart_date.slice(0, 7);
-    const [cal, matrix] = await Promise.all([
+    // Seller lookup runs beside the calendar. A miss on the calendar is often
+    // a real trip the calendar dropped, and waiting for the miss before asking
+    // pushes the phone past its 4s batch budget.
+    const fallbackJob = fetchFallback
+      ? callWithTimeout(
+        () => fetchFallback(origin, destination, depart_date, return_date).then(fare => (fare ? [fare] : [])),
+        fallbackMs,
+      )
+      : Promise.resolve({ entries: [], timedOut: false });
+    const [cal, matrix, fallback] = await Promise.all([
       callWithTimeout(() => fetchCalendar(origin, destination, month), upstreamMs),
       callWithTimeout(() => fetchMatrix(origin, destination, month), upstreamMs),
+      fallbackJob,
     ]);
-    const timedOut = !!(cal.timedOut || matrix.timedOut);
-    const exact = selectExactFare([...(cal.entries || []), ...(matrix.entries || [])], depart_date, return_date);
+    const timedOut = !!(cal.timedOut || matrix.timedOut || fallback.timedOut);
+    let exact = selectExactFare([...(cal.entries || []), ...(matrix.entries || [])], depart_date, return_date);
+    if (!exact && fallback.entries && fallback.entries[0]) {
+      const fare = fallback.entries[0];
+      if (fare.depart_date === depart_date && fare.return_date === return_date && fare.price > 0) {
+        exact = fare;
+      }
+    }
 
     if (!exact) {
       // Both sources answered and neither had this exact round trip.
@@ -136,6 +154,7 @@ function createFareService(opts) {
         return_date: exact.return_date,
         found_at: exact.found_at,
         exact: true,
+        book_url: exact.book_url || null,
       } } },
       mode: 'specific',
       source: exact.source,

@@ -14,7 +14,7 @@ if (typeof Sentry !== "undefined" && Sentry.init) {
 
 // Build stamp — bump in lockstep with sw.js CACHE_NAME on each ship.
 // Rendered in Profile footer so "what version am I on?" takes 1 second.
-const PEAKLY_BUILD = "20261218m";
+const PEAKLY_BUILD = "20261228a";
 
 // ─── Cloud sync (Supabase) — lazy-loaded ──────────────────────────────────────
 // Sync is "configured" when both URL + anon key are set. The Supabase JS lib
@@ -6440,6 +6440,9 @@ function confirmedFare(raw, depart, ret) {
     returnDate: isoDay(raw.returnDate || raw.return_date),
     foundAt: typeof found === "string" && found ? found : null,
     exact: true,
+    bookUrl: typeof (raw.bookUrl || raw.book_url) === "string" && String(raw.bookUrl || raw.book_url).startsWith("https://")
+      ? (raw.bookUrl || raw.book_url)
+      : null,
   };
 }
 
@@ -6540,6 +6543,7 @@ function readDestFare(destData, depart, ret) {
       returnDate: d.return_date || d.returnDate || null,
       foundAt: typeof d.found_at === "string" ? d.found_at : (typeof d.foundAt === "string" ? d.foundAt : null),
       exact: d.exact,
+      book_url: d.book_url || d.bookUrl || null,
     }, depart, ret);
     if (hit && (!best || hit.price < best.price)) best = hit;
   }
@@ -12579,6 +12583,7 @@ function VenueDetailSheet({ listing, rawWx, rawMar, wishlists, onToggle, onClose
   })) : [];
 
   const groundOnly = !!(listing.flight?.noFly || listing.flight?.driveHours != null);
+  const booked = flightSearchDates(listing);
   const flightUrl  = !groundOnly && listing.flight.from ? flightHref(listing) : "";
   const hotelIn = booked.start || "";
   const hotelOut = booked.end || "";
@@ -14066,12 +14071,12 @@ function App() {
       while (cursor < chunks.length) {
         const chunk = chunks[cursor++];
         if (epoch !== fareEpoch.current) return;
-        const status = await postFlightBatch(chunk.fareOrigin, chunk.aps, chunk.dep, chunk.ret, 3800);
+        const status = await postFlightBatch(chunk.fareOrigin, chunk.aps, chunk.dep, chunk.ret, 4800);
         if (epoch !== fareEpoch.current) return;
         if (status.status === "ok") applyByDest(status.byDest, chunk.fareOrigin, chunk.dep, chunk.ret);
         else if (status.status === "missing") {
           await Promise.allSettled(chunk.aps.map(async ap => {
-            const result = await fetchTravelpayoutsPrice(chunk.fareOrigin, ap, chunk.dep, chunk.ret, { timeoutMs: 2000, immediate: true });
+            const result = await fetchTravelpayoutsPrice(chunk.fareOrigin, ap, chunk.dep, chunk.ret, { timeoutMs: 3500, immediate: true });
             if (result && result.price != null && !result.miss) publishFare(ap, result);
           }));
         }
@@ -14100,7 +14105,7 @@ function App() {
     const cached = _flightCacheRead(origin, venue.ap, win.start, win.end);
     if (cached && cached.fresh) return;
     let alive = true;
-    fetchTravelpayoutsPrice(origin, venue.ap, win.start, win.end, { timeoutMs: 2000, immediate: true })
+    fetchTravelpayoutsPrice(origin, venue.ap, win.start, win.end, { timeoutMs: 3500, immediate: true })
       .then(result => {
         if (!alive || !result || result.miss || result.price == null) return;
         setDuffelPrices(prev => {
