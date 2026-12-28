@@ -16,6 +16,7 @@
 // It does not submit for review and does not change the selected build.
 
 import crypto from "node:crypto";
+import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -263,17 +264,54 @@ function describeCert(cert) {
   ].join(" ");
 }
 
+// App Store Connect wants the CSR itself. The PEM file is already base64
+// between the BEGIN/END lines. Encoding that whole file again produces
+// POST /v1/certificates 409 ENTITY_ERROR.ATTRIBUTE.INVALID "Invalid Certificate".
+// Fastlane posts csr.to_pem for the same reason.
+export function csrContentForAsc(input) {
+  const text = (Buffer.isBuffer(input) ? input.toString("utf8") : String(input || ""))
+    .replace(/^\uFEFF/, "")
+    .replace(/\r\n/g, "\n")
+    .trim();
+  const match = text.match(/-----BEGIN (NEW )?CERTIFICATE REQUEST-----\n?([\s\S]+?)\n?-----END (?:NEW )?CERTIFICATE REQUEST-----/);
+  if (!match) throw new Error("CSR is not a PEM certificate request");
+  const body = match[2].replace(/\s+/g, "");
+  if (!body || !/^[A-Za-z0-9+/=]+$/.test(body)) {
+    throw new Error("CSR PEM body is not base64");
+  }
+  const der = Buffer.from(body, "base64");
+  if (der.length < 64) throw new Error("CSR DER is too short");
+  const wrapped = body.match(/.{1,64}/g);
+  if (!wrapped) throw new Error("CSR PEM body could not be wrapped");
+  return `-----BEGIN CERTIFICATE REQUEST-----\n${wrapped.join("\n")}\n-----END CERTIFICATE REQUEST-----\n`;
+}
+
+export function looksLikeCertificateCap(message) {
+  return /already have a current|maximum number of certificates|pending certificate request|reached the maximum/i.test(String(message || ""));
+}
+
 function argValue(flag) {
   const i = process.argv.indexOf(flag);
   if (i === -1 || !process.argv[i + 1]) throw new Error(`Missing ${flag}`);
   return process.argv[i + 1];
 }
 
-async function listCertificates(token) {
+async function listCertificates(token, certificateType = "") {
   const query = new URLSearchParams();
   query.set("limit", "200");
   query.set("fields[certificates]", "certificateType,name,displayName,serialNumber,expirationDate,platform");
+  if (certificateType) query.set("filter[certificateType]", certificateType);
   return getAll(token, `/v1/certificates?${query.toString()}`);
+}
+
+async function listDistributionCertificates(token) {
+  const seen = new Map();
+  for (const type of ["DISTRIBUTION", "IOS_DISTRIBUTION"]) {
+    for (const cert of await listCertificates(token, type)) {
+      if (cert?.id) seen.set(cert.id, cert);
+    }
+  }
+  return [...seen.values()];
 }
 
 async function cmdPruneDevCerts() {
@@ -287,12 +325,21 @@ async function cmdPruneDevCerts() {
     );
   }
   const revoke = certsToRevoke(certificates, keepSerial);
-  const distribution = certificates.filter((cert) => /DISTRIBUTION/i.test(cert?.attributes?.certificateType || ""));
-  console.error(`Certificates on the account: ${certificates.length}. Distribution left untouched: ${distribution.length}.`);
+  const listedDistribution = certificates.filter((cert) => /DISTRIBUTION/i.test(cert?.attributes?.certificateType || ""));
+  const filteredDistribution = await listDistributionCertificates(token);
+  const distributionCount = Math.max(listedDistribution.length, filteredDistribution.length);
+  console.error(`Certificates listed: ${certificates.length}. Distribution certificates listed: ${distributionCount}.`);
+  if (distributionCount === 0) {
+    console.error("Cloud-managed distribution certificates often do not appear in GET /v1/certificates. This script does not create or revoke distribution certificates.");
+  }
   const revokeIds = new Set(revoke.map((cert) => cert.id));
   for (const cert of certificates) {
     const action = revokeIds.has(cert.id) ? "revoke" : "keep";
     console.error(`  ${action}  ${describeCert(cert)}`);
+  }
+  for (const cert of filteredDistribution) {
+    if (certificates.some((listed) => listed.id === cert.id)) continue;
+    console.error(`  keep  ${describeCert(cert)}`);
   }
   for (const cert of revoke) {
     assertRevocable(cert);
@@ -314,23 +361,28 @@ async function cmdPruneDevCerts() {
 async function cmdIssueDevCert() {
   const csrPath = argValue("--csr");
   const outPath = argValue("--out");
-  const csr = fs.readFileSync(csrPath);
-  if (!csr.includes("BEGIN CERTIFICATE REQUEST") && !csr.includes("BEGIN NEW CERTIFICATE REQUEST")) {
-    throw new Error("CSR is not a PEM certificate request");
-  }
+  const csrContent = csrContentForAsc(fs.readFileSync(csrPath));
   const { token } = credentials();
-  const created = await api(token, "/v1/certificates", {
-    method: "POST",
-    body: {
-      data: {
-        type: "certificates",
-        attributes: {
-          certificateType: "DEVELOPMENT",
-          csrContent: csr.toString("base64"),
+  let created;
+  try {
+    created = await api(token, "/v1/certificates", {
+      method: "POST",
+      body: {
+        data: {
+          type: "certificates",
+          attributes: {
+            certificateType: "DEVELOPMENT",
+            csrContent,
+          },
         },
       },
-    },
-  });
+    });
+  } catch (err) {
+    if (err.status === 409 && /invalid certificate/i.test(err.message || "")) {
+      throw new Error(`${err.message}\ncsrContent must be the PEM certificate request. Do not base64-encode the PEM file.`);
+    }
+    throw err;
+  }
   const derB64 = created?.data?.attributes?.certificateContent;
   if (!derB64) throw new Error("App Store Connect did not return a development certificate");
   const raw = Buffer.from(derB64, "base64");
@@ -504,10 +556,20 @@ function selfTest() {
   if (/certificateType:\s*"DISTRIBUTION"/.test(src)) {
     throw new Error("this script must not create a distribution certificate");
   }
+  if (/csrContent:\s*csr\.toString\(\s*["']base64["']\s*\)/.test(src)) {
+    throw new Error("csrContent must be the PEM certificate request, not base64 of the PEM file");
+  }
+  if (!src.includes("csrContentForAsc")) {
+    throw new Error("issue-dev-cert must send csrContent through csrContentForAsc");
+  }
   assertCertPlan();
+  assertCsrContent();
   const sh = fs.readFileSync(path.join(ROOT, "scripts/ci-testflight.sh"), "utf8");
   if (!sh.includes("prune-dev-certs") || !sh.includes("issue-dev-cert")) {
     throw new Error("ci-testflight.sh must reuse one development identity and prune leftovers");
+  }
+  if (!sh.includes("Mint the replacement identity before revoking leftovers")) {
+    throw new Error("ci-testflight.sh must mint a replacement identity before revoking leftovers");
   }
   const yml = fs.readFileSync(path.join(ROOT, ".github/workflows/testflight.yml"), "utf8");
   if (!yml.includes("actions/cache/restore@v4") || !yml.includes("build/ci-signing")) {
@@ -554,6 +616,49 @@ function assertCertPlan() {
   if (keepSerialStatus(all, "0DD01") !== "match") throw new Error("keep serial should match ignoring punctuation and leading zeros");
   if (certsToRevoke([distribution, personal, stormNamedDev, noId], "").length !== 0) {
     throw new Error("protected certificates must never be revoked");
+  }
+}
+
+function assertCsrContent() {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "peakly-csr-"));
+  const keyPath = path.join(dir, "dev.key");
+  const csrPath = path.join(dir, "dev.csr");
+  try {
+    execFileSync("openssl", [
+      "req", "-new", "-newkey", "rsa:2048", "-nodes",
+      "-keyout", keyPath,
+      "-subj", "/CN=Peakly CI/O=Storm Peak Capital LLC/C=US",
+      "-out", csrPath,
+    ], { stdio: "ignore" });
+    const pem = fs.readFileSync(csrPath);
+    const content = csrContentForAsc(pem);
+    if (!content.startsWith("-----BEGIN CERTIFICATE REQUEST-----\n")) {
+      throw new Error("csrContent must be a PEM certificate request");
+    }
+    if (!content.endsWith("-----END CERTIFICATE REQUEST-----\n")) {
+      throw new Error("csrContent must keep the PEM footer");
+    }
+    const doubled = pem.toString("base64");
+    if (!doubled.startsWith("LS0t")) {
+      throw new Error("base64 of a PEM file should start with LS0t");
+    }
+    if (content === doubled || content.startsWith("LS0t")) {
+      throw new Error("csrContent must not be base64 of the PEM file");
+    }
+    const body = content.replace(/-----[^-]+-----/g, "").replace(/\s+/g, "");
+    if (Buffer.from(body, "base64").length < 64) throw new Error("csrContent PEM body did not decode");
+    execFileSync("openssl", ["req", "-in", csrPath, "-noout", "-verify"], { stdio: "ignore" });
+    let threw = false;
+    try { csrContentForAsc(doubled); } catch { threw = true; }
+    if (!threw) throw new Error("double-encoded PEM must be rejected");
+    if (!looksLikeCertificateCap("You already have a current Development certificate")) {
+      throw new Error("certificate cap errors should be recognized");
+    }
+    if (looksLikeCertificateCap("Invalid Certificate")) {
+      throw new Error("Invalid Certificate is a CSR encoding error, not a cap");
+    }
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
   }
 }
 

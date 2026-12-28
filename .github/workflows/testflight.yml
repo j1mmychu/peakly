@@ -6,7 +6,9 @@
 # The archive is development-signed. Export cloud-signs with the existing
 # distribution certificate and does not replace it. One Apple Development
 # identity is cached under build/ci-signing so later runs do not mint a
-# new "Created via API" certificate. Leftover ones of that name are revoked.
+# new "Created via API" certificate. On a cache miss the replacement is
+# minted first; leftover "Created via API" development certificates are
+# revoked only after that identity exists.
 #
 # Secrets: ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8, APPLE_TEAM_ID.
 # ASC_KEY_P8 is the .p8 PEM or base64 of that file. See docs/PHONE_ONLY_RELEASE.md.
