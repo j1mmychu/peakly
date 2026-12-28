@@ -20,7 +20,9 @@
 #   new "Created via API" development certificate every run until Apple's
 #   certificate cap was hit. We keep one development identity in the Actions
 #   cache (build/ci-signing) and revoke only the other "Created via API"
-#   development certificates.
+#   development certificates. On a cache miss, mint the replacement first.
+#   Revoking first left run 18 with no identity when POST /v1/certificates
+#   rejected a double-encoded CSR.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -104,6 +106,10 @@ run_prune() {
   fi
 }
 
+issue_dev_cert() {
+  node scripts/asc.mjs issue-dev-cert --csr "$CSR_DIR/dev.csr" --out "$CSR_DIR/dev.cer"
+}
+
 load_cached_password() {
   if [[ -f "$SIGNING_DIR/password" ]]; then
     P12_PW="$(cat "$SIGNING_DIR/password")"
@@ -122,8 +128,20 @@ create_dev_identity() {
     -subj "/CN=Peakly CI/O=Storm Peak Capital LLC/C=US" \
     -out "$CSR_DIR/dev.csr"
   chmod 600 "$CSR_DIR/dev.key"
-  local issued
-  issued="$(node scripts/asc.mjs issue-dev-cert --csr "$CSR_DIR/dev.csr" --out "$CSR_DIR/dev.cer")"
+  local issued issue_err
+  issue_err="$CSR_DIR/issue.err"
+  if ! issued="$(issue_dev_cert 2>"$issue_err")"; then
+    cat "$issue_err" >&2
+    if grep -qiE 'already have a current|maximum number of certificates|pending certificate request|reached the maximum' "$issue_err"; then
+      echo "Development certificate cap is full. Revoking leftover Created via API certificates and retrying once."
+      run_prune >/dev/null
+      issued="$(issue_dev_cert)"
+    else
+      exit 1
+    fi
+  else
+    cat "$issue_err" >&2
+  fi
   if [[ "$PKCS12_LEGACY" == "1" ]]; then
     "$OPENSSL" pkcs12 -export -legacy \
       -inkey "$CSR_DIR/dev.key" \
@@ -222,16 +240,36 @@ else
   rm -f "$SIGNING_DIR/identity.p12"
 fi
 
-PRUNE_OUT="$(run_prune "$SERIAL")"
-IMPORT="$(prune_field "$PRUNE_OUT" import)"
-MATCHED="$(prune_field "$PRUNE_OUT" matched)"
-REVOKED="$(prune_field "$PRUNE_OUT" revoked)"
-echo "Prune of Created via API development certificates: revoked=${REVOKED:-?} matched=${MATCHED:-?}"
-if [[ "$IMPORT" != "yes" ]]; then
+if [[ -n "$SERIAL" ]]; then
+  PRUNE_OUT="$(run_prune "$SERIAL")"
+  IMPORT="$(prune_field "$PRUNE_OUT" import)"
+  MATCHED="$(prune_field "$PRUNE_OUT" matched)"
+  REVOKED="$(prune_field "$PRUNE_OUT" revoked)"
+  echo "Prune of Created via API development certificates: revoked=${REVOKED:-?} matched=${MATCHED:-?}"
+  if [[ "$IMPORT" == "yes" ]]; then
+    echo "Reusing cached Apple Development identity."
+  else
+    echo "Cached serial is not a live Created via API development certificate. Replacing it."
+    rm -f "$SIGNING_DIR/identity.p12"
+    SERIAL=""
+  fi
+fi
+if [[ -z "$SERIAL" ]]; then
+  # Mint the replacement identity before revoking leftovers. Run 18 revoked
+  # all 6 "Created via API" development certificates, then POST /v1/certificates
+  # failed with 409 Invalid Certificate, so the archive never started.
   rm -f "$SIGNING_DIR/identity.p12"
   create_dev_identity
-else
-  echo "Reusing cached Apple Development identity."
+  KEEP_SERIAL="$(norm_serial "$(p12_serial)")"
+  PRUNE_OUT="$(run_prune "$KEEP_SERIAL")"
+  IMPORT="$(prune_field "$PRUNE_OUT" import)"
+  MATCHED="$(prune_field "$PRUNE_OUT" matched)"
+  REVOKED="$(prune_field "$PRUNE_OUT" revoked)"
+  echo "Prune of Created via API development certificates: revoked=${REVOKED:-?} matched=${MATCHED:-?}"
+  if [[ "$IMPORT" != "yes" ]]; then
+    echo "The development certificate just issued is not reusable (matched=${MATCHED:-?})." >&2
+    exit 1
+  fi
 fi
 
 KEYCHAIN_PW="$("$OPENSSL" rand -hex 16)"
