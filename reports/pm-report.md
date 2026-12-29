@@ -1,3 +1,15 @@
+# Peakly PM Report v255 — 2026-12-29 (LAUNCH DAY +72, App Review T+16, VPS Day 140)
+
+> **v255 delta (Dec 29):** no state change. origin/main `2a91617`: since v254 only DevOps and Content reports landed. Zero product commits. VPS and live site unverified (sandbox gets 403 from peakly-api.duckdns.org, an egress block, not an outage).
+> **Shipped since last report:** nothing.
+> **Blocked:** (1) one combined VPS deploy (10-file list in v254), (2) App Review reply on submission `468d466e` (use `docs/APP_REVIEW_NOTES_SHORT.txt`), (3) new TestFlight build, (4) Reddit/HN, gated on 1 and a fare fill-rate measurement. All four are Jack-only.
+> **Decisions (unchanged):** SHIP the combined VPS deploy plus `_wxCache` disk persistence; SHIP the App Review reply; DEFER Reddit/HN until deploy and fill rate above 60% of ski cards; CUT the estimate fallback and any new fare-fallback layer.
+> **Top 3:** 1) VPS deploy, then watch `pm2 monit` for an hour; 2) App Review reply and TestFlight build; 3) measure fill rate per origin.
+> **Rejected this week:** new features and more origins while the server is 10 files behind main.
+> **Risk nobody is discussing:** the first deploy is also the first load test of the warm job on a 1GB droplet. Deploy, watch memory, and only then post.
+
+---
+
 # Peakly PM Report v254 — 2026-12-28 (LAUNCH DAY +71, App Review T+15, VPS Day 139)
 
 > **Status: 🟡 AMBER (up from RED).** The nine-day product drought ended. Four PRs merged to main on 12-28 (#38, #39, #40, #42, plus #41). The Jack-only P0s are still open, and the server is now further behind than before.
