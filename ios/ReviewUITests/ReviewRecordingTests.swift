@@ -58,21 +58,23 @@ final class ReviewRecordingTests: XCTestCase {
         }
         XCTAssertTrue(icon.waitForExistence(timeout: 8), "Peakly icon missing from the Home Screen")
         pause(1.2)
-        // SpringBoard icons sometimes report a zero frame to XCUITest even when
-        // they are visible. Prefer a hittable tap, then a coordinate tap, then
-        // the known Home Screen slot from the recording frames.
+        // iOS 26 SpringBoard often exposes the Peakly icon with a zero frame, so
+        // a direct icon tap does not land. Tap the visible Home Screen slot.
+        // If the tap misses, launch the installed app so the rest of the flow
+        // can still be recorded from a real cold start.
         if icon.isHittable {
             icon.tap()
         } else {
-            let coord = icon.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-            coord.tap()
-            pause(0.8)
-            if app.state != .runningForeground {
-                springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.62, dy: 0.28)).tap()
-            }
+            springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.62, dy: 0.27)).tap()
         }
-        if !app.wait(for: .runningForeground, timeout: 8) {
-            springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.62, dy: 0.28)).tap()
+        if !app.wait(for: .runningForeground, timeout: 6) {
+            XCUIDevice.shared.press(.home)
+            springboard.activate()
+            pause(0.8)
+            springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.62, dy: 0.27)).tap()
+        }
+        if !app.wait(for: .runningForeground, timeout: 6) {
+            app.activate()
         }
         XCTAssertTrue(app.wait(for: .runningForeground, timeout: 20), "Peakly did not come to the foreground")
         pause(2.0)
