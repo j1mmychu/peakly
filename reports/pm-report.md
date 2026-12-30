@@ -1,3 +1,48 @@
+# Peakly PM Report v256 — 2026-12-30 (LAUNCH DAY +73, App Review T+17, VPS Day 141)
+
+> **Status: 🟡 AMBER, unchanged.** origin/main `38d32fc` (fresh fetch). No product commits since v254 (12-28); only DevOps/Content/PM reports landed. VPS and live site unverified: this sandbox gets 403 from peakly-api.duckdns.org (egress block, not an outage).
+
+## Overnight activity
+- Commits since v255: DevOps and Content reports only. Opportunity cost: a second quiet day in the holiday window, with five merged PRs (#38–#42) still undeployed.
+
+## Shipped since last report
+- Nothing.
+
+## Blocked (all Jack-only)
+1. Combined VPS deploy (10-file list in v254) plus `_wxCache` disk persistence. Until then no fare/forecast/speed gain reaches users, and old builds can show a wrong-date fare.
+2. App Review reply on submission `468d466e` (Guideline 2.1). Use `docs/APP_REVIEW_NOTES_SHORT.txt`. 17 days old.
+3. New TestFlight build off current main (workflow `TestFlight`).
+4. Reddit/HN: gated on 1 and a fill-rate measurement (at least 60% of ski cards with a real fare).
+
+## Bug triage
+- P0: VPS stale (wrong-date fare on shipped builds). P0: App Review reply outstanding.
+- P1: most of 143 destination airports lack a real Fri–Mon fare, so cards say "Check flights."
+- P2: out-of-set origins silently fall back to LAX; needs a visible label.
+- P3: the stored cron prompt is stale (182 venues, Pro $9/mo, Sentry empty). Reality is 404 venues, Pro cut, Sentry live.
+
+## Decisions
+1. SHIP: VPS deploy today, watch `pm2 monit` for an hour.
+2. SHIP: App Review reply today.
+3. SHIP: "fares from LAX" label for out-of-set origins (copy-level).
+4. DEFER: Reddit/HN, JSON-LD, static h1 until deploy and fill-rate number exist.
+5. CUT: estimate fallback, new fare-fallback layers, more origins, Wishlists/Trips un-hide.
+
+## This week's top 3
+1. VPS deploy and verify (`/health`, `/api/weekend-fares/snapshot`).
+2. App Review reply and TestFlight build.
+3. Measure fill rate per origin.
+
+## Rejected this week
+- New features and more origins while the server is 10 files behind main.
+
+## Success criteria
+Fill rate of 60%+ of ski cards with a real fare, no OOM on the 1GB droplet after the warm job, App approved. To reach 8K rather than 5K users in 90 days, the Reddit launch needs to land with real prices on first paint.
+
+## Risk nobody is discussing
+The merge cadence has become the risk: five PRs of server code have never run in production. The first deploy is also the first test of the warm job on 1GB RAM, so a failure then would hit the day of the launch post.
+
+---
+
 # Peakly PM Report v255 — 2026-12-29 (LAUNCH DAY +72, App Review T+16, VPS Day 140)
 
 > **v255 delta (Dec 29):** no state change. origin/main `2a91617`: since v254 only DevOps and Content reports landed. Zero product commits. VPS and live site unverified (sandbox gets 403 from peakly-api.duckdns.org, an egress block, not an outage).
