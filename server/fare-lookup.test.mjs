@@ -196,6 +196,38 @@ test('a batch returns hits and empty misses without waiting on a hung route', as
   assert.equal(out.body.results.SEA.data.SEA.price, undefined);
 });
 
+test('undated lookup stays empty on purpose', async () => {
+  const { svc, calls } = service({ matrixEntries: [exactEntry(442)] });
+  const out = await svc.lookupFare('LAX', 'SEA');
+  assert.equal(out.body.mode, 'undated');
+  assert.deepEqual(out.body.data, { SEA: {} });
+  assert.equal(calls.calendar, 0);
+  assert.equal(calls.matrix, 0);
+});
+
+test('a timeout refresh keeps the last trustworthy fare', async () => {
+  let clock = 2_000_000;
+  let hang = false;
+  const { svc } = service({
+    now: () => clock,
+    fetchCalendar: async () => {
+      if (hang) return new Promise(() => {});
+      return [exactEntry(473)];
+    },
+    fetchMatrix: async () => [],
+    upstreamMs: 40,
+  });
+  const first = await svc.lookupFare('JFK', 'DEN', DEPART, RET);
+  assert.equal(first.body.data.DEN['2026-12'].price, 473);
+  clock += 31 * 60 * 1000;
+  hang = true;
+  const stale = await svc.lookupFare('JFK', 'DEN', DEPART, RET);
+  assert.equal(stale.body.data.DEN['2026-12'].price, 473);
+  await new Promise(r => setTimeout(r, 80));
+  const again = await svc.lookupFare('JFK', 'DEN', DEPART, RET);
+  assert.equal(again.body.data.DEN['2026-12'].price, 473);
+});
+
 test('a stale hit is returned immediately while the refresh runs', async () => {
   let clock = 1_000_000;
   let calendarCalls = 0;

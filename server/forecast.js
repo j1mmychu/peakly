@@ -1,5 +1,7 @@
 'use strict';
 
+require('./log').install();
+
 // Open-Meteo forecasts for every ski and beach venue. No API key.
 // Resort reports and SNOTEL stay in snow.js. This layer is the model:
 // 7-day snowfall, modeled depth, and recent snow for mountains; weather,
@@ -131,7 +133,7 @@ async function omMulti(base, venues, query) {
         return;
       } catch (e) {
         lastErr = e;
-        const limited = /429|limit/i.test(e.message);
+        const limited = /429|limit|504|timeout/i.test(e.message);
         const wait = limited ? 20000 * (attempt + 1) : 800 * (attempt + 1);
         if (attempt < 3) await sleep(wait);
       }
@@ -145,9 +147,9 @@ async function omMulti(base, venues, query) {
     }
     console.error(`[forecast] chunk of ${slice.length} failed: ${lastErr && lastErr.message}`);
   }
-  const CHUNK = 50;
+  const CHUNK = 40;
   for (let i = 0; i < venues.length; i += CHUNK) {
-    if (i > 0) await sleep(400);
+    if (i > 0) await sleep(900);
     await one(venues.slice(i, i + CHUNK));
   }
   return out;
@@ -385,7 +387,7 @@ async function refresh() {
     return snapshot();
   })().catch(e => {
     _error = e.message;
-    console.error('[forecast] refresh failed:', e.message);
+    console.error('[forecast] refresh failed, keeping last good:', e.message);
     throw e;
   }).finally(() => { _refreshing = null; });
   return _refreshing;
@@ -452,7 +454,9 @@ function snapshot() {
 function start() {
   loadDisk();
   const age = _fetchedAt ? Date.now() - new Date(_fetchedAt).getTime() : Infinity;
-  if (age > REFRESH_MS) refresh().catch(() => {});
+  // Serve the disk bundle immediately. Delay the first refresh a few seconds
+  // so listen() is not competing with a 400-venue Open-Meteo pull.
+  if (age > REFRESH_MS) setTimeout(() => { refresh().catch(() => {}); }, 4000);
   setInterval(() => { refresh().catch(() => {}); }, REFRESH_MS);
 }
 

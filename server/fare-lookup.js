@@ -58,7 +58,7 @@ function createFareService(opts) {
   // A timeout is "we could not check", not "there is no fare". Short TTL so
   // the next open can try again without hammering a sick upstream.
   const timeoutTtlMs = opts.timeoutTtlMs != null ? opts.timeoutTtlMs : 60 * 1000;
-  const maxAgeMs = opts.maxAgeMs != null ? opts.maxAgeMs : 24 * 60 * 60 * 1000;
+  const maxAgeMs = opts.maxAgeMs != null ? opts.maxAgeMs : 6 * 60 * 60 * 1000;
   const batchConcurrency = opts.batchConcurrency || 6;
   const batchDeadlineMs = opts.batchDeadlineMs || 3800;
   const cacheFile = opts.cacheFile || null;
@@ -102,7 +102,27 @@ function createFareService(opts) {
       cache.delete(key);
       return null;
     }
-    return { body: hit.body, stale: age >= hit.ttl, kind: hit.kind || 'ok' };
+    return { body: stampBody(hit.body, hit.ts), stale: age >= hit.ttl, kind: hit.kind || 'ok', ts: hit.ts };
+  }
+
+  function stampBody(body, ts) {
+    if (!body || typeof body !== 'object') return body;
+    const fetched = new Date(ts || now()).toISOString();
+    const data = body.data && typeof body.data === 'object' ? { ...body.data } : body.data;
+    if (data) {
+      for (const dest of Object.keys(data)) {
+        const months = data[dest];
+        if (!months || typeof months !== 'object') continue;
+        const nextMonths = {};
+        for (const [month, row] of Object.entries(months)) {
+          nextMonths[month] = row && typeof row === 'object' && row.price > 0
+            ? { ...row, fetched_at: row.fetched_at || fetched }
+            : row;
+        }
+        data[dest] = nextMonths;
+      }
+    }
+    return { ...body, data, fetched_at: body.fetched_at || fetched };
   }
 
   function cacheSet(key, body, kind) {
@@ -155,7 +175,7 @@ function createFareService(opts) {
     if (!depart_date || !return_date) {
       const body = emptyBody(destination, depart_date, return_date, true);
       cacheSet(fareKey, body, 'miss');
-      return { status: 200, body, cache: 'miss' };
+      return { status: 200, body: stampBody(body, now()), cache: 'miss' };
     }
 
     const month = depart_date.slice(0, 7);
@@ -183,11 +203,18 @@ function createFareService(opts) {
     }
 
     if (!exact) {
+      // A timeout is "we could not check". Keep the last trustworthy hit
+      // until max age instead of flipping a $473 card to empty on the next
+      // request. A confirmed miss still clears the fare.
+      const prev = cache.get(fareKey);
+      if (timedOut && prev && prev.kind === 'hit' && prev.body && (now() - prev.ts) <= maxAgeMs) {
+        return { status: 200, body: stampBody(prev.body, prev.ts), cache: 'timeout' };
+      }
       // Both sources answered and neither had this exact round trip.
       // A timeout is not that answer — don't pin it for the long miss TTL.
       const body = emptyBody(destination, depart_date, return_date, !timedOut);
       cacheSet(fareKey, body, timedOut ? 'timeout' : 'miss');
-      return { status: 200, body, cache: timedOut ? 'timeout' : 'miss' };
+      return { status: 200, body: stampBody(body, now()), cache: timedOut ? 'timeout' : 'miss' };
     }
 
     const dateKey = depart_date.slice(0, 7);
@@ -206,7 +233,7 @@ function createFareService(opts) {
       settled: true,
     };
     cacheSet(fareKey, body, 'hit');
-    return { status: 200, body, cache: 'miss' };
+    return { status: 200, body: stampBody(body, now()), cache: 'miss' };
   }
 
   async function lookupBatch({ origin, destinations, depart_date, return_date }) {

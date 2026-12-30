@@ -1,5 +1,7 @@
 'use strict';
 
+require('./log').install();
+
 // Resort snow reports for the proxy.
 //
 // Two keyless sources, both checked live on 2026-12-14:
@@ -162,13 +164,28 @@ function powderReport(resort) {
   };
 }
 
+function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+
 async function getJson(url) {
-  const r = await fetch(url, {
-    headers: { 'User-Agent': UA, Accept: 'application/json' },
-    signal: AbortSignal.timeout(30000),
-  });
-  if (!r.ok) throw new Error(`${r.status} ${url}`);
-  return r.json();
+  let lastErr = null;
+  for (let attempt = 0; attempt < 4; attempt++) {
+    try {
+      const r = await fetch(url, {
+        headers: { 'User-Agent': UA, Accept: 'application/json' },
+        signal: AbortSignal.timeout(30000),
+      });
+      if (r.status === 429 || r.status === 403 || r.status === 504 || r.status >= 500) {
+        throw new Error(`${r.status} ${url}`);
+      }
+      if (!r.ok) throw new Error(`${r.status} ${url}`);
+      return r.json();
+    } catch (e) {
+      lastErr = e;
+      const limited = /429|403|504|timeout|AbortError/i.test(e.message || e.name || '');
+      if (attempt < 3) await sleep(limited ? 4000 * (attempt + 1) : 1000 * (attempt + 1));
+    }
+  }
+  throw lastErr;
 }
 
 function readJson(file) {
@@ -280,7 +297,9 @@ async function refresh() {
     return snapshot();
   })().catch(e => {
     _error = e.message;
-    console.error('[snow] refresh failed:', e.message);
+    // Keep the last good reports. A timeout or 403 must not blank the
+    // mountain cards that already had a base depth.
+    console.error('[snow] refresh failed, keeping last good:', e.message);
     throw e;
   }).finally(() => { _refreshing = null; });
   return _refreshing;
@@ -307,7 +326,10 @@ function snapshot() {
 function start() {
   loadDisk();
   const age = _fetchedAt ? Date.now() - new Date(_fetchedAt).getTime() : Infinity;
-  if (age > REFRESH_MS) refresh().catch(() => {});
+  // Disk cache paints immediately. The first network refresh waits so it
+  // does not collide with the forecast job on boot.
+  const delay = _fetchedAt ? 3 * 60 * 1000 : 90 * 1000;
+  if (age > REFRESH_MS) setTimeout(() => { refresh().catch(() => {}); }, delay);
   setInterval(() => { refresh().catch(() => {}); }, REFRESH_MS);
 }
 

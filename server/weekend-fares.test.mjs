@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { pickInWindow, venueAirports, cacheSnapshot, lookupWindowFares, rememberFare, markMisses, windowPairs } from './weekend-fares.js';
+import { pickInWindow, venueAirports, cacheSnapshot, lookupWindowFares, rememberFare, markMisses, windowPairs, getCachedExactFare, CACHE_MAX_AGE_MS, _setFetchedAtForTest } from './weekend-fares.js';
 
 const start = '2026-12-18';
 const end = '2026-12-21';
@@ -151,6 +151,44 @@ test('a confirmed warm miss does not start another seller search', async () => {
   });
   assert.equal(calls, 0);
   assert.equal(results.ASE, undefined);
+});
+
+test('snapshot fares carry fetched_at and drop after the max age', () => {
+  const start = '2099-03-06';
+  const end = '2099-03-09';
+  rememberFare('JFK', 'DEN', start, end, {
+    price: 473,
+    depart_date: start,
+    return_date: end,
+    book_url: 'https://whentofly.io/book/den',
+    source: 'seller',
+  });
+  const fresh = cacheSnapshot('JFK', start, end);
+  assert.equal(fresh.results.DEN.price, 473);
+  assert.match(fresh.results.DEN.fetched_at, /^\d{4}-\d{2}-\d{2}T/);
+  assert.equal(getCachedExactFare('JFK', 'DEN', start, end).price, 473);
+  _setFetchedAtForTest('JFK', 'DEN', start, end, Date.now() - CACHE_MAX_AGE_MS - 1000);
+  const expired = cacheSnapshot('JFK', start, end);
+  assert.equal(expired.results.DEN, undefined);
+  assert.equal(getCachedExactFare('JFK', 'DEN', start, end), null);
+});
+
+test('a warm pass retries a confirmed miss', async () => {
+  const start = '2099-04-03';
+  const end = '2099-04-06';
+  markMisses('LAX', ['ASE'], start, end);
+  let calls = 0;
+  const results = await lookupWindowFares({
+    origin: 'LAX', destinations: ['ASE'], start, end,
+    concurrency: 1, deadlineMs: 500, timeoutMs: 400, ignoreMisses: true, waitFull: true,
+    fetchJson: async () => {
+      calls += 1;
+      return sellerRow('ASE', 388, start, end);
+    },
+  });
+  assert.equal(calls, 1);
+  assert.equal(results.ASE.price, 388);
+  assert.match(results.ASE.fetched_at, /^\d{4}-\d{2}-\d{2}T/);
 });
 
 test('calendar fares fill a seller miss without inventing a booking host', () => {

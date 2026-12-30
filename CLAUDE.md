@@ -157,6 +157,10 @@ This is not hypothetical. On **2026-07-24** a session ran against a clone frozen
 
 **Corollary:** the Cowork sandbox has **no network egress for git**. If `git fetch` fails there, say so out loud and treat all repo state as unverified — do not fall back to the stale ref and call it current.
 
+## Current State (2026-12-30 — fare source of truth, 6h max age)
+
+Weekend fares older than 6 hours are dropped (Check flights) instead of painted for a day. `/api/flights`, `/api/flights/batch`, and `/api/weekend-fares` share the weekend cache for matching dates and return `fetched_at`. Undated `/api/flights` stays empty on purpose. `/api/flights/latest` is retired (HTTP 410); the app never called it. Warm retries confirmed misses. Weather/snow keep last good data on 429/timeout. Server logs are timestamped. Daily agent prompts must not file a VPS P0 when the sandbox cannot reach `/health`. VPS deploy still required for the proxy changes; TestFlight/Pages needed for the client max-age and `fetched_at` handling.
+
 ## Current State (2026-12-28 — four origins, fuller fare warm)
 
 Departure airports are LAX, SFO, NYC/JFK, and Boston only. A saved origin outside that set falls back to LAX; EWR/LGA/NYC map to JFK. Fare pre-warm now waits for every destination (the old 700ms cap fired as soon as one cached fare existed), then fills remaining routes from the Travelpayouts calendar, and only then records a confirmed miss. `/api/flights/latest` was dying on Travelpayouts' plain-text `404 page not found` (`JSON.parse` error at position 4); it now calls `/aviasales/v3/get_latest_prices` and gunzips upstream bodies. Most of the 143 destination airports still have no real Fri–Mon fare in either cache — those stay Check flights. Deploy: VPS (`proxy.js`, `weekend-fares.js`, `seller-fare.js`, `upstream-json.js`, `fare-lookup.js`) + GitHub Pages + TestFlight.

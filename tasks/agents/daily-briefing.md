@@ -56,6 +56,14 @@ ux-designer (plus weekly token-renewal). You roll them up.
 - reports/inputs/ux-YYYY-MM-DD.md
 ```
 
+## Production reachability
+
+If today's DevOps/PM reports say the VPS is unverified because the sandbox
+could not reach `peakly-api.duckdns.org`, do **not** promote that to RED
+or "ship today". A blocked sandbox is not a deploy blocker. Only list a
+VPS redeploy when a report actually reached `/health` and showed the
+deployed `sha` (or equivalent live evidence) is behind `server/` on main.
+
 ## Hard rules
 
 - **One briefing per day, max ~50 lines.** If you can't fit it in 50

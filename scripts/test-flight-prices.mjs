@@ -40,12 +40,13 @@ vm.createContext(sandbox);
 vm.runInContext([
   'const TP_MARKER = "710303";',
   'const FLIGHT_CACHE_TTL = 15 * 60 * 1000;',
-  'const FLIGHT_CACHE_MAX_AGE = 24 * 60 * 60 * 1000;',
+  'const FLIGHT_CACHE_MAX_AGE = 6 * 60 * 60 * 1000;',
   extractFunction('localISODate'),
   extractFunction('addDaysISO'),
   extractFunction('fareNights'),
   extractFunction('isoDay'),
   extractFunction('fareMatchesWindow'),
+  extractFunction('fareFetchedAt'),
   extractFunction('confirmedFare'),
   extractFunction('fareInsideWindow'),
   extractFunction('pickWindowFare'),
@@ -58,7 +59,7 @@ vm.runInContext([
   extractFunction('_flightCacheKey'),
   extractFunction('_flightCacheRead'),
   extractFunction('_flightCacheSet'),
-  'const WEEKEND_FARE_MAX_AGE = 24 * 60 * 60 * 1000;',
+  'const WEEKEND_FARE_MAX_AGE = 6 * 60 * 60 * 1000;',
   extractFunction('_flightCacheSetMiss'),
   extractFunction('flightDeadline'),
   extractFunction('getFlightDate'),
@@ -262,6 +263,18 @@ test('a fare from this morning still paints after the 30-minute refresh window',
   const hit = sandbox._flightCacheRead('LAX', 'SEA', '2026-12-18', '2026-12-21');
   assert.equal(hit.data.price, 442);
   assert.equal(hit.fresh, false);
+});
+
+test('a fare older than 6 hours is not painted', () => {
+  store.clear();
+  const fare = {
+    price: 473, departDate: '2026-12-18', returnDate: '2026-12-21', exact: true,
+  };
+  sandbox._flightCacheSet('JFK', 'DEN', fare, '2026-12-18', '2026-12-21');
+  const raw = JSON.parse(store.get('peakly_flights_JFK_DEN_2026-12-18_2026-12-21'));
+  raw.ts = Date.now() - (7 * 60 * 60 * 1000);
+  store.set('peakly_flights_JFK_DEN_2026-12-18_2026-12-21', JSON.stringify(raw));
+  assert.equal(sandbox._flightCacheRead('JFK', 'DEN', '2026-12-18', '2026-12-21'), null);
 });
 
 test('a hung fetch settles on the client deadline', async () => {
