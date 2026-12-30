@@ -1,64 +1,55 @@
-# Peakly ⛰️
+# Peakly
 
-**Find ski & beach spots when this weekend's forecast and cheap flights align.**
+Find the ski or beach spot worth flying to **this weekend**. Peakly scores the
+Fri–Mon window from live forecasts and shows a flight price only when that
+price is a real round trip the booking link will open.
 
-A mobile-first weekend-spontaneity app for the Fri–Mon window. We score conditions across the next 7 days only — that's the forecast horizon we can honestly back — and cross-reference real-time flight deals so you know when conditions and price actually line up.
+- **Live:** https://j1mmychu.github.io/peakly/
+- **API:** https://peakly-api.duckdns.org
+- **Categories:** Skiing and Beach
 
-## Live Demo
+## What it does
 
-Deployed via GitHub Pages: `https://YOUR_USERNAME.github.io/peakly`
+- Weekend Score: best 2 consecutive days inside Fri–Mon, with a confidence flag
+- Live Open-Meteo forecasts for the catalog
+- Round-trip fares from LAX, SFO, JFK, and Boston
+- Check flights when no current in-window fare exists — no estimate prices
+- Local-first saves, optional Supabase sync
 
-## Features
+## Architecture
 
-- 🌍 **235+ venues** — skiing, surfing, hiking, kayaking, diving, beach
-- 🌤️ **Live 7-day forecasts** — real weather via Open-Meteo API (free, no key needed)
-- ✈️ **Flight deals** — estimated prices with Google Flights deep-links
-- 🔔 **Smart alerts** — get notified when your spot fires
-- 🗺️ **Interactive world map** — zoom, pan, filter by sport
-- ✨ **AI Vibe Search** — describe your dream trip, get matched venues
-- 📅 **Best months heatmap** — 12-month visual calendar per venue
-- 💡 **Insider tips** — curated local knowledge per category
-- 📱 **Mobile-first** — tap states, swipe gestures, bottom nav
+| Piece | Where |
+|-------|--------|
+| App | Single-file React SPA in `app.jsx` |
+| Dev | Open `index.html`; Babel Standalone transpiles JSX in the browser |
+| Production web | `scripts/build-web.mjs` → `dist/` on GitHub Pages |
+| Flight / weather proxy | `server/` on the DigitalOcean VPS (`peakly-proxy`) |
+| iOS | Capacitor wrapper in `ios/` |
 
-## Tech
+The Travelpayouts token lives only on the VPS. See `server/README.md`.
 
-Single-file React app — no build step, no framework, no backend.
-Runs in any browser via Babel CDN transform.
-
-- React 18 (UMD)
-- D3 v7 + TopoJSON (SVG world map)
-- Open-Meteo API (weather + marine)
-
-## Editing
-
-The entire app lives in **`app.jsx`**. Edit it directly on GitHub or clone and open in any editor.
-
-To suggest changes via Claude (iOS or web): paste the raw GitHub URL of `app.jsx` and describe what you want changed.
-
-## Setup (push to GitHub in 60 seconds)
+## Local development
 
 ```bash
-# 1. Clone / init
-git init
-git add .
-git commit -m "Initial Peakly commit"
+# static app
+python3 -m http.server 8000
 
-# 2. Create repo on github.com, then:
-git remote add origin https://github.com/YOUR_USERNAME/peakly.git
-git branch -M main
-git push -u origin main
-
-# 3. Enable GitHub Pages
-# GitHub → repo Settings → Pages → Source: Deploy from branch → main → / (root) → Save
+# proxy (needs TRAVELPAYOUTS_TOKEN)
+cd server && TRAVELPAYOUTS_TOKEN=... node proxy.js
 ```
 
-Your app will be live at `https://YOUR_USERNAME.github.io/peakly` in ~60 seconds.
+```bash
+npm test
+```
 
-## Roadmap
+## Deploy
 
-- [ ] Travelpayouts affiliate flight prices (real-time)
-- [ ] Hotel affiliate links (Booking.com)
-- [ ] Gear affiliate section per venue (REI, Patagonia)
-- [ ] Trip insurance CTA (World Nomads)
-- [ ] Peakly Pro subscription tier
-- [ ] Push notifications for alerts
+- Web: push to `main`. `.github/workflows/deploy.yml` builds and publishes Pages.
+- VPS: copy `server/` files to `/opt/peakly-proxy` and `pm2 restart peakly-proxy`. Details in `server/README.md`.
+- iOS: TestFlight workflow; do not submit from this README.
+
+## Docs
+
+- `CLAUDE.md` — current engineering state
+- `CHANGELOG.md` — shipped history
+- `server/README.md` — proxy routes and VPS deploy

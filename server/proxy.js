@@ -1,5 +1,7 @@
 'use strict';
 
+require('./log').install();
+
 const express = require('express');
 const https = require('https');
 const fs = require('fs');
@@ -11,7 +13,7 @@ const snow = require('./snow');
 const forecast = require('./forecast');
 const { selectExactFare } = require('./fare-policy');
 const { createFareService } = require('./fare-lookup');
-const { lookupWindowFares, venueAirports, cacheSnapshot, rememberFare, markMisses, windowPairs, prioritizeAirports, WARM_ORIGINS } = require('./weekend-fares');
+const { lookupWindowFares, venueAirports, cacheSnapshot, rememberFare, markMisses, windowPairs, getCachedExactFare, prioritizeAirports, WARM_ORIGINS } = require('./weekend-fares');
 const { fetchExactSellerFare } = require('./seller-fare');
 const fareBudget = require('./fare-budget');
 const { parseJsonBuffer } = require('./upstream-json');
@@ -243,12 +245,77 @@ const fareService = createFareService({
   cacheFile: process.env.FARE_CACHE_PATH || path.join(__dirname, 'fare-cache.json'),
 });
 
+function weekendFareBody(destination, fare) {
+  const dateKey = String(fare.depart_date || '').slice(0, 7);
+  return {
+    success: true,
+    data: { [destination]: { [dateKey]: {
+      price: fare.price,
+      depart_date: fare.depart_date,
+      return_date: fare.return_date,
+      found_at: fare.fetched_at || null,
+      fetched_at: fare.fetched_at || null,
+      exact: true,
+      book_url: fare.book_url || null,
+    } } },
+    mode: 'specific',
+    source: fare.source || 'weekend-cache',
+    settled: true,
+    fetched_at: fare.fetched_at || null,
+  };
+}
+
+function rowFromFareBody(body, destination, depart_date) {
+  const month = String(depart_date || '').slice(0, 7);
+  return body && body.data && body.data[destination] ? body.data[destination][month] : null;
+}
+
+// Weekend cache is the source of truth for Fri–Mon cards. Dated /api/flights
+// must quote that same fare when the dates match, or the detail sheet and
+// the card disagree (JFK→DEN $473 on one route, empty on the other).
+function unifyDatedFare(origin, destination, depart_date, return_date, out) {
+  const dest = String(destination || '').toUpperCase();
+  const from = String(origin || '').toUpperCase();
+  if (!depart_date || !return_date || !out || !out.body) return out;
+  const weekend = getCachedExactFare(from, dest, depart_date, return_date);
+  const row = rowFromFareBody(out.body, dest, depart_date);
+  const lookupPrice = row && row.price > 0 && row.exact === true ? row : null;
+  if (lookupPrice) {
+    rememberFare(from, dest, depart_date, return_date, {
+      price: lookupPrice.price,
+      depart_date: lookupPrice.depart_date,
+      return_date: lookupPrice.return_date,
+      book_url: lookupPrice.book_url || (weekend && weekend.book_url) || null,
+      source: out.body.source || 'calendar',
+    });
+  }
+  const pick = (() => {
+    if (weekend && lookupPrice) {
+      if (weekend.book_url && !lookupPrice.book_url) return weekend;
+      if (lookupPrice.book_url && !weekend.book_url) return lookupPrice;
+      return weekend.price <= lookupPrice.price ? weekend : lookupPrice;
+    }
+    return weekend || lookupPrice;
+  })();
+  if (!pick) return out;
+  const body = weekendFareBody(dest, {
+    price: pick.price,
+    depart_date: pick.depart_date,
+    return_date: pick.return_date,
+    book_url: pick.book_url || null,
+    source: pick.source || out.body.source,
+    fetched_at: pick.fetched_at || out.body.fetched_at || null,
+  });
+  return { status: 200, body, cache: out.cache || (weekend ? 'hit' : 'miss') };
+}
+
 app.get('/api/flights', async (req, res) => {
   const { origin, destination, depart_date, return_date } = req.query;
   try {
     const out = await fareService.lookupFare(origin, destination, depart_date, return_date);
-    res.setHeader('x-peakly-cache', out.cache || 'miss');
-    return res.status(out.status || 200).json(out.body);
+    const unified = unifyDatedFare(origin, destination, depart_date, return_date, out);
+    res.setHeader('x-peakly-cache', unified.cache || 'miss');
+    return res.status(unified.status || 200).json(unified.body);
   } catch (err) {
     console.error('[/api/flights] error:', err.message);
     return res.status(500).json({ success: false, error: err.message });
@@ -283,12 +350,25 @@ app.post('/api/weekend-fares', async (req, res) => {
 
 app.post('/api/flights/batch', async (req, res) => {
   try {
+    const origin = req.body?.origin;
+    const depart_date = req.body?.depart_date || '';
+    const return_date = req.body?.return_date || '';
     const out = await fareService.lookupBatch({
-      origin: req.body?.origin,
+      origin,
       destinations: req.body?.destinations,
-      depart_date: req.body?.depart_date || '',
-      return_date: req.body?.return_date || '',
+      depart_date,
+      return_date,
     });
+    if (out.body && out.body.results && depart_date && return_date) {
+      for (const dest of Object.keys(out.body.results)) {
+        const unified = unifyDatedFare(origin, dest, depart_date, return_date, {
+          status: 200,
+          body: out.body.results[dest],
+          cache: 'miss',
+        });
+        out.body.results[dest] = unified.body;
+      }
+    }
     return res.status(out.status || 200).json(out.body);
   } catch (err) {
     console.error('[/api/flights/batch] error:', err.message);
@@ -350,74 +430,15 @@ app.post('/api/auth/otp', async (req, res) => {
 });
 
 // ─── GET /api/flights/latest ──────────────────────────────────────────────────
-// Calls Travelpayouts v1/prices/latest
-// Query params: origin (IATA), destination (IATA), period_type (month|year), one_way (bool)
-// Response: { success, data: { [destination]: { [YYYY-MM]: { price } } }, found_at }
-app.get('/api/flights/latest', async (req, res) => {
-  const {
-    origin,
-    destination,
-    period_type = 'month',
-    one_way = 'true',
-  } = req.query;
-
-  if (!IATA_RE.test(origin || '') || !IATA_RE.test(destination || '')) {
-    return res.status(400).json({ success: false, error: 'origin and destination must be 3-letter IATA codes' });
-  }
-  if (!['month', 'year'].includes(period_type)) {
-    return res.status(400).json({ success: false, error: 'period_type must be month or year' });
-  }
-
-  // v1/prices/latest now 404s with the plain text "404 page not found".
-  // The current cache endpoint is /aviasales/v3/get_latest_prices.
-  const url = `https://api.travelpayouts.com/aviasales/v3/get_latest_prices`
-    + `?origin=${encodeURIComponent(origin)}`
-    + `&destination=${encodeURIComponent(destination)}`
-    + `&period_type=${encodeURIComponent(period_type)}`
-    + `&one_way=${encodeURIComponent(one_way)}`
-    + `&currency=usd`
-    + `&token=${TOKEN}`;
-
-  try {
-    const { status, json } = await fetchJson(url);
-
-    if (status === 429) {
-      return res.status(429).json({ success: false, error: 'Rate limited by upstream' });
-    }
-    if (status >= 500) {
-      return res.status(502).json({ success: false, error: 'Upstream server error' });
-    }
-    if (!json || !json.success) {
-      return res.status(502).json({ success: false, error: 'Upstream returned failure', upstream: json });
-    }
-
-    // Reshape: array → { [destination]: { [YYYY-MM]: { price } } }
-    const prices = Array.isArray(json.data) ? json.data : [];
-    const byMonth = {};
-    for (const entry of prices) {
-      if (typeof entry.price !== 'number' || entry.price <= 0) continue;
-      const depart = entry.depart_date || entry.departure_at || '';
-      const dateKey = String(depart).slice(0, 7); // YYYY-MM
-      if (!dateKey) continue;
-      if (!byMonth[dateKey] || entry.price < byMonth[dateKey].price) {
-        byMonth[dateKey] = {
-          price: entry.price,
-          depart_date: String(depart).slice(0, 10),
-          number_of_changes: entry.number_of_changes,
-          found_at: entry.found_at || null,
-        };
-      }
-    }
-
-    return res.json({
-      success: true,
-      data: { [destination]: byMonth },
-      found_at: new Date().toISOString(),
-    });
-  } catch (err) {
-    console.error('[/api/flights/latest] error:', err.message);
-    return res.status(500).json({ success: false, error: err.message });
-  }
+// Retired. The app never called this route. Month-latest prices are not a
+// bookable weekend fare, and the upstream path kept filling the error log
+// with JSON parse failures when Travelpayouts answered in plain text.
+app.get('/api/flights/latest', (req, res) => {
+  return res.status(410).json({
+    success: false,
+    error: 'retired',
+    message: 'Use dated GET /api/flights or POST /api/weekend-fares. Month-latest prices are not a bookable weekend fare.',
+  });
 });
 
 // ─── Open-Meteo proxy with shared cache ──────────────────────────────────────
@@ -446,10 +467,11 @@ function _loadCacheFromDisk() {
   try {
     const raw = fs.readFileSync(WX_CACHE_FILE, 'utf8');
     const data = JSON.parse(raw);
-    const now = Date.now();
     let loaded = 0;
     for (const [k, v] of Object.entries(data)) {
-      if (v && v.ts && (now - v.ts) < WX_TTL_MS) { _wxCache.set(k, v); loaded++; }
+      // Keep expired rows too. A 429 on refresh should still serve the last
+      // good forecast instead of a 502 that sends every phone to Open-Meteo.
+      if (v && v.ts && v.data) { _wxCache.set(k, v); loaded++; }
     }
     console.log(`[wx-cache] loaded ${loaded} warm entries from disk`);
   } catch (e) { if (e.code !== 'ENOENT') console.error('[wx-cache] load failed:', e.message); }
@@ -458,10 +480,10 @@ _loadCacheFromDisk();
 
 const COORD_RE = /^-?\d{1,3}(\.\d+)?$/;
 
-function _wxCacheGet(key) {
+function _wxCacheGet(key, opts) {
   const entry = _wxCache.get(key);
   if (!entry) return null;
-  if (Date.now() - entry.ts > WX_TTL_MS) { _wxCache.delete(key); return null; }
+  if (Date.now() - entry.ts > WX_TTL_MS && !(opts && opts.allowStale)) return null;
   return entry.data;
 }
 function _wxCacheSet(key, data) {
@@ -532,8 +554,8 @@ async function _proxyWeather(req, res, kind) {
       let status, json;
       try {
         ({ status, json } = await fetchJson(url));
-        if (status === 429) {
-          await new Promise(r => setTimeout(r, 1200));
+        if (status === 429 || status >= 500) {
+          await new Promise(r => setTimeout(r, status === 429 ? 2500 : 1200));
           ({ status, json } = await fetchJson(url));
         }
       } finally {
@@ -553,6 +575,12 @@ async function _proxyWeather(req, res, kind) {
     res.setHeader('X-Peakly-Cache', 'miss');
     return res.json({ success: true, data, cached: false });
   } catch (err) {
+    const last = _wxCacheGet(cacheKey, { allowStale: true });
+    if (last) {
+      console.error(`[/api/${kind}] error, serving last good:`, err.message);
+      res.setHeader('X-Peakly-Cache', 'stale');
+      return res.json({ success: true, data: last, cached: true, stale: true });
+    }
     console.error(`[/api/${kind}] error:`, err.message);
     return res.status(502).json({ success: false, error: err.message });
   }
@@ -982,6 +1010,15 @@ app.post('/api/waitlist', (req, res) => {
   }
 });
 
+function deployedSha() {
+  if (process.env.PEAKLY_SHA) return String(process.env.PEAKLY_SHA).trim();
+  try {
+    return fs.readFileSync(path.join(__dirname, 'DEPLOYED_SHA'), 'utf8').trim() || null;
+  } catch {
+    return null;
+  }
+}
+
 // ─── Health check ─────────────────────────────────────────────────────────────
 app.get('/health', (req, res) => {
   const snowSnap = snow.snapshot();
@@ -989,6 +1026,9 @@ app.get('/health', (req, res) => {
   const mountains = forecast.mountainCoverage(snowSnap.reports);
   res.json({
     status: 'ok',
+    sha: deployedSha(),
+    started_at: new Date(Date.now() - process.uptime() * 1000).toISOString(),
+    fare_max_age_ms: require('./weekend-fares').CACHE_MAX_AGE_MS,
     uptime: process.uptime(),
     alerts: _alerts.size,
     wx_cache_size: _wxCache.size,
@@ -1127,13 +1167,10 @@ async function pollAlertsOnce() {
   if (polled) console.log(`[poll] checked ${polled} alerts, fired ${fired}`);
 }
 
-setInterval(() => {
-  pollAlertsOnce().catch(err => console.error('[poll] uncaught:', err.message));
-}, POLL_INTERVAL_MS);
-// First poll 60s after startup so a fresh deploy doesn't wait a full window.
-setTimeout(() => {
-  pollAlertsOnce().catch(err => console.error('[poll] startup uncaught:', err.message));
-}, 60 * 1000);
+// The live poller is checkAlerts above. This second loop keyed off record.lat,
+// which POST /api/alerts never stores, so it never fired a push — it only
+// added Open-Meteo load. Leave the helpers in place and do not schedule them.
+console.log('[poll] secondary lat-based poller is disabled');
 
 // ─── Start ────────────────────────────────────────────────────────────────────
 function upcomingFriMon(now = new Date()) {
@@ -1161,8 +1198,8 @@ app.get('/api/weekend-fares/snapshot', (req, res) => {
 
 app.listen(PORT, '127.0.0.1', () => {
   console.log(`[proxy] Peakly proxy listening on 127.0.0.1:${PORT}`);
-  snow.start();
   forecast.start();
+  snow.start();
   // Fill the fare cache before the first phone asks, for the two origins
   // the verification uses. A later request returns these instead of waiting
   // on a slow pass, and a miss never deletes them inside the 30-minute TTL.
@@ -1217,12 +1254,14 @@ app.listen(PORT, '127.0.0.1', () => {
     const base = {
       origin, start: window.start, end: window.end,
       concurrency: 4, deadlineMs: 180000, timeoutMs: 8000, waitFull: true,
+      ignoreMisses: true,
     };
     const first = await lookupWindowFares({ ...base, destinations: aps, sellers: false });
     const missing = aps.filter(ap => !first[ap]);
     // sellers=false already live-checks pairs the stored cache missed.
     // A second sellers=true pass would spend the daily budget on the same
     // empty routes. Calendar fill stays on Travelpayouts and does not count.
+    // ignoreMisses retries routes the previous 6-hour warm marked empty.
     const calendar = missing.length
       ? await fillCalendarFares(origin, missing, window)
       : { filled: 0, unsettled: new Set() };

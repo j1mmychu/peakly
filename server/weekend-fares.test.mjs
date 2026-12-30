@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import {
   pickInWindow, venueAirports, cacheSnapshot, lookupWindowFares, rememberFare, markMisses, windowPairs,
-  searchUrl, prioritizeAirports, BATCH_SIZE,
+  searchUrl, prioritizeAirports, BATCH_SIZE, getCachedExactFare, CACHE_MAX_AGE_MS, _setFetchedAtForTest,
 } from './weekend-fares.js';
 
 const require = createRequire(import.meta.url);
@@ -226,6 +226,75 @@ test('a confirmed warm miss does not start another seller search', async () => {
   });
   assert.equal(calls, 0);
   assert.equal(results.ASE, undefined);
+});
+
+test('snapshot fares carry fetched_at and drop after the max age', () => {
+  const start = '2099-03-06';
+  const end = '2099-03-09';
+  rememberFare('JFK', 'DEN', start, end, {
+    price: 473,
+    depart_date: start,
+    return_date: end,
+    book_url: 'https://whentofly.io/book/den',
+    source: 'seller',
+  });
+  const fresh = cacheSnapshot('JFK', start, end);
+  assert.equal(fresh.results.DEN.price, 473);
+  assert.match(fresh.results.DEN.fetched_at, /^\d{4}-\d{2}-\d{2}T/);
+  assert.equal(getCachedExactFare('JFK', 'DEN', start, end).price, 473);
+  _setFetchedAtForTest('JFK', 'DEN', start, end, Date.now() - CACHE_MAX_AGE_MS - 1000);
+  const expired = cacheSnapshot('JFK', start, end);
+  assert.equal(expired.results.DEN, undefined);
+  assert.equal(getCachedExactFare('JFK', 'DEN', start, end), null);
+});
+
+test('DEN and SLC hub fares carry fetched_at and obey the 6 hour max age', () => {
+  const start = '2099-05-01';
+  const end = '2099-05-04';
+  rememberFare('LAX', 'DEN', start, end, {
+    price: 267,
+    depart_date: start,
+    return_date: end,
+    book_url: 'https://whentofly.io/book/den-hub',
+    source: 'tp_v3',
+  });
+  rememberFare('LAX', 'SLC', start, end, {
+    price: 241,
+    depart_date: start,
+    return_date: end,
+    book_url: 'https://whentofly.io/book/slc-hub',
+    source: 'tp_v3',
+  });
+  const fresh = cacheSnapshot('LAX', start, end);
+  assert.equal(fresh.results.DEN.price, 267);
+  assert.equal(fresh.results.SLC.price, 241);
+  assert.match(fresh.results.DEN.fetched_at, /^\d{4}-\d{2}-\d{2}T/);
+  assert.match(fresh.results.SLC.fetched_at, /^\d{4}-\d{2}-\d{2}T/);
+  _setFetchedAtForTest('LAX', 'DEN', start, end, Date.now() - CACHE_MAX_AGE_MS - 1000);
+  _setFetchedAtForTest('LAX', 'SLC', start, end, Date.now() - CACHE_MAX_AGE_MS - 1000);
+  const expired = cacheSnapshot('LAX', start, end);
+  assert.equal(expired.results.DEN, undefined);
+  assert.equal(expired.results.SLC, undefined);
+});
+
+test('a warm pass retries a confirmed miss', async () => {
+  budget.resetForTests({ used: 0 });
+  const stamp = 120 + (Date.now() % 40);
+  const start = isoPlus(stamp);
+  const end = isoPlus(stamp + 3);
+  markMisses('LAX', ['ASE'], start, end);
+  let calls = 0;
+  const results = await lookupWindowFares({
+    origin: 'LAX', destinations: ['ASE'], start, end,
+    concurrency: 1, deadlineMs: 500, timeoutMs: 400, ignoreMisses: true, waitFull: true,
+    fetchJson: async () => {
+      calls += 1;
+      return sellerRow('ASE', 388, start, end);
+    },
+  });
+  assert.equal(calls, 1);
+  assert.equal(results.ASE.price, 388);
+  assert.match(results.ASE.fetched_at, /^\d{4}-\d{2}-\d{2}T/);
 });
 
 test('calendar fares fill a seller miss without inventing a booking host', () => {

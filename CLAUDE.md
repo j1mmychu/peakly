@@ -157,9 +157,9 @@ This is not hypothetical. On **2026-07-24** a session ran against a clone frozen
 
 **Corollary:** the Cowork sandbox has **no network egress for git**. If `git fetch` fails there, say so out loud and treat all repo state as unverified — do not fall back to the stale ref and call it current.
 
-## Current State (2026-12-30 — whentofly hub fares, 6h refresh, 400/day)
+## Current State (2026-12-30 — shared 6h fares, hubs, fetched_at)
 
-whentofly searches now send `outbound_arrive_by=23:00` and `ch=out-peakly`, including `server/seller-fare.js`. Lookups batch up to 8 destinations per call. Each route refreshes every 6 hours. Live checks are capped at 400 per UTC day and spent first on DEN/SLC and the in-season category. Small ski airports (ASE, EGE, GUC, HDN, MTJ, SAF → DEN; JAC, SUN, BZN → SLC) can show the hub fare labeled `to DEN`/`to SLC` plus drive time; the booking link opens the hub airport. Departure origins stay LAX, SFO, JFK, BOS. The catalog airport walker no longer quote-skips, so BZN and previously dropped beach airports are warmed. Deploy: VPS (`proxy.js`, `weekend-fares.js`, `seller-fare.js`, `fare-lookup.js`, `fare-budget.js`) + GitHub Pages + TestFlight for the hub-fare labels. Do not treat this as deployed until those copies land.
+whentofly searches send `outbound_arrive_by=23:00` and `ch=out-peakly`, batch up to 8 destinations, refresh every 6 hours, and stay inside a 400/day live-check budget. DEN/SLC hub fares can replace a missing or dearer small-airport fare. Weekend quotes older than 6 hours are dropped (Check flights). `/api/flights`, `/api/flights/batch`, and `/api/weekend-fares` share that cache and return `fetched_at`, including DEN/SLC hub rows. Undated `/api/flights` stays empty on purpose. `/api/flights/latest` is retired (HTTP 410). Warm retries confirmed misses without a second sellers=true pass. Weather/snow keep last good data on 429/timeout. Server logs are timestamped. Daily agent prompts must not file a VPS P0 when the sandbox cannot reach `/health`. Deploy: VPS (`proxy.js`, `weekend-fares.js`, `seller-fare.js`, `fare-lookup.js`, `fare-budget.js`, `log.js`) + GitHub Pages + TestFlight.
 
 ## Current State (2026-12-28 — four origins, fuller fare warm)
 

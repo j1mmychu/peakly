@@ -14,7 +14,7 @@ if (typeof Sentry !== "undefined" && Sentry.init) {
 
 // Build stamp — bump in lockstep with sw.js CACHE_NAME on each ship.
 // Rendered in Profile footer so "what version am I on?" takes 1 second.
-const PEAKLY_BUILD = "20261230a";
+const PEAKLY_BUILD = "20261230b";
 
 // ─── Cloud sync (Supabase) — lazy-loaded ──────────────────────────────────────
 // Sync is "configured" when both URL + anon key are set. The Supabase JS lib
@@ -5295,11 +5295,11 @@ _wxCacheCleanup();
 
 // ─── flight price cache (localStorage, 15-min TTL) ────────────────────────────
 const FLIGHT_CACHE_TTL = 15 * 60 * 1000; // fresh window — skip the network
-const FLIGHT_CACHE_MAX_AGE = 24 * 60 * 60 * 1000; // keep the row, then refresh
-// Paint a fare for a day. Refresh in the background after 6 hours, matching
-// the whentofly cache window and the proxy warm interval.
+const FLIGHT_CACHE_MAX_AGE = 6 * 60 * 60 * 1000; // drop quotes older than this
+// Paint a fare for up to 6 hours. Refresh after 6 hours, matching the
+// whentofly cache window and the proxy warm interval.
 const WEEKEND_FARE_TTL = 6 * 60 * 60 * 1000;
-const WEEKEND_FARE_MAX_AGE = 24 * 60 * 60 * 1000;
+const WEEKEND_FARE_MAX_AGE = 6 * 60 * 60 * 1000;
 
 function _flightCacheKey(origin, dest, departDate, returnDate) {
   return `peakly_flights_${origin}_${dest}_${departDate || ""}_${returnDate || ""}`;
@@ -5375,7 +5375,7 @@ function writeWeekendFare(origin, ap, fare, start, end) {
       returnDate: fare.returnDate || fare.return_date,
       bookUrl: fare.bookUrl || fare.book_url || null,
       exact: true,
-      fetchedAt: Date.now(),
+      fetchedAt: fare.fetchedAt || Date.now(),
       viaHub: fare.viaHub || null,
       destAp: fare.destAp || fare.dest_ap || null,
       hubDriveHours: fare.hubDriveHours != null ? fare.hubDriveHours : null,
@@ -5396,8 +5396,14 @@ function fareSnapKey(origin, start, end) {
 function readFareSnap(origin, start, end) {
   try {
     const raw = JSON.parse(localStorage.getItem(fareSnapKey(origin, start, end)) || "null");
-    if (!raw || !raw.fares || !(Date.now() - raw.ts < WEEKEND_FARE_MAX_AGE)) return {};
-    return raw.fares;
+    if (!raw || !raw.fares) return {};
+    const fares = {};
+    for (const ap of Object.keys(raw.fares)) {
+      const fare = raw.fares[ap];
+      const ts = (fare && fare.fetchedAt) || raw.ts || 0;
+      if (fare && Date.now() - ts < WEEKEND_FARE_MAX_AGE) fares[ap] = fare;
+    }
+    return fares;
   } catch { return {}; }
 }
 function writeFareSnap(origin, start, end, ap, fare) {
@@ -6557,6 +6563,17 @@ function fareMatchesWindow(fare, depart, ret) {
   return nights != null && nights >= 1 && nights === wantNights;
 }
 
+function fareFetchedAt(raw) {
+  if (!raw) return null;
+  if (typeof raw.fetchedAt === "number" && raw.fetchedAt > 0) return raw.fetchedAt;
+  const iso = raw.fetched_at || raw.fetchedAt;
+  if (typeof iso === "string" && iso) {
+    const t = Date.parse(iso);
+    return Number.isFinite(t) ? t : null;
+  }
+  return null;
+}
+
 function confirmedFare(raw, depart, ret) {
   if (!fareMatchesWindow(raw, depart, ret)) return null;
   const found = raw.foundAt || raw.found_at;
@@ -6565,6 +6582,7 @@ function confirmedFare(raw, depart, ret) {
     departDate: isoDay(raw.departDate || raw.depart_date),
     returnDate: isoDay(raw.returnDate || raw.return_date),
     foundAt: typeof found === "string" && found ? found : null,
+    fetchedAt: fareFetchedAt(raw),
     exact: true,
     bookUrl: typeof (raw.bookUrl || raw.book_url) === "string" && String(raw.bookUrl || raw.book_url).startsWith("https://")
       ? (raw.bookUrl || raw.book_url)
@@ -6601,6 +6619,7 @@ function pickWindowFare(raw, start, end) {
     departDate: isoDay(raw.departDate || raw.depart_date),
     returnDate: isoDay(raw.returnDate || raw.return_date),
     foundAt: typeof found === "string" && found ? found : null,
+    fetchedAt: fareFetchedAt(raw),
     exact: true,
     bookUrl: typeof book === "string" && book.startsWith("https://") ? book : null,
     viaHub: raw.viaHub || null,
@@ -6647,6 +6666,7 @@ function hubFareForVenue(venue, origin, start, end, localFare) {
     const raw = snap[hub] || readWeekendFare(origin, hub, start, end);
     const picked = pickWindowFare(raw, start, end);
     if (!picked) continue;
+    if (picked.fetchedAt && Date.now() - picked.fetchedAt > WEEKEND_FARE_MAX_AGE) continue;
     const labeled = {
       ...picked,
       viaHub: hub,
@@ -6713,6 +6733,7 @@ function readDestFare(destData, depart, ret) {
       departDate: d.depart_date || d.departDate || null,
       returnDate: d.return_date || d.returnDate || null,
       foundAt: typeof d.found_at === "string" ? d.found_at : (typeof d.foundAt === "string" ? d.foundAt : null),
+      fetchedAt: d.fetchedAt || d.fetched_at || null,
       exact: d.exact,
       book_url: d.book_url || d.bookUrl || null,
     }, depart, ret);
@@ -14175,7 +14196,7 @@ function App() {
         const fare = next[id];
         if (!fare || !fareInsideWindow(fare, departDate, returnDate)) { delete next[id]; continue; }
         // A later pass that finds nothing leaves this fare in place.
-        // Past a day it is no longer this weekend's price.
+        // Past 6 hours it is no longer this weekend's price.
         if (fare.fetchedAt && Date.now() - fare.fetchedAt > WEEKEND_FARE_MAX_AGE) delete next[id];
       }
       return next;
@@ -14184,6 +14205,7 @@ function App() {
       if (epoch !== fareEpoch.current || !fare || fare.miss || fare.price == null) return;
       if (!fareInsideWindow(fare, departDate, returnDate)) return;
       const stamped = fare.fetchedAt ? fare : { ...fare, fetchedAt: Date.now() };
+      if (stamped.fetchedAt && Date.now() - stamped.fetchedAt > WEEKEND_FARE_MAX_AGE) return;
       const ids = apToVenues[ap] || [];
       if (!ids.length) return;
       setDuffelPrices(prev => {
@@ -14275,12 +14297,17 @@ function App() {
       for (const ap of Object.keys(results)) {
         const row = results[ap];
         if (!row || typeof row.price !== "number") continue;
+        const fetchedAt = typeof row.fetchedAt === "number"
+          ? row.fetchedAt
+          : (row.fetched_at ? Date.parse(row.fetched_at) : null);
         publishFare(ap, {
           price: row.price,
           departDate: row.depart_date || row.departDate,
           returnDate: row.return_date || row.returnDate,
           exact: true,
           bookUrl: row.book_url || row.bookUrl,
+          fetchedAt: Number.isFinite(fetchedAt) ? fetchedAt : Date.now(),
+          foundAt: row.fetched_at || row.found_at || null,
         });
       }
     };

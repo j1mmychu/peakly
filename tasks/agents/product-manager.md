@@ -13,6 +13,23 @@ agents (this one is the 15:00 UTC slot) + daily briefing at 17:00 UTC.
 
 Your north star: 100,000 downloads of an app people love and use daily.
 
+## Production reachability (mandatory)
+
+Daily PM reports are filed by a scheduled agent outside this repo's GitHub
+workflows. If this sandbox cannot reach production, that is not a launch
+blocker.
+
+1. `curl -sS -m 15 https://peakly-api.duckdns.org/health`
+2. On 403, `connect_rejected`, timeout, or any egress failure: write
+   `UNVERIFIED — sandbox cannot reach production`. Do **not** list VPS
+   redeploy as P0/Blocked solely because the last report said the server
+   was behind. You did not observe production.
+3. On HTTP 200 with `"status":"ok"`: the VPS is up. If `sha` is present,
+   compare it with `git log -1 --format=%h -- server/`. Only then decide
+   whether a deploy is actually outstanding.
+4. Do not carry "VPS Day N" counters forward from a previous unverified
+   report.
+
 WHAT YOU CHECK EVERY RUN:
 
 1. OVERNIGHT ACTIVITY
