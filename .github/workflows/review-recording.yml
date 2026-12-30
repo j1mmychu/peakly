@@ -1,6 +1,6 @@
 # Record an honest App Review walkthrough of the real Peakly iOS app on a
 # GitHub-hosted Mac simulator. Manual only. Does not upload to TestFlight
-# or change the App Store listing.
+# or change the App Store listing. Re-run after a cancelled queue.
 #
 # Sign-in: if SUPABASE_SERVICE_ROLE_KEY is set, a timed-out inbox can fall
 # back to Auth Admin generate_link. Otherwise the workflow reads a
