@@ -48,6 +48,7 @@ final class ReviewRecordingTests: XCTestCase {
 
     private func launchFromHomeScreen() {
         XCUIDevice.shared.press(.home)
+        springboard.activate()
         pause(1.6)
         var icon = springboard.icons["Peakly"]
         if !icon.waitForExistence(timeout: 4) {
@@ -55,10 +56,23 @@ final class ReviewRecordingTests: XCTestCase {
             pause(0.8)
             icon = springboard.icons["Peakly"]
         }
-        if icon.waitForExistence(timeout: 6) {
+        XCTAssertTrue(icon.waitForExistence(timeout: 8), "Peakly icon missing from the Home Screen")
+        pause(1.2)
+        // SpringBoard icons sometimes report a zero frame to XCUITest even when
+        // they are visible. Prefer a hittable tap, then a coordinate tap, then
+        // the known Home Screen slot from the recording frames.
+        if icon.isHittable {
             icon.tap()
         } else {
-            app.activate()
+            let coord = icon.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            coord.tap()
+            pause(0.8)
+            if app.state != .runningForeground {
+                springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.62, dy: 0.28)).tap()
+            }
+        }
+        if !app.wait(for: .runningForeground, timeout: 8) {
+            springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.62, dy: 0.28)).tap()
         }
         XCTAssertTrue(app.wait(for: .runningForeground, timeout: 20), "Peakly did not come to the foreground")
         pause(2.0)
