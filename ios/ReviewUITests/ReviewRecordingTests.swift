@@ -112,15 +112,15 @@ final class ReviewRecordingTests: XCTestCase {
 
     private func browseExplore() {
         dismissExplainerIfPresent()
-        tapContaining("Skiing")
+        tapFilter("Skiing")
         pause(1.8)
         app.swipeUp()
         pause(1.6)
-        tapContaining("Beach")
+        tapFilter("Beach")
         pause(1.8)
         app.swipeUp()
         pause(1.6)
-        tapContaining("Skiing")
+        tapFilter("Skiing")
         pause(1.5)
         waitForPrice(timeout: 40)
         pause(1.8)
@@ -145,14 +145,15 @@ final class ReviewRecordingTests: XCTestCase {
     }
 
     private func tapBookAndReturn() {
+        dismissKeyboard()
         let book = firstExisting([
             app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Flights'")).firstMatch,
-            app.buttons["Book"],
-            app.staticTexts["Book"],
-            app.links["Book"],
+            app.buttons.matching(NSPredicate(format: "label CONTAINS 'Book'")).firstMatch,
+            app.staticTexts.matching(NSPredicate(format: "label == 'Book'")).firstMatch,
+            app.links.matching(NSPredicate(format: "label CONTAINS 'Book'")).firstMatch,
         ], timeout: 8)
         if let book, book.exists {
-            book.tap()
+            book.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         } else if element(containing: "Flights").exists {
             tapContaining("Flights")
         } else {
@@ -308,7 +309,6 @@ final class ReviewRecordingTests: XCTestCase {
             }
         }
         // Nudge the interruption monitor without hitting a control.
-        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.02)).tap()
         pause(0.3)
     }
 
@@ -351,15 +351,41 @@ final class ReviewRecordingTests: XCTestCase {
         return false
     }
 
+    private func tapFilter(_ name: String) {
+        dismissKeyboard()
+        let labeled = app.buttons["Filter by \(name)"]
+        if labeled.waitForExistence(timeout: 4) {
+            labeled.tap()
+            return
+        }
+        let exact = app.buttons[name]
+        if exact.waitForExistence(timeout: 4) {
+            exact.tap()
+            return
+        }
+        tapContaining(name)
+    }
+
+    private func dismissKeyboard() {
+        if app.keyboards.element.exists {
+            if app.buttons["Done"].exists { app.buttons["Done"].tap() }
+            else if app.buttons["Return"].exists { app.buttons["Return"].tap() }
+            else { app.swipeDown() }
+            pause(0.4)
+        }
+        // Search overlay can open if a title containing "Beach" is tapped.
+        if app.staticTexts.matching(NSPredicate(format: "label ENDSWITH ' spots'")).firstMatch.exists {
+            app.swipeDown()
+            pause(0.4)
+        }
+    }
+
     private func tapContaining(_ text: String, app target: XCUIApplication? = nil) {
         let host = target ?? app
+        dismissKeyboard()
         let el = element(in: host, containing: text)
         XCTAssertTrue(el.waitForExistence(timeout: 10), "Missing UI: \(text)")
-        if el.isHittable {
-            el.tap()
-        } else {
-            el.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
-        }
+        el.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
     }
 
     private func element(containing text: String) -> XCUIElement {
