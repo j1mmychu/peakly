@@ -209,11 +209,14 @@ build_uitests "$UDID"
 # Deny location up front only if the permission sheet would otherwise stick.
 # The walkthrough still shows the airport picker and an explicit LAX tap.
 xcrun simctl privacy "$UDID" reset all "$BUNDLE_ID" >/dev/null 2>&1 || true
+# UI tests do not always inherit TEST_RUNNER_* when using test-without-building,
+# so also put the address on the simulator pasteboard.
+printf '%s' "$EMAIL" | xcrun simctl pbcopy "$UDID"
 
 start_recording "$UDID"
 
 set +e
-# REVIEW_EMAIL is forwarded into the XCUITest runner as TEST_RUNNER_REVIEW_EMAIL.
+# Rebuild-and-test so TEST_RUNNER_REVIEW_EMAIL is written into the xctestrun file.
 xcodebuild \
   -project ios/ReviewUITests/ReviewUITests.xcodeproj \
   -scheme ReviewUITests \
@@ -223,14 +226,14 @@ xcodebuild \
   -derivedDataPath "$DERIVED/uitests" \
   CODE_SIGNING_ALLOWED=NO \
   TEST_RUNNER_REVIEW_EMAIL="$EMAIL" \
-  test-without-building \
+  test \
   >"$TEST_LOG" 2>&1 &
 TEST_PID=$!
 set -e
 
 watch_for_email_and_open_link "$UDID" || true
-wait "$TEST_PID"
-TEST_STATUS=$?
+TEST_STATUS=0
+wait "$TEST_PID" || TEST_STATUS=$?
 # Keep the log in the workflow output without dumping magic-link URLs.
 grep -E 'Test Case|error:|XCTAssert|PEAKLY_REVIEW|Failing|passed|failed' "$TEST_LOG" || true
 tail -n 80 "$TEST_LOG" || true
@@ -240,6 +243,9 @@ sleep 1
 
 if [[ ! -s "$RAW_MOV" ]]; then
   echo "Recording file missing or empty" >&2
+  if [[ "$TEST_STATUS" -ne 0 ]]; then
+    exit "$TEST_STATUS"
+  fi
   exit 1
 fi
 
