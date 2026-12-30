@@ -106,7 +106,9 @@ async function pollGuerrilla(state) {
 
 async function createInbox() {
   const errors = [];
-  for (const factory of [createTempMailIo, createGuerrilla]) {
+  // Guerrilla is first: temp-mail.io has been returning HTTP 400 on poll
+  // even for addresses it just issued.
+  for (const factory of [createGuerrilla, createTempMailIo]) {
     try {
       return await factory();
     } catch (e) {
@@ -117,9 +119,21 @@ async function createInbox() {
 }
 
 async function pollInbox(state) {
-  if (state.provider === "temp-mail.io") return pollTempMailIo(state);
-  if (state.provider === "guerrillamail") return pollGuerrilla(state);
-  throw new Error(`Unknown mail provider ${state.provider}`);
+  const attempts = [];
+  if (state.provider === "guerrillamail" || state.sid) attempts.push(() => pollGuerrilla(state));
+  if (state.provider === "temp-mail.io" || state.token) attempts.push(() => pollTempMailIo(state));
+  if (!attempts.length) throw new Error(`Unknown mail provider ${state.provider}`);
+  let lastErr = null;
+  for (const attempt of attempts) {
+    try {
+      const link = await attempt();
+      if (link) return link;
+    } catch (e) {
+      lastErr = e;
+    }
+  }
+  if (lastErr) throw lastErr;
+  return null;
 }
 
 async function generateLink(email) {

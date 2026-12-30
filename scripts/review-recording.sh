@@ -134,9 +134,16 @@ watch_for_email_and_open_link() {
   while (( waited < 420 )); do
     if grep -q "PEAKLY_REVIEW_EMAIL_SENT" "$TEST_LOG" 2>/dev/null; then
       log "App requested a magic link; waiting for the inbox"
-      REVIEW_LINK_FILE="$LINK_FILE" node scripts/review-mail.mjs wait "$MAIL_STATE"
+      if ! REVIEW_LINK_FILE="$LINK_FILE" node scripts/review-mail.mjs wait "$MAIL_STATE"; then
+        echo "Could not read the magic-link email" >&2
+        return 1
+      fi
       local link
       link="$(cat "$LINK_FILE")"
+      if [[ -z "$link" ]]; then
+        echo "Magic-link file was empty" >&2
+        return 1
+      fi
       log "Opening the real magic link on the simulator"
       xcrun simctl openurl "$udid" "$link"
       return 0
