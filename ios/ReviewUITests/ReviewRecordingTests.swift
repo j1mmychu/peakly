@@ -1,5 +1,4 @@
 import XCTest
-import UIKit
 
 /// Drives the real Peakly iOS UI for an App Review screen recording.
 /// Does not launch the app itself: the host starts simctl recording on the
@@ -28,8 +27,7 @@ final class ReviewRecordingTests: XCTestCase {
 
     func testAppReviewWalkthrough() throws {
         let envEmail = ProcessInfo.processInfo.environment["REVIEW_EMAIL"] ?? ""
-        let pasteEmail = UIPasteboard.general.string ?? ""
-        let email = envEmail.isEmpty ? pasteEmail : envEmail
+        let email = envEmail.isEmpty ? ReviewEmail.value : envEmail
         XCTAssertTrue(email.contains("@"), "REVIEW_EMAIL must be set by the host workflow")
 
         pause(2.0)

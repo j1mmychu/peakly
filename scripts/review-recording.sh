@@ -197,6 +197,18 @@ fi
 
 EMAIL="$(node scripts/review-mail.mjs create "$MAIL_STATE")"
 log "Review inbox: $EMAIL"
+# Compile the address into the UI test bundle. simctl pbcopy is unreliable on CI.
+python3 - "$EMAIL" <<'PY'
+import pathlib, sys
+email = sys.argv[1].replace("\\", "\\\\").replace('"', '\\"')
+path = pathlib.Path("ios/ReviewUITests/ReviewEmail.swift")
+path.write_text(
+    "// Overwritten by scripts/review-recording.sh before the UI test build.\n"
+    "enum ReviewEmail {\n"
+    f'    static let value = "{email}"\n'
+    "}\n"
+)
+PY
 
 boot_fresh "$UDID"
 build_app "$UDID"
@@ -206,12 +218,9 @@ xcrun simctl uninstall "$UDID" "$BUNDLE_ID" >/dev/null 2>&1 || true
 xcrun simctl install "$UDID" "$APP_PATH"
 build_uitests "$UDID"
 
-# Deny location up front only if the permission sheet would otherwise stick.
-# The walkthrough still shows the airport picker and an explicit LAX tap.
+# Resetting privacy can time out on a freshly erased CI simulator; the test
+# still dismisses the system sheets if they appear.
 xcrun simctl privacy "$UDID" reset all "$BUNDLE_ID" >/dev/null 2>&1 || true
-# UI tests do not always inherit TEST_RUNNER_* when using test-without-building,
-# so also put the address on the simulator pasteboard.
-printf '%s' "$EMAIL" | xcrun simctl pbcopy "$UDID"
 
 start_recording "$UDID"
 

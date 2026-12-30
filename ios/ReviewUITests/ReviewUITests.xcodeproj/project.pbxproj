@@ -8,12 +8,14 @@
 
 /* Begin PBXBuildFile section */
 		A10000000000000000000001 /* ReviewRecordingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000002 /* ReviewRecordingTests.swift */; };
+		A10000000000000000000012 /* ReviewEmail.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000013 /* ReviewEmail.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
 		A10000000000000000000002 /* ReviewRecordingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReviewRecordingTests.swift; sourceTree = "<group>"; };
 		A10000000000000000000003 /* ReviewUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = ReviewUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		A10000000000000000000004 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		A10000000000000000000013 /* ReviewEmail.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReviewEmail.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -39,6 +41,7 @@
 			isa = PBXGroup;
 			children = (
 				A10000000000000000000002 /* ReviewRecordingTests.swift */,
+				A10000000000000000000013 /* ReviewEmail.swift */,
 				A10000000000000000000004 /* Info.plist */,
 			);
 			name = ReviewUITests;
@@ -105,6 +108,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				A10000000000000000000001 /* ReviewRecordingTests.swift in Sources */,
+				A10000000000000000000012 /* ReviewEmail.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
