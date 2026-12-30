@@ -42,7 +42,6 @@
 				A10000000000000000000004 /* Info.plist */,
 			);
 			name = ReviewUITests;
-			path = ..;
 			sourceTree = "<group>";
 		};
 		A10000000000000000000008 /* Products */ = {
