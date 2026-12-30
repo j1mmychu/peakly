@@ -1,6 +1,6 @@
 // Peakly Service Worker — lightweight cache-first for static assets + web push handler
-const CACHE_NAME = "peakly-20261228b";
-const PRECACHE = ["./","./index.html","./app.min.js?v=20261228b","./manifest.json"];
+const CACHE_NAME = "peakly-20261230a";
+const PRECACHE = ["./","./index.html","./app.min.js?v=20261230a","./manifest.json"];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(

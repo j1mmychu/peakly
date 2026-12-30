@@ -10,19 +10,22 @@ const https = require('https');
 const fs = require('fs');
 const path = require('path');
 const { parseJsonBuffer } = require('./upstream-json');
+const budget = require('./fare-budget');
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const IATA_RE = /^[A-Z]{3}$/;
-// Fresh window: skip the network. Older than this is still served immediately
-// (stale-while-revalidate) until CACHE_MAX_AGE_MS, then refreshed in the background.
-const CACHE_TTL_MS = 30 * 60 * 1000;
+// whentofly caches answers, including empty ones, for 6 hours. Refreshing
+// sooner spends the daily live-check budget on the same reply.
+const CACHE_TTL_MS = 6 * 60 * 60 * 1000;
 const CACHE_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 const CACHE_FILE = process.env.WEEKEND_FARE_CACHE || path.join(__dirname, 'weekend-fare-cache.json');
+const BATCH_SIZE = 8;
+const WARM_ORIGINS = ['LAX', 'SFO', 'JFK', 'BOS'];
 
 const _cache = new Map(); // key -> { fare, fetchedAt }
 const _miss = new Map(); // key -> fetchedAt. Confirmed empty after a finished lookup.
 const _inflight = new Map();
-const MISS_TTL_MS = 30 * 60 * 1000;
+const MISS_TTL_MS = 6 * 60 * 60 * 1000;
 
 function cacheKey(origin, dest, start, end) {
   return origin + '|' + dest + '|' + start + '|' + end;
@@ -117,6 +120,27 @@ function nights(dep, ret) {
   return Math.round((b - a) / 86400000);
 }
 
+// outbound_arrive_by=23:00 drops a landing after midnight. Keep the same
+// rule here when the row carries local times, so a cached overnight arrival
+// cannot paint as a same-day ski or beach arrival.
+function outboundArrivesInTime(row) {
+  const dep = typeof row.outbound_departure_local === 'string' ? row.outbound_departure_local : '';
+  const arr = typeof row.outbound_arrival_local === 'string' ? row.outbound_arrival_local : '';
+  if (dep.length < 16 || arr.length < 16) return true;
+  const depDay = dep.slice(0, 10);
+  const arrDay = arr.slice(0, 10);
+  const arrHm = arr.slice(11, 16);
+  if (arrDay < depDay) return true;
+  if (arrDay > depDay) return false;
+  return arrHm <= '23:00';
+}
+
+function chunk(list, size) {
+  const out = [];
+  for (let i = 0; i < list.length; i += size) out.push(list.slice(i, i + size));
+  return out;
+}
+
 // Cheapest real trip inside [start, end], preferring the exact endpoints.
 function pickInWindow(rows, dest, start, end) {
   let best = null;
@@ -124,13 +148,16 @@ function pickInWindow(rows, dest, start, end) {
     if (!row || row.outside_requested_window === true) continue;
     const ap = String(row.destination_airport || row.destination || '').toUpperCase();
     if (ap !== dest) continue;
-    const dep = String(row.departure_date || '').slice(0, 10);
+    const dep = String(row.departure_date || row.depart_date || '').slice(0, 10);
     const ret = String(row.return_date || '').slice(0, 10);
     if (!DATE_RE.test(dep) || !DATE_RE.test(ret)) continue;
     if (dep < start || ret > end || ret <= dep) continue;
+    if (!outboundArrivesInTime(row)) continue;
     const n = nights(dep, ret);
     if (n == null || n < 2 || n > 4) continue;
-    const price = row.price && typeof row.price.amount === 'number' ? row.price.amount : null;
+    const price = row.price && typeof row.price.amount === 'number'
+      ? row.price.amount
+      : (typeof row.price === 'number' ? row.price : null);
     if (!(price > 0)) continue;
     const book = typeof row.book_url === 'string' && row.book_url.startsWith('https://') ? row.book_url : null;
     if (!book) continue;
@@ -161,17 +188,21 @@ function pickInWindow(rows, dest, start, end) {
 }
 
 function searchUrl(origin, dest, start, end, sellers) {
+  const dests = Array.isArray(dest) ? dest.join(',') : String(dest || '');
   const q = new URLSearchParams({
     from: origin,
-    to: dest,
+    to: dests,
     earliest: start,
     latest: end,
     min_days: '2',
     max_days: '3',
     one_way: 'false',
     currency: 'USD',
-    top_n: '5',
+    // A batch of 8 needs more than one row per destination so each airport
+    // can keep its own cheapest in-window trip.
+    top_n: dests.includes(',') ? '40' : '5',
     ch: 'out-peakly',
+    outbound_arrive_by: '23:00',
     // sellers=true asks Kiwi for a live quote. It is slow, so the phone
     // request stays on the cached seller=false rows. The warm pass uses it
     // only for airports that pass missed.
@@ -191,15 +222,11 @@ function venueAirports(src) {
   if (i < 0) return { skiing: [], beach: [] };
   let depth = 0;
   let objStart = -1;
-  let quote = null;
   for (; i < src.length; i++) {
     const c = src[i];
-    if (quote) {
-      if (c === '\\') { i++; continue; }
-      if (c === quote) quote = null;
-      continue;
-    }
-    if (c === '"' || c === "'" || c === '`') { quote = c; continue; }
+    // Plain bracket counting. Quote-skipping dies on an apostrophe in a
+    // comment (`world's`) and then drops every venue after that line,
+    // including BZN and a couple dozen beach airports.
     if (c === '{' || c === '[') {
       if (c === '{' && depth === 1) objStart = i;
       depth++;
@@ -330,8 +357,8 @@ async function lookupWindowFares({ origin, destinations, start, end, concurrency
     } else missing.push(dest);
   }
   // Stale prices are this response. Refresh them after the phone already has
-  // a number, so a 30-minute-old fare does not become a cold wait.
-  if (stale.length) {
+  // a number, and only when the 6-hour window has passed and budget remains.
+  if (stale.length && budget.remaining() > 0) {
     setImmediate(() => {
       lookupWindowFares({
         origin: from, destinations: stale, start: winS, end: winE,
@@ -342,11 +369,12 @@ async function lookupWindowFares({ origin, destinations, start, end, concurrency
   }
   if (!missing.length) return results;
 
-  const conc = Math.max(1, Math.min(concurrency || 12, missing.length));
+  const batches = chunk(missing, BATCH_SIZE);
+  const conc = Math.max(1, Math.min(concurrency || 4, batches.length));
   const deadline = deadlineMs == null ? 3400 : deadlineMs;
   // Phone requests that already have some prices return those immediately.
   // Warm passes set waitFull so a disk-cache hit cannot cut the remaining
-  // 140 airports off after 700ms — that is why LAX stayed at 6 of 143.
+  // airports off after 700ms.
   const waitMs = waitFull
     ? deadline
     : (Object.keys(results).length ? Math.min(deadline, 700) : deadline);
@@ -356,40 +384,53 @@ async function lookupWindowFares({ origin, destinations, start, end, concurrency
   let stop = false;
   const timer = setTimeout(() => { stop = true; }, waitMs);
 
-  function fetchDest(dest) {
-    const key = cacheKey(from, dest, winS, winE);
-    const pending = _inflight.get(key);
+  function fetchBatch(batch) {
+    const batchKey = from + '|' + batch.join(',') + '|' + winS + '|' + winE + '|' + (sellers ? '1' : '0');
+    const pending = _inflight.get(batchKey);
     if (pending) return pending;
     const job = (async () => {
+      const found = {};
+      if (!budget.tryConsume(1)) return found;
       let json;
       try {
-        json = await fetchJsonFn(searchUrl(from, dest, winS, winE, sellers), perReq);
+        json = await fetchJsonFn(searchUrl(from, batch, winS, winE, sellers), perReq);
       } catch {
-        json = await fetchJsonFn(searchUrl(from, dest, winS, winE, sellers), perReq);
+        if (!budget.tryConsume(1)) return found;
+        json = await fetchJsonFn(searchUrl(from, batch, winS, winE, sellers), perReq);
       }
-      const fare = pickInWindow(json && json.results, dest, winS, winE);
-      // A miss does not erase a fare we already stored. Confirmed empties
-      // are recorded only after the warm pipeline finishes every source.
-      if (fare) cacheSet(key, fare);
-      return fare;
-    })().finally(() => { _inflight.delete(key); });
-    _inflight.set(key, job);
+      const rows = json && json.results;
+      for (const dest of batch) {
+        const fare = pickInWindow(rows, dest, winS, winE);
+        // A miss does not erase a fare we already stored. Confirmed empties
+        // are recorded only after the warm pipeline finishes every source.
+        if (fare) {
+          cacheSet(cacheKey(from, dest, winS, winE), fare);
+          found[dest] = fare;
+        }
+      }
+      return found;
+    })().finally(() => { _inflight.delete(batchKey); });
+    _inflight.set(batchKey, job);
     return job;
   }
 
   async function worker() {
-    while (!stop && cursor < missing.length) {
-      const dest = missing[cursor++];
+    while (!stop && cursor < batches.length) {
+      const batch = batches[cursor++];
       try {
-        const fare = await fetchDest(dest);
-        if (fare) results[dest] = fare;
-        else {
+        const found = await fetchBatch(batch);
+        for (const dest of batch) {
+          if (found[dest]) results[dest] = found[dest];
+          else {
+            const hit = cacheGet(cacheKey(from, dest, winS, winE));
+            if (hit) results[dest] = hit.fare;
+          }
+        }
+      } catch {
+        for (const dest of batch) {
           const hit = cacheGet(cacheKey(from, dest, winS, winE));
           if (hit) results[dest] = hit.fare;
         }
-      } catch {
-        const hit = cacheGet(cacheKey(from, dest, winS, winE));
-        if (hit) results[dest] = hit.fare;
       }
     }
   }
@@ -445,18 +486,37 @@ function cacheSnapshot(origin, start, end) {
       refresh.push(dest);
     }
   }
-  if (refresh.length) {
+  if (refresh.length && budget.remaining() > 0) {
     setImmediate(() => {
       lookupWindowFares({
         origin: from, destinations: refresh, start: winS, end: winE,
-        concurrency: 8, deadlineMs: 12000, timeoutMs: 4000, refreshStale: true,
+        concurrency: 4, deadlineMs: 12000, timeoutMs: 4000, refreshStale: true,
       }).catch(() => {});
     });
   }
   return { results, stale, cached: Object.keys(results).length };
 }
 
+function prioritizeAirports(skiing, beach, now = new Date()) {
+  const month = now.getUTCMonth();
+  const skiFirst = month >= 10 || month <= 3;
+  const ski = [...new Set(skiing || [])];
+  const sea = [...new Set(beach || [])];
+  const hubs = ['DEN', 'SLC'].filter(ap => ski.includes(ap) || sea.includes(ap));
+  const primary = skiFirst ? ski : sea;
+  const secondary = skiFirst ? sea : ski;
+  const ordered = [];
+  const seen = new Set();
+  for (const ap of [...hubs, ...primary, ...secondary]) {
+    if (!IATA_RE.test(ap) || seen.has(ap)) continue;
+    seen.add(ap);
+    ordered.push(ap);
+  }
+  return ordered;
+}
+
 module.exports = {
   pickInWindow, lookupWindowFares, cacheCount, cacheSnapshot, venueAirports,
-  rememberFare, markMisses, windowPairs,
+  rememberFare, markMisses, windowPairs, searchUrl, outboundArrivesInTime,
+  prioritizeAirports, BATCH_SIZE, CACHE_TTL_MS, WARM_ORIGINS,
 };
