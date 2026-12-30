@@ -1,8 +1,10 @@
-# Daily DevOps Report — 2026-12-29
+# Daily DevOps Report — 2026-12-30
 
 **Status: YELLOW** (HEAD `0e97036` = origin/main after fetch; no app/server commits since the 12-28 report, only daily reports)
 
 app.jsx 15,082 lines / 799,681 bytes (+478 lines since 12-27 from the fare pre-warm and photo work). Cache stamp `20261228c` in app.jsx, sw.js and index.html in lockstep ✅. Plausible present ✅. Sentry DSN set ✅. No secrets or Travelpayouts token in client files ✅. `.gitignore` covers `.env*`, `*.p8`, `*.pem` ✅. Proxy is HTTPS; 0 refs to the legacy IP ✅. All `server/*.js` pass `node --check`, and the 3 server test files exit 0 ✅. React 18.3.1 / Babel 7.24.7 on cdnjs; production strips Babel via `build-web.mjs`.
+
+**12-30 delta:** No app/server/sw changes since 12-28 (HEAD `dc771f6`, only daily reports). app.jsx 15,082 lines / 799,681 bytes, stamp `20261228c` (app.jsx = sw.js), Plausible present, Sentry DSN set, no secrets in client files. Live site and VPS UNVERIFIED again (sandbox 403 egress block, not an outage). VPS redeploy P0 unchanged, still the only blocker. Status stays YELLOW.
 
 **12-29 delta:** No code changed since 12-28 (HEAD `0e97036`; last code merge `3e033a4`). Re-verified today: app.jsx 15,082 lines / 799,681 bytes; stamp `20261228c` in app.jsx and sw.js; Plausible present; Sentry loader present in index.html; `.gitignore` covers `.env*`/`*.p8`/`*.pem`; no token/key patterns in app.jsx, index.html, sw.js; no secret patterns in the last 30 app.jsx/server commits; zero `http://` or legacy-IP proxy refs; timeouts via AbortController at app.jsx:5444/5462/5501. Live site and VPS again UNVERIFIED (sandbox 403 `connect_rejected` for j1mmychu.github.io and peakly-api.duckdns.org, an egress block, not an outage). `photos/` is absent from this checkout, so the 404-JPEG claim in CLAUDE.md can't be confirmed here. Check whether it is gitignored or the deploy workflow generates it. The VPS redeploy P0 below is unchanged and still the only blocking item.
 
