@@ -157,9 +157,9 @@ This is not hypothetical. On **2026-07-24** a session ran against a clone frozen
 
 **Corollary:** the Cowork sandbox has **no network egress for git**. If `git fetch` fails there, say so out loud and treat all repo state as unverified — do not fall back to the stale ref and call it current.
 
-## Current State (2026-12-30 — fare source of truth, 6h max age)
+## Current State (2026-12-30 — shared 6h fares, hubs, fetched_at)
 
-Weekend fares older than 6 hours are dropped (Check flights) instead of painted for a day. `/api/flights`, `/api/flights/batch`, and `/api/weekend-fares` share the weekend cache for matching dates and return `fetched_at`. Undated `/api/flights` stays empty on purpose. `/api/flights/latest` is retired (HTTP 410); the app never called it. Warm retries confirmed misses. Weather/snow keep last good data on 429/timeout. Server logs are timestamped. Daily agent prompts must not file a VPS P0 when the sandbox cannot reach `/health`. VPS deploy still required for the proxy changes; TestFlight/Pages needed for the client max-age and `fetched_at` handling.
+whentofly searches send `outbound_arrive_by=23:00` and `ch=out-peakly`, batch up to 8 destinations, refresh every 6 hours, and stay inside a 400/day live-check budget. DEN/SLC hub fares can replace a missing or dearer small-airport fare. Weekend quotes older than 6 hours are dropped (Check flights). `/api/flights`, `/api/flights/batch`, and `/api/weekend-fares` share that cache and return `fetched_at`, including DEN/SLC hub rows. Undated `/api/flights` stays empty on purpose. `/api/flights/latest` is retired (HTTP 410). Warm retries confirmed misses without a second sellers=true pass. Weather/snow keep last good data on 429/timeout. Server logs are timestamped. Daily agent prompts must not file a VPS P0 when the sandbox cannot reach `/health`. Deploy: VPS (`proxy.js`, `weekend-fares.js`, `seller-fare.js`, `fare-lookup.js`, `fare-budget.js`, `log.js`) + GitHub Pages + TestFlight.
 
 ## Current State (2026-12-28 — four origins, fuller fare warm)
 

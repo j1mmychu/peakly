@@ -1,7 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { pickInWindow, venueAirports, cacheSnapshot, lookupWindowFares, rememberFare, markMisses, windowPairs, getCachedExactFare, CACHE_MAX_AGE_MS, _setFetchedAtForTest } from './weekend-fares.js';
+import { createRequire } from 'node:module';
+import {
+  pickInWindow, venueAirports, cacheSnapshot, lookupWindowFares, rememberFare, markMisses, windowPairs,
+  searchUrl, prioritizeAirports, BATCH_SIZE, getCachedExactFare, CACHE_MAX_AGE_MS, _setFetchedAtForTest,
+} from './weekend-fares.js';
+
+const require = createRequire(import.meta.url);
+const budget = require('./fare-budget.js');
+budget.resetForTests({ used: 0 });
 
 const start = '2026-12-18';
 const end = '2026-12-21';
@@ -57,15 +65,57 @@ test('warm airports are the catalog codes, not the coord files', () => {
   const got = venueAirports(src);
   assert.ok(got.skiing.includes('DEN'));
   assert.ok(got.skiing.includes('SLC'));
+  assert.ok(got.skiing.includes('BZN'));
   assert.ok(got.beach.includes('CUN'));
   assert.ok(got.skiing.length >= 40);
   assert.ok(got.beach.length >= 80);
+});
+
+test('whentofly search URLs batch destinations and keep the Peakly channel', () => {
+  const url = searchUrl('JFK', ['SLC', 'DEN', 'EGE', 'JAC', 'BZN', 'RNO', 'YYC', 'GVA'], '2027-01-15', '2027-01-18', false);
+  const q = new URL(url).searchParams;
+  assert.equal(q.get('to'), 'SLC,DEN,EGE,JAC,BZN,RNO,YYC,GVA');
+  assert.equal(q.get('ch'), 'out-peakly');
+  assert.equal(q.get('outbound_arrive_by'), '23:00');
+  assert.equal(q.get('from'), 'JFK');
+  assert.equal(BATCH_SIZE, 8);
+});
+
+test('an outbound that lands after midnight is dropped', () => {
+  const fare = pickInWindow([{
+    destination_airport: 'JAC',
+    departure_date: start,
+    return_date: end,
+    outbound_departure_local: start + 'T18:33:00-05:00',
+    outbound_arrival_local: '2026-12-19T01:58:00-07:00',
+    price: { amount: 640 },
+    book_url: 'https://whentofly.io/book/jac',
+  }], 'JAC', start, end);
+  assert.equal(fare, null);
+});
+
+test('December warm order prices ski hubs before beach airports', () => {
+  const ordered = prioritizeAirports(['JAC', 'ASE', 'DEN', 'SLC'], ['CUN', 'HNL'], new Date('2026-12-30T00:00:00Z'));
+  assert.deepEqual(ordered.slice(0, 2), ['DEN', 'SLC']);
+  assert.ok(ordered.indexOf('JAC') < ordered.indexOf('CUN'));
 });
 
 test('snapshot of an empty cache is instant and empty', () => {
   const snap = cacheSnapshot('LAX', '2026-12-18', '2026-12-21');
   assert.equal(snap.cached, 0);
   assert.deepEqual(snap.results, {});
+});
+
+test('the compact whentofly row shape still yields a bookable fare', () => {
+  const fare = pickInWindow([{
+    destination: 'DEN',
+    depart_date: start,
+    return_date: end,
+    price: 267,
+    book_url: 'https://whentofly.io/book/den',
+  }], 'DEN', start, end);
+  assert.equal(fare.price, 267);
+  assert.equal(fare.depart_date, start);
 });
 
 test('a fare with no booking link is not shown', () => {
@@ -115,28 +165,53 @@ test('a warm pass keeps looking after the cache already has a fare', async () =>
     book_url: 'https://whentofly.io/book/den',
     source: 'kiwi_mcp',
   });
-  const dests = ['DEN', 'SLC', 'SEA', 'BOS', 'CUN', 'HNL'];
+  const dests = ['DEN', 'SLC', 'SEA', 'BOS', 'CUN', 'HNL', 'MIA', 'SAN', 'AUS', 'PDX'];
+  const rowsFor = (url, price, dep, ret) => {
+    const tos = String(new URL(url).searchParams.get('to') || '').split(',').filter(Boolean);
+    return { results: tos.map(dest => sellerRow(dest, price, dep, ret).results[0]) };
+  };
   const fetchJson = async (url) => {
-    const dest = new URL(url).searchParams.get('to');
-    await new Promise(r => setTimeout(r, 450));
-    return sellerRow(dest, 300, start, end);
+    await new Promise(r => setTimeout(r, 900));
+    return rowsFor(url, 300, start, end);
   };
   const capped = await lookupWindowFares({
     origin: 'LAX', destinations: dests, start, end,
-    concurrency: 2, deadlineMs: 2000, timeoutMs: 1000, fetchJson,
+    concurrency: 1, deadlineMs: 2000, timeoutMs: 1500, fetchJson,
   });
   const full = await lookupWindowFares({
     origin: 'LAX', destinations: dests, start: fullStart, end: fullEnd,
     concurrency: 2, deadlineMs: 2000, timeoutMs: 1000, waitFull: true,
     fetchJson: async (url) => {
-      const dest = new URL(url).searchParams.get('to');
       await new Promise(r => setTimeout(r, 220));
-      return sellerRow(dest, 310, fullStart, fullEnd);
+      return rowsFor(url, 310, fullStart, fullEnd);
     },
   });
   assert.ok(Object.keys(capped).length < dests.length, 'phone path should return cached prices before every miss finishes');
   assert.equal(Object.keys(full).length, dests.length);
   assert.equal(full.SLC.price, 310);
+});
+
+test('a live lookup asks for at most 8 destinations in one call', async () => {
+  budget.resetForTests({ used: 0 });
+  const stamp = 80 + (Date.now() % 40);
+  const start = isoPlus(stamp);
+  const end = isoPlus(stamp + 3);
+  const dests = ['CUN', 'HNL', 'MIA', 'SAN', 'AUS', 'PDX', 'SEA', 'BOS', 'SFO'];
+  const seen = [];
+  await lookupWindowFares({
+    origin: 'LAX', destinations: dests, start, end,
+    concurrency: 2, deadlineMs: 2000, timeoutMs: 1000, waitFull: true,
+    fetchJson: async (url) => {
+      const tos = String(new URL(url).searchParams.get('to') || '').split(',');
+      seen.push(tos);
+      assert.ok(tos.length <= 8);
+      assert.equal(new URL(url).searchParams.get('ch'), 'out-peakly');
+      assert.equal(new URL(url).searchParams.get('outbound_arrive_by'), '23:00');
+      return { results: tos.map(dest => sellerRow(dest, 280, start, end).results[0]) };
+    },
+  });
+  assert.equal(seen.length, 2);
+  assert.equal(seen.flat().sort().join(','), dests.slice().sort().join(','));
 });
 
 test('a confirmed warm miss does not start another seller search', async () => {
@@ -173,9 +248,40 @@ test('snapshot fares carry fetched_at and drop after the max age', () => {
   assert.equal(getCachedExactFare('JFK', 'DEN', start, end), null);
 });
 
+test('DEN and SLC hub fares carry fetched_at and obey the 6 hour max age', () => {
+  const start = '2099-05-01';
+  const end = '2099-05-04';
+  rememberFare('LAX', 'DEN', start, end, {
+    price: 267,
+    depart_date: start,
+    return_date: end,
+    book_url: 'https://whentofly.io/book/den-hub',
+    source: 'tp_v3',
+  });
+  rememberFare('LAX', 'SLC', start, end, {
+    price: 241,
+    depart_date: start,
+    return_date: end,
+    book_url: 'https://whentofly.io/book/slc-hub',
+    source: 'tp_v3',
+  });
+  const fresh = cacheSnapshot('LAX', start, end);
+  assert.equal(fresh.results.DEN.price, 267);
+  assert.equal(fresh.results.SLC.price, 241);
+  assert.match(fresh.results.DEN.fetched_at, /^\d{4}-\d{2}-\d{2}T/);
+  assert.match(fresh.results.SLC.fetched_at, /^\d{4}-\d{2}-\d{2}T/);
+  _setFetchedAtForTest('LAX', 'DEN', start, end, Date.now() - CACHE_MAX_AGE_MS - 1000);
+  _setFetchedAtForTest('LAX', 'SLC', start, end, Date.now() - CACHE_MAX_AGE_MS - 1000);
+  const expired = cacheSnapshot('LAX', start, end);
+  assert.equal(expired.results.DEN, undefined);
+  assert.equal(expired.results.SLC, undefined);
+});
+
 test('a warm pass retries a confirmed miss', async () => {
-  const start = '2099-04-03';
-  const end = '2099-04-06';
+  budget.resetForTests({ used: 0 });
+  const stamp = 120 + (Date.now() % 40);
+  const start = isoPlus(stamp);
+  const end = isoPlus(stamp + 3);
   markMisses('LAX', ['ASE'], start, end);
   let calls = 0;
   const results = await lookupWindowFares({

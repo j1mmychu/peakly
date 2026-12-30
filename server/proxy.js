@@ -13,8 +13,9 @@ const snow = require('./snow');
 const forecast = require('./forecast');
 const { selectExactFare } = require('./fare-policy');
 const { createFareService } = require('./fare-lookup');
-const { lookupWindowFares, venueAirports, cacheSnapshot, rememberFare, markMisses, windowPairs, getCachedExactFare } = require('./weekend-fares');
+const { lookupWindowFares, venueAirports, cacheSnapshot, rememberFare, markMisses, windowPairs, getCachedExactFare, prioritizeAirports, WARM_ORIGINS } = require('./weekend-fares');
 const { fetchExactSellerFare } = require('./seller-fare');
+const fareBudget = require('./fare-budget');
 const { parseJsonBuffer } = require('./upstream-json');
 
 const app = express();
@@ -1045,6 +1046,7 @@ app.get('/health', (req, res) => {
     wx_inflight: _wxInflight.size,
     poll: _pollStats,
     apns: _apnsConfigured() ? 'configured' : 'unconfigured',
+    whentofly: fareBudget.snapshot(),
   });
 });
 
@@ -1218,7 +1220,7 @@ app.listen(PORT, '127.0.0.1', () => {
         const dest = missing[cursor++];
         for (const [dep, ret] of pairs) {
           try {
-            const out = await fareService.lookupFare(origin, dest, dep, ret);
+            const out = await fareService.lookupFare(origin, dest, dep, ret, { skipFallback: true });
             if (!out || out.cache === 'timeout' || (out.body && out.body.settled === false)) {
               unsettled.add(dest);
               continue;
@@ -1243,35 +1245,26 @@ app.listen(PORT, '127.0.0.1', () => {
     await Promise.all(Array.from({ length: Math.min(6, missing.length || 1) }, worker));
     return { filled, unsettled };
   };
+  const PHONE_RESERVE = 40;
   const warm = async (origin, aps, window) => {
+    if (fareBudget.remaining() <= PHONE_RESERVE) {
+      console.log(`[weekend-fares] warm skip ${origin} budget=${fareBudget.snapshot().used}/${fareBudget.DAILY_LIMIT}`);
+      return;
+    }
     const base = {
       origin, start: window.start, end: window.end,
-      concurrency: 8, deadlineMs: 180000, timeoutMs: 8000, waitFull: true,
+      concurrency: 4, deadlineMs: 180000, timeoutMs: 8000, waitFull: true,
       ignoreMisses: true,
     };
     const first = await lookupWindowFares({ ...base, destinations: aps, sellers: false });
     const missing = aps.filter(ap => !first[ap]);
-    // Live seller quotes only for airports the cache pass missed. A miss
-    // here stays Check flights. It does not erase a fare already stored.
-    const second = missing.length
-      ? await lookupWindowFares({
-        ...base, destinations: missing, sellers: true, concurrency: 4, deadlineMs: 120000,
-      })
-      : {};
-    const stillMissing = aps.filter(ap => !first[ap] && !second[ap]);
-    const calendar = stillMissing.length
-      ? await fillCalendarFares(origin, stillMissing, window)
+    // sellers=false already live-checks pairs the stored cache missed.
+    // A second sellers=true pass would spend the daily budget on the same
+    // empty routes. Calendar fill stays on Travelpayouts and does not count.
+    // ignoreMisses retries routes the previous 6-hour warm marked empty.
+    const calendar = missing.length
+      ? await fillCalendarFares(origin, missing, window)
       : { filled: 0, unsettled: new Set() };
-    // One retry of routes that are still empty. ignoreMisses keeps the
-    // previous warm's confirmed-empty mark from skipping them.
-    let retry = {};
-    const afterCalendar = cacheSnapshot(origin, window.start, window.end);
-    const empty = aps.filter(ap => ap !== origin && !afterCalendar.results[ap]);
-    if (empty.length) {
-      retry = await lookupWindowFares({
-        ...base, destinations: empty, sellers: true, concurrency: 4, deadlineMs: 90000,
-      });
-    }
     const snap = cacheSnapshot(origin, window.start, window.end);
     markMisses(
       origin,
@@ -1279,25 +1272,27 @@ app.listen(PORT, '127.0.0.1', () => {
       window.start,
       window.end,
     );
-    console.log(`[weekend-fares] warm ${origin} ${Object.keys(first).length}+${Object.keys(second).length}+${calendar.filled}+${Object.keys(retry).length} of ${aps.length} cached=${snap.cached} ${window.start} ${window.end}`);
+    console.log(`[weekend-fares] warm ${origin} ${Object.keys(first).length}+${calendar.filled} of ${aps.length} cached=${snap.cached} budget=${fareBudget.snapshot().used} ${window.start} ${window.end}`);
   };
   // Jack 2026-12-28: only LAX, SFO, NYC/JFK, and Boston until more origins return.
-  const warmOrigins = ['LAX', 'SFO', 'JFK', 'BOS'];
-  const allAps = [...new Set([...(cats.skiing || []), ...(cats.beach || [])])];
+  const warmOrigins = WARM_ORIGINS;
   const runWarm = () => {
     const win = upcomingFriMon();
     const nextWin = upcomingFriMon(new Date(Date.now() + 7 * 86400000));
+    const ordered = prioritizeAirports(cats.skiing || [], cats.beach || []);
     (async () => {
       for (const origin of warmOrigins) {
-        await warm(origin, allAps, win);
+        await warm(origin, ordered, win);
       }
       for (const origin of warmOrigins) {
-        await warm(origin, allAps, nextWin);
+        await warm(origin, ordered, nextWin);
       }
     })().catch(err => console.error('[weekend-fares] warm', err.message));
   };
   setTimeout(runWarm, 800);
-  setInterval(runWarm, 25 * 60 * 1000);
+  // whentofly caches answers for 6 hours. A 25-minute loop spent live checks
+  // on replies that had not changed.
+  setInterval(runWarm, 6 * 60 * 60 * 1000);
 });
 
 // Persist wx cache every 5 minutes — survives pm2 restart (Open #23)

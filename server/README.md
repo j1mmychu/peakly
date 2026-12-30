@@ -39,10 +39,10 @@ A displayed price is the round trip the booking link opens: same origin,
 destination, depart date, return date, 1 adult. Nearest-day, month-cheapest,
 and one-way fares are not returned.
 
-- Fresh cache window: 30 minutes.
-- Maximum age served: **6 hours**. Older quotes are dropped. The card shows Check flights.
-- Every served weekend fare includes `fetched_at` (ISO time this proxy stored it).
+- Fresh cache window and maximum age served: **6 hours**, matching the whentofly cache and the warm interval. Older quotes are dropped. The card shows Check flights.
+- Every served weekend fare includes `fetched_at` (ISO time this proxy stored it), including DEN and SLC hub rows.
 - `/api/flights` and `/api/weekend-fares` read the same weekend cache for matching dates.
+- Lookups batch up to 8 destinations, send `outbound_arrive_by=23:00` and `ch=out-peakly`, and stay inside 400 live checks per UTC day.
 
 ```
 GET /api/flights?origin=JFK&destination=DEN&depart_date=2027-01-08&return_date=2027-01-11
