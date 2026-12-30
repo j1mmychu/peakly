@@ -14,7 +14,7 @@ if (typeof Sentry !== "undefined" && Sentry.init) {
 
 // Build stamp — bump in lockstep with sw.js CACHE_NAME on each ship.
 // Rendered in Profile footer so "what version am I on?" takes 1 second.
-const PEAKLY_BUILD = "20261228c";
+const PEAKLY_BUILD = "20261230a";
 
 // ─── Cloud sync (Supabase) — lazy-loaded ──────────────────────────────────────
 // Sync is "configured" when both URL + anon key are set. The Supabase JS lib
@@ -5296,8 +5296,9 @@ _wxCacheCleanup();
 // ─── flight price cache (localStorage, 15-min TTL) ────────────────────────────
 const FLIGHT_CACHE_TTL = 15 * 60 * 1000; // fresh window — skip the network
 const FLIGHT_CACHE_MAX_AGE = 24 * 60 * 60 * 1000; // keep the row, then refresh
-// Paint a fare for a day. Refresh in the background after 30 minutes.
-const WEEKEND_FARE_TTL = 30 * 60 * 1000;
+// Paint a fare for a day. Refresh in the background after 6 hours, matching
+// the whentofly cache window and the proxy warm interval.
+const WEEKEND_FARE_TTL = 6 * 60 * 60 * 1000;
 const WEEKEND_FARE_MAX_AGE = 24 * 60 * 60 * 1000;
 
 function _flightCacheKey(origin, dest, departDate, returnDate) {
@@ -5375,6 +5376,9 @@ function writeWeekendFare(origin, ap, fare, start, end) {
       bookUrl: fare.bookUrl || fare.book_url || null,
       exact: true,
       fetchedAt: Date.now(),
+      viaHub: fare.viaHub || null,
+      destAp: fare.destAp || fare.dest_ap || null,
+      hubDriveHours: fare.hubDriveHours != null ? fare.hubDriveHours : null,
     }));
   } catch {}
 }
@@ -5408,6 +5412,9 @@ function writeFareSnap(origin, start, end, ap, fare) {
       bookUrl: fare.bookUrl || fare.book_url || null,
       exact: true,
       fetchedAt: fare.fetchedAt || Date.now(),
+      viaHub: fare.viaHub || null,
+      destAp: fare.destAp || fare.dest_ap || null,
+      hubDriveHours: fare.hubDriveHours != null ? fare.hubDriveHours : null,
     };
     localStorage.setItem(key, JSON.stringify({ ts: Date.now(), fares: prev }));
   } catch {}
@@ -6562,6 +6569,9 @@ function confirmedFare(raw, depart, ret) {
     bookUrl: typeof (raw.bookUrl || raw.book_url) === "string" && String(raw.bookUrl || raw.book_url).startsWith("https://")
       ? (raw.bookUrl || raw.book_url)
       : null,
+    viaHub: raw.viaHub || null,
+    destAp: raw.destAp || raw.dest_ap || null,
+    hubDriveHours: typeof raw.hubDriveHours === "number" ? raw.hubDriveHours : null,
   };
 }
 
@@ -6593,6 +6603,9 @@ function pickWindowFare(raw, start, end) {
     foundAt: typeof found === "string" && found ? found : null,
     exact: true,
     bookUrl: typeof book === "string" && book.startsWith("https://") ? book : null,
+    viaHub: raw.viaHub || null,
+    destAp: raw.destAp || raw.dest_ap || null,
+    hubDriveHours: typeof raw.hubDriveHours === "number" ? raw.hubDriveHours : null,
   };
 }
 
@@ -6605,7 +6618,46 @@ function preferFare(current, incoming, winStart, winEnd) {
   const curExact = current.departDate === start && current.returnDate === end;
   const inExact = incoming.departDate === start && incoming.returnDate === end;
   if (inExact !== curExact) return inExact ? incoming : current;
-  return incoming.price < current.price ? incoming : current;
+  if (incoming.price !== current.price) return incoming.price < current.price ? incoming : current;
+  // Same price: keep the flight into the resort's own airport.
+  if (!!current.viaHub !== !!incoming.viaHub) return current.viaHub ? incoming : current;
+  return current;
+}
+
+// Small ski airports often have no useful weekend fare. DEN and SLC are the
+// hubs people actually drive from. Origins stay LAX/SFO/JFK/BOS.
+const HUB_BY_AIRPORT = {
+  ASE: ["DEN"],
+  EGE: ["DEN"],
+  GUC: ["DEN"],
+  HDN: ["DEN"],
+  MTJ: ["DEN"],
+  SAF: ["DEN"],
+  JAC: ["SLC"],
+  SUN: ["SLC"],
+  BZN: ["SLC"],
+};
+
+function hubFareForVenue(venue, origin, start, end, localFare) {
+  const hubs = venue && HUB_BY_AIRPORT[venue.ap];
+  if (!hubs || !origin) return localFare || null;
+  const snap = readFareSnap(origin, start, end);
+  let best = localFare || null;
+  for (const hub of hubs) {
+    const raw = snap[hub] || readWeekendFare(origin, hub, start, end);
+    const picked = pickWindowFare(raw, start, end);
+    if (!picked) continue;
+    const labeled = {
+      ...picked,
+      viaHub: hub,
+      destAp: hub,
+      hubDriveHours: driveHoursTo(hub, venue.lat, venue.lon),
+    };
+    if (!best) { best = labeled; continue; }
+    if (labeled.price < best.price) best = labeled;
+    else if (labeled.price === best.price && best.viaHub && !labeled.viaHub) best = labeled;
+  }
+  return best;
 }
 
 // Date pairs to ask Travelpayouts for. The cached calendar keeps one round
@@ -6823,7 +6875,10 @@ function flightCtaLabel(flight) {
     if (flight.driveHours != null) return `Drive · ${Math.max(1, Math.round(flight.driveHours))}h`;
     return "No scheduled flights";
   }
-  if (flight?.live === true && typeof flight.price === "number") return `Flights · from $${flight.price}`;
+  if (flight?.live === true && typeof flight.price === "number") {
+    if (flight.viaHub) return `Flights · from $${flight.price} to ${flight.viaHub}`;
+    return `Flights · from $${flight.price}`;
+  }
   return "Check flights";
 }
 
@@ -6831,7 +6886,14 @@ function flightHref(listing) {
   const direct = listing?.flight?.bookUrl;
   if (typeof direct === "string" && direct.startsWith("https://")) return direct;
   const dates = flightSearchDates(listing);
-  return buildFlightUrl(listing?.flight?.from, listing?.ap, { startDate: dates.start, endDate: dates.end });
+  const dest = listing?.flight?.destAp || listing?.flight?.viaHub || listing?.ap;
+  return buildFlightUrl(listing?.flight?.from, dest, { startDate: dates.start, endDate: dates.end });
+}
+
+function hubDriveLabel(flight) {
+  if (!flight?.viaHub) return "";
+  const h = typeof flight.hubDriveHours === "number" ? Math.max(1, Math.round(flight.hubDriveHours)) : null;
+  return h == null ? `to ${flight.viaHub}` : `to ${flight.viaHub} · ${h}h drive`;
 }
 
 function flightSearchDates(listing) {
@@ -8312,7 +8374,8 @@ function FarePrice({ flight, pending, size = 14, tone = "dark" }) {
     );
   }
   if (flight?.live && typeof flight.price === "number") {
-    return <span style={{ fontSize:size, fontWeight:800, color:cLive, fontFamily:F }}>${flight.price}</span>;
+    const hub = flight.viaHub ? ` to ${flight.viaHub}` : "";
+    return <span style={{ fontSize:size, fontWeight:800, color:cLive, fontFamily:F }}>${flight.price}{hub}</span>;
   }
   return <span style={{ fontSize:Math.max(10, size - 2), fontWeight:700, color:cEst, fontFamily:F }}>Check flights</span>;
 }
@@ -8327,7 +8390,8 @@ function FareNote({ flight }) {
   if (flight.live) {
     const a = wd(flight.depDate), b = wd(flight.retDate);
     const span = a && b ? `${a}–${b} · ` : "";
-    return <div style={style}>{span}round trip · 1 adult</div>;
+    const hub = hubDriveLabel(flight);
+    return <div style={style}>{span}{hub ? `${hub} · ` : ""}round trip · 1 adult</div>;
   }
   return <div style={style}>no confirmed fare for these dates</div>;
 }
@@ -8425,7 +8489,8 @@ function cardFareLine(flight, windowStart, windowEnd) {
       const right = full(flight.retDate);
       if (left && right) span = `${left}–${right} · `;
     }
-    return `${span}$${flight.price} round trip`;
+    const hub = hubDriveLabel(flight);
+    return `${span}$${flight.price} round trip${hub ? ` · ${hub}` : ""}`;
   }
   return "Check flights";
 }
@@ -12820,7 +12885,9 @@ function VenueDetailSheet({ listing, rawWx, rawMar, wishlists, onToggle, onClose
               </button>
               <button onClick={() => {
                 const flightLine = listing.flight.live
-                  ? `Flights from $${listing.flight.price} round trip, 1 adult`
+                  ? (listing.flight.viaHub
+                    ? `Flights from $${listing.flight.price} round trip to ${listing.flight.viaHub}, then the drive, 1 adult`
+                    : `Flights from $${listing.flight.price} round trip, 1 adult`)
                   : `Check flights`;
                 const card = `${listing.title}\n${listing.location}\nConditions: ${listing.conditionScore} — ${listing.conditionLabel}\n${flightLine}\n\nFind your next adventure → j1mmychu.github.io/peakly`;
                 copyShareLink(card);
@@ -12832,7 +12899,7 @@ function VenueDetailSheet({ listing, rawWx, rawMar, wishlists, onToggle, onClose
             <div style={{ background:"rgba(255,255,255,0.08)", borderRadius:12, padding:"10px 12px" }}>
               <div style={{ fontSize:10, color:"rgba(255,255,255,0.55)", fontFamily:F, lineHeight:1.6 }}>
                 <strong style={{ color:"white" }}>{listing.title}</strong><br />
-                Conditions: {listing.conditionScore} · {listing.flight.live ? `From $${listing.flight.price}` : "Check flights"}<br />
+                Conditions: {listing.conditionScore} · {listing.flight.live ? (listing.flight.viaHub ? `From $${listing.flight.price} to ${listing.flight.viaHub}` : `From $${listing.flight.price}`) : "Check flights"}<br />
                 <span style={{ color:"rgba(255,255,255,0.45)" }}>Find your next adventure → j1mmychu.github.io/peakly</span>
               </div>
             </div>
@@ -12850,7 +12917,7 @@ function VenueDetailSheet({ listing, rawWx, rawMar, wishlists, onToggle, onClose
               </div>
             </div>
             <div style={{ flex:1, background:"#f0fff4", borderRadius:14, padding:"12px 14px" }}>
-              <div style={{ fontSize:10, fontWeight:700, color:"#aaa", fontFamily:F, textTransform:"uppercase", letterSpacing:"0.06em", marginBottom:3 }}>{groundOnly ? "Getting there" : `Flight from ${listing.flight.from || "—"}`}</div>
+              <div style={{ fontSize:10, fontWeight:700, color:"#aaa", fontFamily:F, textTransform:"uppercase", letterSpacing:"0.06em", marginBottom:3 }}>{groundOnly ? "Getting there" : (listing.flight.viaHub ? `Flight from ${listing.flight.from || "—"} to ${listing.flight.viaHub}` : `Flight from ${listing.flight.from || "—"}`)}</div>
               <div style={{ fontSize:22, fontWeight:900, color: listing.flight.live ? "#16a34a" : "#717171", fontFamily:F }}>
                 {listing.flight.live || groundOnly
                   ? <FarePrice flight={listing.flight} pending={listing.farePending} size={22} />
@@ -12865,7 +12932,7 @@ function VenueDetailSheet({ listing, rawWx, rawMar, wishlists, onToggle, onClose
               {!groundOnly && (
               <div style={{ fontSize:11, color:"#888", fontFamily:F, marginTop:2 }}>
                 {listing.flight.live
-                  ? (listing.flight.pct >= 10 ? `typical $${listing.flight.normal} · ${listing.flight.pct}% below` : "round trip · 1 adult")
+                  ? (listing.flight.pct >= 10 && !listing.flight.viaHub ? `typical $${listing.flight.normal} · ${listing.flight.pct}% below` : "round trip · 1 adult")
                   : "No confirmed fare for these dates"}
               </div>
               )}
@@ -14155,6 +14222,18 @@ function App() {
       seenAp.add(v.ap);
       airports.push(v.ap);
     }
+    for (const v of pool) {
+      for (const hub of (HUB_BY_AIRPORT[v.ap] || [])) {
+        if (seenAp.has(hub)) continue;
+        seenAp.add(hub);
+        airports.push(hub);
+      }
+    }
+    airports.sort((a, b) => {
+      const ah = a === "DEN" || a === "SLC" ? 0 : 1;
+      const bh = b === "DEN" || b === "SLC" ? 0 : 1;
+      return ah - bh;
+    });
     const origins = [origin];
     if (profile.homeAirport2 && profile.homeAirport2 !== origin) origins.push(profile.homeAirport2);
     const chunks = [];
@@ -14396,7 +14475,7 @@ function App() {
     // The trip the card links to. A quote is "live" only when its depart and
     // return are exactly these dates — never a cheaper nearby trip.
     const win = selectedWindow(tripWindow, tripStart, tripEnd);
-    const confirmed = pickWindowFare(duffelPrices[v.id], win.start, win.end);
+    const confirmed = hubFareForVenue(v, homeAp, win.start, win.end, pickWindowFare(duffelPrices[v.id], win.start, win.end));
     const fareAgeMs = confirmed?.foundAt ? Date.now() - new Date(confirmed.foundAt).getTime() : 0;
     const fareStale = !!(confirmed?.foundAt && fareAgeMs > 14 * 24 * 3600 * 1000);
     const driveH = homeAp ? driveHoursTo(homeAp, v.lat, v.lon) : null;
@@ -14421,8 +14500,11 @@ function App() {
           noFly: false,
           pending: false,
           bookUrl: confirmed.bookUrl || null,
+          viaHub: confirmed.viaHub || null,
+          destAp: confirmed.destAp || v.ap,
+          hubDriveHours: confirmed.hubDriveHours != null ? confirmed.hubDriveHours : null,
         }
-      : { ...estimate, price: noFly ? null : estimate.price, from: homeAp, live: false, foundAt: null, depDate: null, retDate: null, nights: null, weekendTrip: false, driveHours: showDrive ? driveH : null, noFly, pending: !!(homeAp && !noFly && pendingAps.has(v.ap)), bookUrl: null };
+      : { ...estimate, price: noFly ? null : estimate.price, from: homeAp, live: false, foundAt: null, depDate: null, retDate: null, nights: null, weekendTrip: false, driveHours: showDrive ? driveH : null, noFly, pending: !!(homeAp && !noFly && pendingAps.has(v.ap)), bookUrl: null, viaHub: null, destAp: v.ap, hubDriveHours: null };
     // Find best window in the 7-day forecast
     let bestDay = 0, bestScore = score;
     const vWx = wxData[v.id], vMar = marData[v.id];

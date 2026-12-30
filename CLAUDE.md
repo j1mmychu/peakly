@@ -157,6 +157,10 @@ This is not hypothetical. On **2026-07-24** a session ran against a clone frozen
 
 **Corollary:** the Cowork sandbox has **no network egress for git**. If `git fetch` fails there, say so out loud and treat all repo state as unverified — do not fall back to the stale ref and call it current.
 
+## Current State (2026-12-30 — whentofly hub fares, 6h refresh, 400/day)
+
+whentofly searches now send `outbound_arrive_by=23:00` and `ch=out-peakly`, including `server/seller-fare.js`. Lookups batch up to 8 destinations per call. Each route refreshes every 6 hours. Live checks are capped at 400 per UTC day and spent first on DEN/SLC and the in-season category. Small ski airports (ASE, EGE, GUC, HDN, MTJ, SAF → DEN; JAC, SUN, BZN → SLC) can show the hub fare labeled `to DEN`/`to SLC` plus drive time; the booking link opens the hub airport. Departure origins stay LAX, SFO, JFK, BOS. The catalog airport walker no longer quote-skips, so BZN and previously dropped beach airports are warmed. Deploy: VPS (`proxy.js`, `weekend-fares.js`, `seller-fare.js`, `fare-lookup.js`, `fare-budget.js`) + GitHub Pages + TestFlight for the hub-fare labels. Do not treat this as deployed until those copies land.
+
 ## Current State (2026-12-28 — four origins, fuller fare warm)
 
 Departure airports are LAX, SFO, NYC/JFK, and Boston only. A saved origin outside that set falls back to LAX; EWR/LGA/NYC map to JFK. Fare pre-warm now waits for every destination (the old 700ms cap fired as soon as one cached fare existed), then fills remaining routes from the Travelpayouts calendar, and only then records a confirmed miss. `/api/flights/latest` was dying on Travelpayouts' plain-text `404 page not found` (`JSON.parse` error at position 4); it now calls `/aviasales/v3/get_latest_prices` and gunzips upstream bodies. Most of the 143 destination airports still have no real Fri–Mon fare in either cache — those stay Check flights. Deploy: VPS (`proxy.js`, `weekend-fares.js`, `seller-fare.js`, `upstream-json.js`, `fare-lookup.js`) + GitHub Pages + TestFlight.

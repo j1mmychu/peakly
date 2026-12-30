@@ -63,7 +63,10 @@ vm.runInContext([
   extractFunction('flightDeadline'),
   extractFunction('getFlightDate'),
   extractFunction('buildFlightUrl'),
+  extractFunction('hubDriveLabel'),
   extractFunction('flightCtaLabel'),
+  extractFunction('flightHref'),
+  extractFunction('flightSearchDates'),
   extractFunction('cardFareLine'),
   extractFunction('priceWithinCap'),
   'const US_AIRPORTS = [{ code:"LAX", label:"Los Angeles" }, { code:"SFO", label:"San Francisco" }, { code:"JFK", label:"NYC · JFK" }, { code:"BOS", label:"Boston" }];',
@@ -77,7 +80,7 @@ vm.runInContext([
 
 const {
   fareMatchesWindow, confirmedFare, fareInsideWindow, pickWindowFare, preferFare, farePairsForWindow,
-  buildFlightUrl, flightCtaLabel, cardFareLine, priceWithinCap, addDaysISO,
+  buildFlightUrl, flightCtaLabel, flightHref, cardFareLine, priceWithinCap, addDaysISO,
   readDestFare, classifyFlightResponse, classifyBatchResponse, rememberFareResult,
   _flightCacheRead, _flightCacheSetMiss, flightDeadline,
   normalizeOrigin, originSearchHits, sanitizeProfileOrigins,
@@ -165,6 +168,17 @@ test('a card never shows an estimate as the fare', () => {
   );
   assert.equal(cardFareLine({ live: false, price: 364, from: 'LAX', pending: true }), 'Loading fares…');
   assert.equal(cardFareLine({ from: '' }), 'Set airport');
+  assert.equal(
+    cardFareLine({ live: true, price: 391, from: 'JFK', depDate: '2027-01-08', retDate: '2027-01-11', viaHub: 'DEN', hubDriveHours: 4.2 }, '2027-01-08', '2027-01-11'),
+    'Fri–Mon · $391 round trip · to DEN · 4h drive'
+  );
+  assert.equal(flightCtaLabel({ live: true, price: 391, from: 'JFK', viaHub: 'DEN' }), 'Flights · from $391 to DEN');
+  const href = flightHref({
+    ap: 'ASE',
+    flight: { from: 'JFK', live: true, depDate: '2027-01-08', retDate: '2027-01-11', destAp: 'DEN', viaHub: 'DEN' },
+  });
+  assert.match(decodeURIComponent(href), /JFK0801DEN11011/);
+  assert.equal(decodeURIComponent(href).includes('ASE'), false);
 });
 
 test('a real Fri–Sun fare counts for a Fri–Mon weekend, a different weekend does not', () => {
@@ -279,6 +293,9 @@ test('departure origins stay on LAX, SFO, NYC/JFK, and Boston', () => {
   assert.equal(normalizeOrigin(''), 'LAX');
   assert.equal(originSearchHits('nyc').map(a => a.code).join(','), 'JFK');
   assert.equal(originSearchHits('chicago').length, 0);
+  assert.equal(originSearchHits('denver').length, 0);
+  assert.equal(normalizeOrigin('DEN'), 'LAX');
+  assert.equal(normalizeOrigin('SLC'), 'LAX');
   const cleaned = sanitizeProfileOrigins({ homeAirport: 'SEA', homeAirport2: 'LGA', homeAirports: ['SEA'] });
   assert.equal(cleaned.homeAirport, 'LAX');
   assert.equal(cleaned.homeAirport2, 'JFK');

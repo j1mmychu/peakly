@@ -115,7 +115,8 @@ function createFareService(opts) {
     persist();
   }
 
-  async function lookupFare(originRaw, destinationRaw, depart_date, return_date) {
+  async function lookupFare(originRaw, destinationRaw, depart_date, return_date, opts) {
+    const skipFallback = !!(opts && opts.skipFallback);
     const origin = String(originRaw || '').toUpperCase();
     const destination = String(destinationRaw || '').toUpperCase();
     if (!IATA_RE.test(origin) || !IATA_RE.test(destination)) {
@@ -142,7 +143,7 @@ function createFareService(opts) {
       return pending;
     }
 
-    const job = computeFare(origin, destination, depart_date, return_date, fareKey)
+    const job = computeFare(origin, destination, depart_date, return_date, fareKey, skipFallback)
       .finally(() => { inflight.delete(fareKey); });
     inflight.set(fareKey, job);
     if (cached && cached.stale && cached.kind !== 'timeout') {
@@ -151,7 +152,7 @@ function createFareService(opts) {
     return job;
   }
 
-  async function computeFare(origin, destination, depart_date, return_date, fareKey) {
+  async function computeFare(origin, destination, depart_date, return_date, fareKey, skipFallback) {
     if (!depart_date || !return_date) {
       const body = emptyBody(destination, depart_date, return_date, true);
       cacheSet(fareKey, body, 'miss');
@@ -162,7 +163,7 @@ function createFareService(opts) {
     // Seller lookup runs beside the calendar. A miss on the calendar is often
     // a real trip the calendar dropped, and waiting for the miss before asking
     // pushes the phone past its 4s batch budget.
-    const fallbackJob = fetchFallback
+    const fallbackJob = fetchFallback && !skipFallback
       ? callWithTimeout(
         () => fetchFallback(origin, destination, depart_date, return_date).then(fare => (fare ? [fare] : [])),
         fallbackMs,
@@ -185,8 +186,10 @@ function createFareService(opts) {
     if (!exact) {
       // Both sources answered and neither had this exact round trip.
       // A timeout is not that answer — don't pin it for the long miss TTL.
+      // A calendar-only warm must not store a miss: the phone still asks
+      // the seller path, and a cached empty would hide that later fare.
       const body = emptyBody(destination, depart_date, return_date, !timedOut);
-      cacheSet(fareKey, body, timedOut ? 'timeout' : 'miss');
+      if (!skipFallback) cacheSet(fareKey, body, timedOut ? 'timeout' : 'miss');
       return { status: 200, body, cache: timedOut ? 'timeout' : 'miss' };
     }
 

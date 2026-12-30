@@ -8,6 +8,7 @@
 
 const https = require('https');
 const { parseJsonBuffer } = require('./upstream-json');
+const budget = require('./fare-budget');
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const IATA_RE = /^[A-Z]{3}$/;
@@ -48,10 +49,19 @@ function pickExact(rows, destination, depart, ret) {
     if (!row || row.outside_requested_window === true) continue;
     const ap = String(row.destination_airport || row.destination || '').toUpperCase();
     if (ap !== destination) continue;
-    const dep = String(row.departure_date || '').slice(0, 10);
+    const dep = String(row.departure_date || row.depart_date || '').slice(0, 10);
     const back = String(row.return_date || '').slice(0, 10);
     if (dep !== depart || back !== ret) continue;
-    const price = row.price && typeof row.price.amount === 'number' ? row.price.amount : null;
+    const arriveDep = typeof row.outbound_departure_local === 'string' ? row.outbound_departure_local : '';
+    const arriveAt = typeof row.outbound_arrival_local === 'string' ? row.outbound_arrival_local : '';
+    if (arriveDep.length >= 16 && arriveAt.length >= 16) {
+      const depDay = arriveDep.slice(0, 10);
+      const arrDay = arriveAt.slice(0, 10);
+      if (arrDay > depDay || (arrDay === depDay && arriveAt.slice(11, 16) > '23:00')) continue;
+    }
+    const price = row.price && typeof row.price.amount === 'number'
+      ? row.price.amount
+      : (typeof row.price === 'number' ? row.price : null);
     if (!(price > 0)) continue;
     const book = typeof row.book_url === 'string' && row.book_url.startsWith('https://') ? row.book_url : null;
     if (!book) continue;
@@ -77,6 +87,7 @@ async function fetchExactSellerFare(origin, destination, depart, ret, timeoutMs)
   if (!DATE_RE.test(depart) || !DATE_RE.test(ret) || ret <= depart) return null;
   const n = nights(depart, ret);
   if (n == null || n < 1 || n > 14) return null;
+  if (!budget.tryConsume(1)) return null;
   const q = new URLSearchParams({
     from, to,
     earliest: depart,
@@ -87,9 +98,29 @@ async function fetchExactSellerFare(origin, destination, depart, ret, timeoutMs)
     currency: 'USD',
     top_n: '5',
     sellers: 'false',
+    ch: 'out-peakly',
+    outbound_arrive_by: '23:00',
   });
   const json = await getJson('https://whentofly.io/search?' + q.toString(), timeoutMs || 2800);
   return pickExact(json && json.results, to, depart, ret);
 }
 
-module.exports = { fetchExactSellerFare, pickExact };
+function sellerSearchUrl(origin, destination, depart, ret) {
+  const n = nights(depart, ret);
+  const q = new URLSearchParams({
+    from: origin, to: destination,
+    earliest: depart,
+    latest: ret,
+    min_days: String(n),
+    max_days: String(n),
+    one_way: 'false',
+    currency: 'USD',
+    top_n: '5',
+    sellers: 'false',
+    ch: 'out-peakly',
+    outbound_arrive_by: '23:00',
+  });
+  return 'https://whentofly.io/search?' + q.toString();
+}
+
+module.exports = { fetchExactSellerFare, pickExact, sellerSearchUrl };
