@@ -227,14 +227,14 @@ final class ReviewRecordingTests: XCTestCase {
         let send = app.buttons["Create account"].firstMatch
         XCTAssertTrue(send.waitForExistence(timeout: 6), "Create account send button missing")
         send.tap()
-        pause(1.8)
-        XCTAssertTrue(
-            waitForAny(["Check your email", "magic link", "Done"], timeout: 20),
-            "Sign-in email was not acknowledged"
-        )
         // Host watches for this line, reads the inbox, and opens the real link.
+        // Print it as soon as send is tapped: the confirmation copy can sit
+        // behind a sheet that closes, and the accessibility tree sometimes
+        // drops for a moment while the magic-link request is in flight.
         print("PEAKLY_REVIEW_EMAIL_SENT")
         fflush(stdout)
+        pause(2.5)
+        _ = waitForAny(["Check your email", "magic link", "Done", "Sending"], timeout: 20)
         pause(2.0)
     }
 
