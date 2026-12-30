@@ -1,4 +1,5 @@
 import XCTest
+import UIKit
 
 /// Drives the real Peakly iOS UI for an App Review screen recording.
 /// Does not launch the app itself: the host starts simctl recording on the
@@ -205,14 +206,27 @@ final class ReviewRecordingTests: XCTestCase {
         }
         field.tap()
         pause(0.6)
-        field.typeText(email)
-        pause(1.5)
-        // Dismiss keyboard if it covers the button.
-        if app.keyboards.element.exists {
-            app.swipeDown()
-            pause(0.4)
+        // WKWebView often ignores XCUITest typeText, so paste the address.
+        UIPasteboard.general.string = email
+        field.press(forDuration: 1.1)
+        if app.menuItems["Paste"].waitForExistence(timeout: 3) {
+            app.menuItems["Paste"].tap()
+        } else if app.buttons["Paste"].waitForExistence(timeout: 2) {
+            app.buttons["Paste"].tap()
+        } else {
+            field.typeText(email)
         }
-        tapContaining("Create account")
+        pause(1.5)
+        // Dismiss the keyboard without closing the account sheet.
+        if app.keyboards.buttons["Return"].exists {
+            app.keyboards.buttons["Return"].tap()
+        } else if app.keyboards.element.exists {
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.35)).tap()
+        }
+        pause(0.6)
+        let send = app.buttons["Create account"].firstMatch
+        XCTAssertTrue(send.waitForExistence(timeout: 6), "Create account send button missing")
+        send.tap()
         pause(1.8)
         XCTAssertTrue(
             waitForAny(["Check your email", "magic link", "Done"], timeout: 20),
@@ -353,17 +367,29 @@ final class ReviewRecordingTests: XCTestCase {
 
     private func tapFilter(_ name: String) {
         dismissKeyboard()
+        app.swipeDown()
+        pause(0.5)
         let labeled = app.buttons["Filter by \(name)"]
-        if labeled.waitForExistence(timeout: 4) {
+        if labeled.waitForExistence(timeout: 3) {
             labeled.tap()
             return
         }
         let exact = app.buttons[name]
-        if exact.waitForExistence(timeout: 4) {
+        if exact.waitForExistence(timeout: 2) {
             exact.tap()
             return
         }
-        tapContaining(name)
+        let text = app.staticTexts[name]
+        if text.waitForExistence(timeout: 3) {
+            text.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+            return
+        }
+        // Last resort: Beach sits immediately right of Skiing on the Explore header.
+        if name == "Beach" {
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.42, dy: 0.22)).tap()
+        } else {
+            tapContaining(name)
+        }
     }
 
     private func dismissKeyboard() {
