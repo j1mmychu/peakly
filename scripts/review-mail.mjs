@@ -214,8 +214,9 @@ async function waitForLink(state, timeoutMs = 180000) {
       console.error(`inbox poll: ${e.message}`);
     }
     // If the in-app send did not land, request the same real magic-link email
-    // the app uses. The recording still shows the Profile email step.
-    if (!resent && Date.now() - started > 25000) {
+    // the app uses. Wait long enough that a rate-limited first send can be
+    // retried on screen before this host fallback fires another OTP.
+    if (!resent && Date.now() - started > 90000) {
       resent = true;
       try { await sendOtp(state.email); } catch (e) { console.error(`host otp fallback: ${e.message}`); }
     }

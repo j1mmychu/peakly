@@ -191,7 +191,7 @@ path = sys.argv[2]
 # Target ~60-120s. If the honest take is longer, speed the whole clip just
 # enough to land near 120s rather than cutting steps out of the flow.
 if dur > 125:
-    speed = min(dur / 118.0, 1.6)
+    speed = min(dur / 118.0, 2.4)
     tmp = path + ".tmp.mp4"
     subprocess.check_call([
         "ffmpeg", "-y", "-i", path,

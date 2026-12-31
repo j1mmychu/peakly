@@ -52,8 +52,10 @@ final class ReviewRecordingTests: XCTestCase {
         springboard.activate()
         pause(1.6)
         var icon = springboard.icons["Peakly"]
-        if !icon.waitForExistence(timeout: 4) {
-            springboard.swipeLeft()
+        if !icon.waitForExistence(timeout: 6) {
+            // Stay on the first Home Screen page. A left swipe hid Peakly on
+            // the previous take and the recording then opened from a later page.
+            springboard.swipeRight()
             pause(0.8)
             icon = springboard.icons["Peakly"]
         }
@@ -61,8 +63,6 @@ final class ReviewRecordingTests: XCTestCase {
         pause(1.2)
         // iOS 26 SpringBoard often exposes the Peakly icon with a zero frame, so
         // a direct icon tap does not land. Tap the visible Home Screen slot.
-        // If the tap misses, launch the installed app so the rest of the flow
-        // can still be recorded from a real cold start.
         if icon.isHittable {
             icon.tap()
         } else {
@@ -72,7 +72,11 @@ final class ReviewRecordingTests: XCTestCase {
             XCUIDevice.shared.press(.home)
             springboard.activate()
             pause(0.8)
-            springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.62, dy: 0.27)).tap()
+            if springboard.icons["Peakly"].exists && springboard.icons["Peakly"].isHittable {
+                springboard.icons["Peakly"].tap()
+            } else {
+                springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.62, dy: 0.27)).tap()
+            }
         }
         if !app.wait(for: .runningForeground, timeout: 6) {
             app.activate()
@@ -126,7 +130,8 @@ final class ReviewRecordingTests: XCTestCase {
         pause(1.6)
         tapFilter("Skiing")
         pause(1.5)
-        waitForPrice(timeout: 70)
+        waitForScore(timeout: 40)
+        waitForPrice(timeout: 50)
         pause(1.8)
     }
 
@@ -166,10 +171,11 @@ final class ReviewRecordingTests: XCTestCase {
         pause(2.0)
 
         // Detail CTA opens the seller. Card Book is an <a>. Either way Safari
-        // or an in-app browser should appear.
-        let leftApp = safari.wait(for: .runningForeground, timeout: 8) || !app.staticTexts["7-Day Forecast"].exists
+        // or an in-app browser should appear. Hold on the seller page so the
+        // recording shows the outbound link, not just the app-switcher flash.
+        let leftApp = safari.wait(for: .runningForeground, timeout: 10) || !app.staticTexts["7-Day Forecast"].exists
         if leftApp {
-            pause(2.2)
+            pause(3.2)
         }
         app.activate()
         XCTAssertTrue(app.wait(for: .runningForeground, timeout: 10), "Did not return to Peakly after Book")
@@ -238,19 +244,26 @@ final class ReviewRecordingTests: XCTestCase {
         let send = app.buttons["Create account"].firstMatch
         XCTAssertTrue(send.waitForExistence(timeout: 6), "Create account send button missing")
         send.tap()
+        pause(2.5)
+        // Supabase rate-limits OTP mail. The previous take showed
+        // "Too many sign-in emails" and never delivered a link.
+        if element(containing: "Too many sign-in").exists || element(containing: "Wait a minute").exists {
+            pause(70)
+            if app.buttons["Create account"].firstMatch.exists {
+                app.buttons["Create account"].firstMatch.tap()
+                pause(2.5)
+            }
+        }
+        let sent = waitForAny(["Check your email", "one-tap link", "magic link"], timeout: 25)
+        XCTAssertTrue(sent, "Magic-link send was not confirmed on screen")
         // Host watches for this line, reads the inbox, and opens the real link.
-        // Print it as soon as send is tapped: the confirmation copy can sit
-        // behind a sheet that closes, and the accessibility tree sometimes
-        // drops for a moment while the magic-link request is in flight.
         print("PEAKLY_REVIEW_EMAIL_SENT")
         fflush(stdout)
-        pause(2.5)
-        _ = waitForAny(["Check your email", "magic link", "Done", "Sending"], timeout: 20)
         pause(2.0)
     }
 
     private func waitForSignedIn(email: String) {
-        let deadline = Date().addingTimeInterval(150)
+        let deadline = Date().addingTimeInterval(180)
         while Date() < deadline {
             handleSystemAlerts()
             if safari.state == .runningForeground {
@@ -371,8 +384,19 @@ final class ReviewRecordingTests: XCTestCase {
 
     private func dismissExplainerIfPresent() {
         if element(containing: "How Peakly scores").exists {
-            if app.buttons["Dismiss"].exists { app.buttons["Dismiss"].tap() }
+            if app.buttons["Got it"].exists { app.buttons["Got it"].tap() }
+            else if app.buttons["Dismiss"].exists { app.buttons["Dismiss"].tap() }
+            else { tapContaining("Got it") }
             pause(0.8)
+        }
+    }
+
+    private func waitForScore(timeout: TimeInterval) {
+        let deadline = Date().addingTimeInterval(timeout)
+        while Date() < deadline {
+            let scored = app.staticTexts.matching(NSPredicate(format: "label MATCHES '^[0-9]{2,3}$'")).firstMatch
+            if scored.exists { return }
+            pause(1.0)
         }
     }
 
