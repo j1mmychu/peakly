@@ -7,10 +7,12 @@
 const fs = require('fs');
 const path = require('path');
 const fareBudget = require('./fare-budget');
+const ignavBudget = require('./ignav-budget');
+const { searchRoundTrip } = require('./ignav-fare');
 const {
   lookupWindowFares, venueAirports, cacheSnapshot, rememberFare, markMisses,
   windowPairs, prioritizeAirports, routesNeedingRefresh, originCacheStats,
-  getCachedWindowMiss, WARM_ORIGINS, REFRESH_AGE_MS,
+  getCachedWindowMiss, getCachedWindowFare, WARM_ORIGINS, REFRESH_AGE_MS,
 } = require('./weekend-fares');
 
 const SCHEDULER_MS = 20 * 60 * 1000;
@@ -92,6 +94,76 @@ function createFareWarmer(opts) {
   let running = false;
   let schedulerTimer = null;
   let utcTimer = null;
+
+  const missingAfterOtherSources = (origin, aps, window) => {
+    const snap = cacheSnapshot(origin, window.start, window.end);
+    const hubs = [];
+    const rest = [];
+    for (const raw of aps || []) {
+      const ap = String(raw || '').toUpperCase();
+      if (!ap || ap === origin) continue;
+      if (snap.results[ap] || getCachedWindowFare(origin, ap, window.start, window.end)) continue;
+      if (ap === 'DEN' || ap === 'SLC') hubs.push(ap);
+      else rest.push(ap);
+    }
+    return [...hubs, ...rest];
+  };
+
+  const fillIgnavFares = async (window, ordered, ignavOpts) => {
+    if (!ignavBudget.enabled()) return { filled: 0, skipped: 'disabled' };
+    if (ignavBudget.remainingToday() <= 0) {
+      const snap = ignavBudget.snapshot();
+      console.log(`[ignav] skip remaining=0 today=${snap.requests_today}/${snap.daily_cap} lifetime=${snap.lifetime_used}/${snap.lifetime_cap} disabled_until=${snap.disabled_until || '-'}`);
+      return { filled: 0, skipped: 'budget' };
+    }
+    let filled = 0;
+    const fetchRoundTrip = ignavOpts && ignavOpts.fetchRoundTrip;
+    const backoffMs = ignavOpts && ignavOpts.backoffMs;
+    const origins = ['LAX', 'SFO', 'JFK', 'BOS'];
+    const others = ['SFO', 'JFK', 'BOS'];
+    for (const origin of origins) {
+      if (ignavBudget.snapshot().disabled_until) break;
+      let quota = 0;
+      if (origin === 'LAX') {
+        quota = ignavBudget.remainingForOrigin('LAX');
+      } else {
+        const left = ignavBudget.remainingAfterLax();
+        const still = others.length - others.indexOf(origin);
+        quota = still > 0 ? Math.ceil(left / still) : 0;
+      }
+      if (quota <= 0) continue;
+      const missing = missingAfterOtherSources(origin, ordered, window);
+      let usedHere = 0;
+      for (const dest of missing) {
+        if (usedHere >= quota) break;
+        if (ignavBudget.remainingToday() <= 0) break;
+        if (ignavBudget.snapshot().disabled_until) break;
+        const before = ignavBudget.snapshot().requests_today;
+        const out = await searchRoundTrip(origin, dest, window.start, window.end, {
+          fetchRoundTrip,
+          backoffMs,
+        });
+        const after = ignavBudget.snapshot().requests_today;
+        usedHere += Math.max(0, after - before);
+        if (out && out.disabled) break;
+        if (out && out.fare) {
+          const stored = rememberFare(origin, dest, window.start, window.end, {
+            price: out.fare.price,
+            depart_date: out.fare.depart_date,
+            return_date: out.fare.return_date,
+            book_url: null,
+            source: 'ignav',
+            fetched_at: out.fare.fetched_at || null,
+          }, { fetched_at: out.fare.fetched_at || null });
+          if (stored) filled += 1;
+        }
+        if (out && out.failed && (out.status === 429 || out.status === 503)) break;
+      }
+    }
+    const snap = ignavBudget.snapshot();
+    console.log(`[ignav] prefetch filled=${filled} today=${snap.requests_today}/${snap.daily_cap} lifetime=${snap.lifetime_used}/${snap.lifetime_cap} window=${window.start}/${window.end}`);
+    return { filled };
+  };
 
   const fillCalendarFares = async (origin, aps, window) => {
     const pairs = windowPairs(window.start, window.end);
@@ -213,6 +285,9 @@ function createFareWarmer(opts) {
       for (const origin of WARM_ORIGINS) {
         await warm(origin, ordered, win, { category: 'current', refreshOnly });
       }
+      // Ignav is slow (4–10s) and budget-capped. It runs only here, after
+      // Travelpayouts and whentofly, and only for the current weekend.
+      await fillIgnavFares(win, ordered);
       // Next weekend still gets a Travelpayouts fill when the seller budget
       // is gone. Seller checks for that window stay inside the leftover cap.
       for (const origin of WARM_ORIGINS) {
@@ -260,11 +335,13 @@ function createFareWarmer(opts) {
       window: win,
       next_window: nextWin,
       origins,
+      ignav: ignavBudget.snapshot(),
     };
   };
 
   return {
     fillCalendarFares,
+    fillIgnavFares,
     warm,
     runWarm,
     start,

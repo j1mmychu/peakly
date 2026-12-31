@@ -39,15 +39,16 @@ A displayed price is the round trip the booking link opens: same origin,
 destination, depart date, return date, 1 adult. Nearest-day, month-cheapest,
 and one-way fares are not returned.
 
-- Fresh cache window and maximum age served: **6 hours**. Older quotes are dropped. The card shows Check flights. The 6-hour max age is unchanged.
-- Every served weekend fare includes `fetched_at` (ISO time this proxy stored it), including DEN and SLC hub rows. `fetched_at` changes only when Travelpayouts or whentofly actually returned that fare. A cache read keeps the original time.
-- Lookup order on every fare route: shared weekend cache, then Travelpayouts, then a batched whentofly search only when both miss.
+- Fresh cache window and maximum age served: **6 hours**. Older quotes are dropped. The card shows Check flights. Ignav prefetch quotes stay visible up to **24 hours** with their original `fetched_at`, because the daily Ignav cap cannot refill a 6-hour expiry.
+- Every served weekend fare includes `fetched_at` (ISO time this proxy stored it), including DEN and SLC hub rows. `fetched_at` changes only when Travelpayouts, whentofly, or Ignav actually returned that fare. A cache read keeps the original time.
+- Lookup order on every fare route: shared weekend cache, then Travelpayouts, then a batched whentofly search only when both miss. Ignav is **not** on that request path.
 - `/api/flights` and `/api/weekend-fares` read the same weekend cache for matching dates.
 - Lookups batch up to 8 destinations, send `outbound_arrive_by=23:00` and `ch=out-peakly`, and stay inside 400 live checks per UTC day. Travelpayouts fill still runs when that budget is gone, including next weekend.
 - A route is negative-cached only after every source was queried and returned nothing. A budget skip, 429, or timeout stays retryable.
 - Travelpayouts calendar and month-matrix stay under 180 requests/minute, retry 429s with backoff, and log those 429s.
 - Weekend windows follow US Pacific and Eastern dates, matching `upcomingFridayISO` in the app. After 7 PM ET the UTC date can already be Friday; the warm still prices the Friday the app is showing.
 - A 20-minute scheduler refreshes entries about 4.5 hours old. Startup refreshes only missing or near-expiry routes.
+- After Travelpayouts and whentofly, the background warmer may fill still-missing **current-weekend** routes from Ignav (`POST /api/fares/round-trip`). Only `price.status=verified` itineraries that arrive Friday by 23:00 local and return by Monday are kept. Booking links stay on the existing date-exact deep links. Daily cap `IGNAV_DAILY_CAP` (default 30), lifetime cap `IGNAV_LIFETIME_CAP` (default 920). HTTP 402 disables Ignav for 24 hours.
 
 ```
 GET /api/flights?origin=JFK&destination=DEN&depart_date=2027-01-08&return_date=2027-01-11
@@ -82,6 +83,7 @@ Copy every runtime file, not only `proxy.js`:
 scp server/proxy.js server/snow.js server/forecast.js \
     server/fare-lookup.js server/fare-policy.js server/weekend-fares.js \
     server/seller-fare.js server/fare-budget.js server/fare-warm.js \
+    server/ignav-fare.js server/ignav-budget.js \
     server/travelpayouts.js server/upstream-json.js server/log.js \
     server/ski-venues.json server/beach-venues.json \
     server/ecosystem.config.cjs server/package.json \
@@ -106,6 +108,9 @@ npm install
 
 ```
 TRAVELPAYOUTS_TOKEN=...          # required, server-side only
+IGNAV_API_KEY=...                # optional; unset disables Ignav entirely
+IGNAV_DAILY_CAP=30               # optional, default 30
+IGNAV_LIFETIME_CAP=920           # optional, default 920
 PORT=3001
 APNS_KEY_ID=...
 APNS_TEAM_ID=...
@@ -144,4 +149,4 @@ curl -sS "https://peakly-api.duckdns.org/api/weekend-fares/status?origin=JFK&dep
 - `TRAVELPAYOUTS_TOKEN` is never in client code.
 - `/api/alerts` is in-memory. A restart clears registrations.
 - The proxy binds to `127.0.0.1` only.
-- Fare sources are Travelpayouts calendar/month-matrix and the no-key whentofly search. No paid flight API.
+- Fare sources are Travelpayouts calendar/month-matrix, the no-key whentofly search, and a budget-capped Ignav prefetch. `IGNAV_API_KEY` stays server-side and is never logged. Ignav is never called from `/api/flights` or `/api/weekend-fares`.

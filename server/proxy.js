@@ -272,6 +272,7 @@ function weekendFareBody(destination, fare) {
       fetched_at: fare.fetched_at || null,
       exact: true,
       book_url: fare.book_url || null,
+      source: fare.source || null,
     } } },
     mode: 'specific',
     source: fare.source || 'weekend-cache',
@@ -1125,6 +1126,7 @@ app.get('/health', (req, res) => {
     poll: _pollStats,
     apns: _apnsConfigured() ? 'configured' : 'unconfigured',
     whentofly: fareBudget.snapshot(),
+    ignav: require('./ignav-budget').snapshot(),
   });
 });
 

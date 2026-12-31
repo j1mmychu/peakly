@@ -157,6 +157,10 @@ This is not hypothetical. On **2026-07-24** a session ran against a clone frozen
 
 **Corollary:** the Cowork sandbox has **no network egress for git**. If `git fetch` fails there, say so out loud and treat all repo state as unverified — do not fall back to the stale ref and call it current.
 
+## Current State (2026-12-31 — Ignav prefetch fallback)
+
+Ignav (`POST /api/fares/round-trip`, `X-Api-Key` from `IGNAV_API_KEY`) fills current-weekend routes still empty after Travelpayouts and whentofly. It runs only in the background warmer — never on an app request. Caps: `IGNAV_DAILY_CAP` 30 (LAX ~half), `IGNAV_LIFETIME_CAP` 920 on disk. HTTP 402 disables it 24h. Verified fares only; Friday arrival by 23:00; return by Monday. Empty Ignav results cache 24h. Ignav quotes stay visible 24h with true `fetched_at`. `/health.ignav` reports today/lifetime/disabled-until. Deploy: VPS (`ignav-fare.js`, `ignav-budget.js`, `fare-warm.js`, `weekend-fares.js`, `proxy.js`, `fare-lookup.js`) + Pages/TestFlight for the 24h client max-age. Set the three env vars, `pm2 restart peakly-proxy`.
+
 ## Current State (2026-12-31 — fare budget drain)
 
 A cold app open was spending ~500 unbatched whentofly checks and emptying the 400/day budget within minutes of the UTC reset. Lookup order is now shared weekend cache → Travelpayouts → batched 8-destination whentofly. Travelpayouts fill always runs, including at 0 seller budget. Warm checks cannot spend the 80-check phone reserve; current weekend is capped at 240, next weekend at 80. A 20-minute scheduler refreshes ~4.5h-old entries; startup refreshes only missing/near-expiry. The 6h max age is unchanged. `/health` reports per-origin fresh/empty counts and last warm time. Deploy: VPS (`proxy.js`, `fare-lookup.js`, `fare-budget.js`, `fare-warm.js`, `weekend-fares.js`, `seller-fare.js`) — no TestFlight, `app.jsx` unchanged.

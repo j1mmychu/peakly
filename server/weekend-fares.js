@@ -19,6 +19,10 @@ const IATA_RE = /^[A-Z]{3}$/;
 // the fare is gone and the card says Check flights.
 const CACHE_TTL_MS = 6 * 60 * 60 * 1000;
 const CACHE_MAX_AGE_MS = 6 * 60 * 60 * 1000;
+// Ignav searches are capped at ~30/day, so a 6h drop would erase the fare
+// before the warmer could refill it. Keep those rows visible for 24h with
+// the original fetched_at. Other sources stay on the 6h rule.
+const IGNAV_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 const REFRESH_AGE_MS = Math.round(4.5 * 60 * 60 * 1000);
 const CACHE_FILE = process.env.WEEKEND_FARE_CACHE || path.join(__dirname, 'weekend-fare-cache.json');
 const BATCH_SIZE = 8;
@@ -34,11 +38,15 @@ function cacheKey(origin, dest, start, end) {
   return origin + '|' + dest + '|' + start + '|' + end;
 }
 
+function maxAgeForFare(fare) {
+  return fare && fare.source === 'ignav' ? IGNAV_MAX_AGE_MS : CACHE_MAX_AGE_MS;
+}
+
 function cacheGet(key) {
   const hit = _cache.get(key);
   if (!hit) return null;
   const age = Date.now() - hit.fetchedAt;
-  if (!(age >= 0) || age > CACHE_MAX_AGE_MS) {
+  if (!(age >= 0) || age > maxAgeForFare(hit.fare)) {
     _cache.delete(key);
     return null;
   }
@@ -100,7 +108,7 @@ function persistNow() {
     const misses = {};
     const now = Date.now();
     for (const [k, v] of _cache) {
-      if (Date.now() - v.fetchedAt <= CACHE_MAX_AGE_MS) fares[k] = v;
+      if (Date.now() - v.fetchedAt <= maxAgeForFare(v.fare)) fares[k] = v;
     }
     for (const [k, at] of _miss) {
       if (now - at <= MISS_TTL_MS) misses[k] = at;
@@ -115,7 +123,7 @@ function loadCache() {
     const now = Date.now();
     const fareObj = obj && obj.fares && typeof obj.fares === 'object' ? obj.fares : obj;
     for (const [k, v] of Object.entries(fareObj || {})) {
-      if (v && v.fare && v.fetchedAt && now - v.fetchedAt <= CACHE_MAX_AGE_MS) _cache.set(k, v);
+      if (v && v.fare && v.fetchedAt && now - v.fetchedAt <= maxAgeForFare(v.fare)) _cache.set(k, v);
     }
     const missObj = obj && obj.misses && typeof obj.misses === 'object' ? obj.misses : {};
     for (const [k, at] of Object.entries(missObj)) {
@@ -558,7 +566,7 @@ function cacheCount(origin, start, end) {
   let n = 0;
   for (const [k, v] of _cache) {
     if (!k.startsWith(prefix) || !k.endsWith('|' + winS + '|' + winE)) continue;
-    if (Date.now() - v.fetchedAt <= CACHE_MAX_AGE_MS) n++;
+    if (Date.now() - v.fetchedAt <= maxAgeForFare(v.fare)) n++;
   }
   return n;
 }
@@ -579,7 +587,7 @@ function cacheSnapshot(origin, start, end) {
   for (const [k, v] of _cache) {
     if (!k.startsWith(prefix) || !k.endsWith(suffix) || !v || !v.fare) continue;
     const age = Date.now() - v.fetchedAt;
-    if (!(age >= 0) || age > CACHE_MAX_AGE_MS) continue;
+    if (!(age >= 0) || age > maxAgeForFare(v.fare)) continue;
     const dest = k.split('|')[1];
     if (!IATA_RE.test(dest)) continue;
     results[dest] = publicFare(v);
@@ -614,7 +622,7 @@ function getCachedExactFare(origin, dest, depart, ret) {
     const parts = k.split('|');
     if (parts[0] !== from || parts[1] !== ap || !v || !v.fare) continue;
     const age = Date.now() - v.fetchedAt;
-    if (!(age >= 0) || age > CACHE_MAX_AGE_MS) continue;
+    if (!(age >= 0) || age > maxAgeForFare(v.fare)) continue;
     if (v.fare.depart_date !== dep || v.fare.return_date !== back) continue;
     if (!(v.fare.price > 0)) continue;
     if (!best || v.fare.price < best.fare.price || (v.fare.price === best.fare.price && v.fetchedAt > best.fetchedAt)) {
@@ -726,6 +734,6 @@ module.exports = {
   rememberFare, markMisses, windowPairs, getCachedExactFare, getCachedWindowFare,
   getCachedWindowMiss, routesNeedingRefresh, originCacheStats,
   searchUrl, outboundArrivesInTime, prioritizeAirports, BATCH_SIZE,
-  CACHE_TTL_MS, CACHE_MAX_AGE_MS, REFRESH_AGE_MS, WARM_ORIGINS,
+  CACHE_TTL_MS, CACHE_MAX_AGE_MS, IGNAV_MAX_AGE_MS, REFRESH_AGE_MS, WARM_ORIGINS,
   _setFetchedAtForTest, _resetCacheForTests, persistNow,
 };
