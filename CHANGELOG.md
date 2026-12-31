@@ -2,6 +2,9 @@
 
 Historical "what was shipped" and "decisions made" log. Moved out of CLAUDE.md on 2026-04-10 to keep the shared brain lean. Read this when you need historical context — otherwise stay focused on CLAUDE.md.
 
+## 2026-12-31 — Ignav prefetch fallback
+Background warmer can fill current-weekend routes still missing after Travelpayouts and whentofly using Ignav round-trip search. Caps: 30/day (LAX about half) and 920 lifetime, persisted on disk. HTTP 402 disables Ignav for 24 hours. Phone request paths never call Ignav. Verified fares only; existing booking-link behavior unchanged.
+
 ## 2026-05-09 — scoring tightening (front-page truth)
 Three holes plugged in `scoreVenue` + `scoreWeekend`:
 - **Split-weekend support.** Best-2 pair was *consecutive only* — Fri 92 / Sat 40 / Sun 92 averaged the worst pair (~66) and lied about firing weekends. Now considers every pair; if non-consecutive wins AND the gap day is >15 below the pair avg, returns `splitWeekend: true`, days_str = `Fri & Sun`, period = `firing · skip Sat`. Otherwise re-picks the best consecutive pair (don't manufacture splits from noise).

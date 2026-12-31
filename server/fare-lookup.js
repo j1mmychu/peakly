@@ -60,6 +60,7 @@ function fareBody(destination, exact) {
       fetched_at: exact.fetched_at || null,
       exact: true,
       book_url: exact.book_url || null,
+      source: exact.source || null,
     } } },
     mode: 'specific',
     source: exact.source,

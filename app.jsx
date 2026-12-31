@@ -14,7 +14,7 @@ if (typeof Sentry !== "undefined" && Sentry.init) {
 
 // Build stamp — bump in lockstep with sw.js CACHE_NAME on each ship.
 // Rendered in Profile footer so "what version am I on?" takes 1 second.
-const PEAKLY_BUILD = "20261230b";
+const PEAKLY_BUILD = "20261231a";
 
 // ─── Cloud sync (Supabase) — lazy-loaded ──────────────────────────────────────
 // Sync is "configured" when both URL + anon key are set. The Supabase JS lib
@@ -5300,6 +5300,12 @@ const FLIGHT_CACHE_MAX_AGE = 6 * 60 * 60 * 1000; // drop quotes older than this
 // whentofly cache window and the proxy warm interval.
 const WEEKEND_FARE_TTL = 6 * 60 * 60 * 1000;
 const WEEKEND_FARE_MAX_AGE = 6 * 60 * 60 * 1000;
+// Ignav prefetch quotes stay visible for 24h because the server can only
+// refresh a handful of those routes per day. fetched_at stays the observation time.
+const IGNAV_FARE_MAX_AGE = 24 * 60 * 60 * 1000;
+function weekendFareMaxAge(fare) {
+  return fare && fare.source === "ignav" ? IGNAV_FARE_MAX_AGE : WEEKEND_FARE_MAX_AGE;
+}
 
 function _flightCacheKey(origin, dest, departDate, returnDate) {
   return `peakly_flights_${origin}_${dest}_${departDate || ""}_${returnDate || ""}`;
@@ -5321,7 +5327,7 @@ function _flightCacheRead(origin, dest, departDate, returnDate) {
       return { miss: true, fresh: true, data: null };
     }
     const data = parsed.data;
-    if (!data || age > FLIGHT_CACHE_MAX_AGE) { localStorage.removeItem(k); return null; }
+    if (!data || age > (data.source === "ignav" ? IGNAV_FARE_MAX_AGE : FLIGHT_CACHE_MAX_AGE)) { localStorage.removeItem(k); return null; }
     // Exact pair, or a real trip whose dates sit inside this weekend window.
     if (!fareMatchesWindow(data, departDate, returnDate) && !fareInsideWindow(data, departDate, returnDate)) {
       localStorage.removeItem(k);
@@ -5339,7 +5345,7 @@ function readCachedFareMap(homeAirport, homeAirport2, departDate, returnDate) {
     for (const v of VENUES) {
       if (byAp[v.ap]) continue;
       const hit = _flightCacheRead(origin, v.ap, departDate, returnDate);
-      if (!hit || hit.miss || !(hit.age < WEEKEND_FARE_MAX_AGE)) continue;
+      if (!hit || hit.miss || !(hit.age < weekendFareMaxAge(hit.data))) continue;
       byAp[v.ap] = { ...hit.data, fetchedAt: Date.now() - hit.age };
     }
   }
@@ -5361,7 +5367,7 @@ function _weekendFareKey(origin, ap, start, end) {
 function readWeekendFare(origin, ap, start, end) {
   try {
     const raw = JSON.parse(localStorage.getItem(_weekendFareKey(origin, ap, start, end)) || "null");
-    if (!raw || !(Date.now() - raw.fetchedAt < WEEKEND_FARE_MAX_AGE)) return null;
+    if (!raw || !(Date.now() - raw.fetchedAt < weekendFareMaxAge(raw))) return null;
     if (!fareInsideWindow(raw, start, end)) return null;
     return raw;
   } catch { return null; }
@@ -5379,6 +5385,7 @@ function writeWeekendFare(origin, ap, fare, start, end) {
       viaHub: fare.viaHub || null,
       destAp: fare.destAp || fare.dest_ap || null,
       hubDriveHours: fare.hubDriveHours != null ? fare.hubDriveHours : null,
+      source: fare.source || null,
     }));
   } catch {}
 }
@@ -5401,7 +5408,7 @@ function readFareSnap(origin, start, end) {
     for (const ap of Object.keys(raw.fares)) {
       const fare = raw.fares[ap];
       const ts = (fare && fare.fetchedAt) || raw.ts || 0;
-      if (fare && Date.now() - ts < WEEKEND_FARE_MAX_AGE) fares[ap] = fare;
+      if (fare && Date.now() - ts < weekendFareMaxAge(fare)) fares[ap] = fare;
     }
     return fares;
   } catch { return {}; }
@@ -5421,6 +5428,7 @@ function writeFareSnap(origin, start, end, ap, fare) {
       viaHub: fare.viaHub || null,
       destAp: fare.destAp || fare.dest_ap || null,
       hubDriveHours: fare.hubDriveHours != null ? fare.hubDriveHours : null,
+      source: fare.source || null,
     };
     localStorage.setItem(key, JSON.stringify({ ts: Date.now(), fares: prev }));
   } catch {}
@@ -5437,7 +5445,17 @@ function _flightCacheCleanup() {
         try {
           const parsed = JSON.parse(localStorage.getItem(key));
           const ts = parsed.ts || parsed.fetchedAt || 0;
-          if (now - ts > FLIGHT_CACHE_MAX_AGE) keysToRemove.push(key);
+          const fare = parsed.data || parsed;
+          const maxAge = (key.startsWith("peakly_wkndfare_") || (fare && fare.source === "ignav"))
+            ? weekendFareMaxAge(fare)
+            : FLIGHT_CACHE_MAX_AGE;
+          if (key.startsWith("peakly_fare_snap_")) {
+            const fares = parsed.fares || {};
+            const keep = Object.values(fares).some(f => f && now - (f.fetchedAt || parsed.ts || 0) <= weekendFareMaxAge(f));
+            if (!keep && now - ts > FLIGHT_CACHE_MAX_AGE) keysToRemove.push(key);
+            continue;
+          }
+          if (now - ts > maxAge) keysToRemove.push(key);
         } catch { keysToRemove.push(key); }
       }
     }
@@ -6590,6 +6608,7 @@ function confirmedFare(raw, depart, ret) {
     viaHub: raw.viaHub || null,
     destAp: raw.destAp || raw.dest_ap || null,
     hubDriveHours: typeof raw.hubDriveHours === "number" ? raw.hubDriveHours : null,
+    source: raw.source || null,
   };
 }
 
@@ -6625,6 +6644,7 @@ function pickWindowFare(raw, start, end) {
     viaHub: raw.viaHub || null,
     destAp: raw.destAp || raw.dest_ap || null,
     hubDriveHours: typeof raw.hubDriveHours === "number" ? raw.hubDriveHours : null,
+    source: raw.source || null,
   };
 }
 
@@ -6666,7 +6686,7 @@ function hubFareForVenue(venue, origin, start, end, localFare) {
     const raw = snap[hub] || readWeekendFare(origin, hub, start, end);
     const picked = pickWindowFare(raw, start, end);
     if (!picked) continue;
-    if (picked.fetchedAt && Date.now() - picked.fetchedAt > WEEKEND_FARE_MAX_AGE) continue;
+    if (picked.fetchedAt && Date.now() - picked.fetchedAt > weekendFareMaxAge(picked)) continue;
     const labeled = {
       ...picked,
       viaHub: hub,
@@ -6736,6 +6756,7 @@ function readDestFare(destData, depart, ret) {
       fetchedAt: d.fetchedAt || d.fetched_at || null,
       exact: d.exact,
       book_url: d.book_url || d.bookUrl || null,
+      source: d.source || null,
     }, depart, ret);
     if (hit && (!best || hit.price < best.price)) best = hit;
   }
@@ -14197,7 +14218,7 @@ function App() {
         if (!fare || !fareInsideWindow(fare, departDate, returnDate)) { delete next[id]; continue; }
         // A later pass that finds nothing leaves this fare in place.
         // Past 6 hours it is no longer this weekend's price.
-        if (fare.fetchedAt && Date.now() - fare.fetchedAt > WEEKEND_FARE_MAX_AGE) delete next[id];
+        if (fare.fetchedAt && Date.now() - fare.fetchedAt > weekendFareMaxAge(fare)) delete next[id];
       }
       return next;
     });
@@ -14205,7 +14226,7 @@ function App() {
       if (epoch !== fareEpoch.current || !fare || fare.miss || fare.price == null) return;
       if (!fareInsideWindow(fare, departDate, returnDate)) return;
       const stamped = fare.fetchedAt ? fare : { ...fare, fetchedAt: Date.now() };
-      if (stamped.fetchedAt && Date.now() - stamped.fetchedAt > WEEKEND_FARE_MAX_AGE) return;
+      if (stamped.fetchedAt && Date.now() - stamped.fetchedAt > weekendFareMaxAge(stamped)) return;
       const ids = apToVenues[ap] || [];
       if (!ids.length) return;
       setDuffelPrices(prev => {
@@ -14308,6 +14329,7 @@ function App() {
           bookUrl: row.book_url || row.bookUrl,
           fetchedAt: Number.isFinite(fetchedAt) ? fetchedAt : Date.now(),
           foundAt: row.fetched_at || row.found_at || null,
+          source: row.source || null,
         });
       }
     };
