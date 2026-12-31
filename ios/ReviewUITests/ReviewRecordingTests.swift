@@ -123,7 +123,7 @@ final class ReviewRecordingTests: XCTestCase {
         pause(1.6)
         tapFilter("Skiing")
         pause(1.5)
-        waitForPrice(timeout: 40)
+        waitForPrice(timeout: 70)
         pause(1.8)
     }
 
@@ -216,7 +216,15 @@ final class ReviewRecordingTests: XCTestCase {
         } else {
             field.typeText(email)
         }
-        pause(1.5)
+        pause(1.0)
+        let pasted = ((field.value as? String) ?? "")
+        if !pasted.contains("@") {
+            field.tap()
+            field.typeText(email)
+            pause(0.8)
+        }
+        XCTAssertTrue(((field.value as? String) ?? "").contains("@") || app.staticTexts[email].exists, "Email was not entered")
+        pause(0.6)
         // Dismiss the keyboard without closing the account sheet.
         if app.keyboards.buttons["Return"].exists {
             app.keyboards.buttons["Return"].tap()

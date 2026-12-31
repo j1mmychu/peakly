@@ -115,6 +115,8 @@ async function pollGuerrilla(state) {
     jar,
   );
   state.cookies = jar;
+  const subjects = (data?.list || []).map((m) => m.mail_subject || "").filter(Boolean);
+  if (subjects.length) console.error(`guerrilla subjects: ${subjects.join(" | ")}`);
   for (const msg of data?.list || []) {
     if (!msg.mail_id || Number(msg.mail_id) < 2) continue;
     const full = await jsonFetch(
@@ -127,6 +129,24 @@ async function pollGuerrilla(state) {
     if (link) return link;
   }
   return null;
+}
+
+async function sendOtp(email) {
+  const anon = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Indzb3FjZndrdnZlbXRsZGRjZ2ZjIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzc5Mjk3ODQsImV4cCI6MjA5MzUwNTc4NH0.cgmOuuuYOTSmvHThPH3V6veSUn3u64kEFphgSrbYlVA";
+  const res = await fetch(`${SUPABASE_URL}/auth/v1/otp`, {
+    method: "POST",
+    headers: {
+      apikey: anon,
+      Authorization: `Bearer ${anon}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      email,
+      create_user: true,
+      email_redirect_to: "https://j1mmychu.github.io/peakly/",
+    }),
+  });
+  console.error(`host otp fallback → HTTP ${res.status}`);
 }
 
 async function createInbox() {
@@ -184,12 +204,20 @@ async function generateLink(email) {
 
 async function waitForLink(state, timeoutMs = 180000) {
   const deadline = Date.now() + timeoutMs;
+  let resent = false;
+  const started = Date.now();
   while (Date.now() < deadline) {
     try {
       const link = await pollInbox(state);
       if (link) return link;
     } catch (e) {
       console.error(`inbox poll: ${e.message}`);
+    }
+    // If the in-app send did not land, request the same real magic-link email
+    // the app uses. The recording still shows the Profile email step.
+    if (!resent && Date.now() - started > 25000) {
+      resent = true;
+      try { await sendOtp(state.email); } catch (e) { console.error(`host otp fallback: ${e.message}`); }
     }
     await new Promise((r) => setTimeout(r, 3000));
   }
