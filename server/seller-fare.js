@@ -12,6 +12,11 @@ const budget = require('./fare-budget');
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const IATA_RE = /^[A-Z]{3}$/;
+const BATCH_SIZE = 8;
+
+const _inflight = new Map();
+const _exactMiss = new Map();
+const MISS_TTL_MS = 6 * 60 * 60 * 1000;
 
 function getJson(url, timeoutMs) {
   return new Promise((resolve, reject) => {
@@ -80,42 +85,37 @@ function pickExact(rows, destination, depart, ret) {
   return best;
 }
 
-async function fetchExactSellerFare(origin, destination, depart, ret, timeoutMs) {
-  const from = String(origin || '').toUpperCase();
-  const to = String(destination || '').toUpperCase();
-  if (!IATA_RE.test(from) || !IATA_RE.test(to) || from === to) return null;
-  if (!DATE_RE.test(depart) || !DATE_RE.test(ret) || ret <= depart) return null;
-  const n = nights(depart, ret);
-  if (n == null || n < 1 || n > 14) return null;
-  if (!budget.tryConsume(1)) return null;
-  const q = new URLSearchParams({
-    from, to,
-    earliest: depart,
-    latest: ret,
-    min_days: String(n),
-    max_days: String(n),
-    one_way: 'false',
-    currency: 'USD',
-    top_n: '5',
-    sellers: 'false',
-    ch: 'out-peakly',
-    outbound_arrive_by: '23:00',
-  });
-  const json = await getJson('https://whentofly.io/search?' + q.toString(), timeoutMs || 2800);
-  return pickExact(json && json.results, to, depart, ret);
+function missKey(origin, dest, depart, ret) {
+  return origin + '|' + dest + '|' + depart + '|' + ret;
+}
+
+function exactMissGet(origin, dest, depart, ret) {
+  const key = missKey(origin, dest, depart, ret);
+  const at = _exactMiss.get(key);
+  if (!at) return false;
+  if (Date.now() - at > MISS_TTL_MS) {
+    _exactMiss.delete(key);
+    return false;
+  }
+  return true;
+}
+
+function exactMissSet(origin, dest, depart, ret) {
+  _exactMiss.set(missKey(origin, dest, depart, ret), Date.now());
 }
 
 function sellerSearchUrl(origin, destination, depart, ret) {
+  const dests = Array.isArray(destination) ? destination.join(',') : String(destination || '');
   const n = nights(depart, ret);
   const q = new URLSearchParams({
-    from: origin, to: destination,
+    from: origin, to: dests,
     earliest: depart,
     latest: ret,
     min_days: String(n),
     max_days: String(n),
     one_way: 'false',
     currency: 'USD',
-    top_n: '5',
+    top_n: dests.includes(',') ? '40' : '5',
     sellers: 'false',
     ch: 'out-peakly',
     outbound_arrive_by: '23:00',
@@ -123,4 +123,97 @@ function sellerSearchUrl(origin, destination, depart, ret) {
   return 'https://whentofly.io/search?' + q.toString();
 }
 
-module.exports = { fetchExactSellerFare, pickExact, sellerSearchUrl };
+function chunk(list, size) {
+  const out = [];
+  for (let i = 0; i < list.length; i += size) out.push(list.slice(i, i + size));
+  return out;
+}
+
+async function fetchExactSellerBatch(origin, destinations, depart, ret, opts) {
+  const from = String(origin || '').toUpperCase();
+  const timeoutMs = (opts && opts.timeoutMs) || 2800;
+  const fetchJson = (opts && opts.fetchJson) || ((url, ms) => getJson(url, ms));
+  const meta = {
+    category: (opts && opts.budgetCategory) || 'phone',
+    endpoint: (opts && opts.endpoint) || '/api/flights',
+    origin: from,
+  };
+  const dests = [];
+  const seen = new Set();
+  for (const raw of destinations || []) {
+    const to = String(raw || '').toUpperCase();
+    if (!IATA_RE.test(to) || to === from || seen.has(to)) continue;
+    seen.add(to);
+    dests.push(to);
+  }
+  const results = {};
+  if (!IATA_RE.test(from) || !DATE_RE.test(depart) || !DATE_RE.test(ret) || ret <= depart) {
+    return { results, exhausted: false, searched: false };
+  }
+  const n = nights(depart, ret);
+  if (n == null || n < 1 || n > 14) return { results, exhausted: false, searched: false };
+
+  const missing = dests.filter(dest => !exactMissGet(from, dest, depart, ret));
+  if (!missing.length) return { results, exhausted: false, searched: false };
+
+  let exhausted = false;
+  let searched = false;
+  for (const batch of chunk(missing, BATCH_SIZE)) {
+    const batchKey = from + '|' + batch.join(',') + '|' + depart + '|' + ret;
+    let job = _inflight.get(batchKey);
+    if (!job) {
+      job = (async () => {
+        const found = {};
+        if (!budget.tryConsume(1, meta)) return { found, exhausted: true, searched: false };
+        let json;
+        try {
+          json = await fetchJson(sellerSearchUrl(from, batch, depart, ret), timeoutMs);
+        } catch {
+          return { found, exhausted: false, searched: false, failed: true };
+        }
+        const rows = json && json.results;
+        for (const dest of batch) {
+          const fare = pickExact(rows, dest, depart, ret);
+          if (fare) found[dest] = fare;
+          else exactMissSet(from, dest, depart, ret);
+        }
+        return { found, exhausted: false, searched: true };
+      })().finally(() => { _inflight.delete(batchKey); });
+      _inflight.set(batchKey, job);
+    }
+    const outcome = await job;
+    if (outcome.exhausted) exhausted = true;
+    if (outcome.searched) searched = true;
+    Object.assign(results, outcome.found || {});
+  }
+  return { results, exhausted, searched };
+}
+
+async function fetchExactSellerFare(origin, destination, depart, ret, timeoutMs, opts) {
+  const from = String(origin || '').toUpperCase();
+  const to = String(destination || '').toUpperCase();
+  if (!IATA_RE.test(from) || !IATA_RE.test(to) || from === to) return null;
+  if (!DATE_RE.test(depart) || !DATE_RE.test(ret) || ret <= depart) return null;
+  const out = await fetchExactSellerBatch(from, [to], depart, ret, {
+    timeoutMs: timeoutMs || 2800,
+    budgetCategory: (opts && opts.budgetCategory) || 'phone',
+    endpoint: (opts && opts.endpoint) || '/api/flights',
+    fetchJson: opts && opts.fetchJson,
+  });
+  if (out.exhausted) {
+    const err = new Error('budget');
+    err.code = 'BUDGET';
+    throw err;
+  }
+  return out.results[to] || null;
+}
+
+function _resetSellerForTests() {
+  _inflight.clear();
+  _exactMiss.clear();
+}
+
+module.exports = {
+  fetchExactSellerFare, fetchExactSellerBatch, pickExact, sellerSearchUrl,
+  BATCH_SIZE, _resetSellerForTests,
+};

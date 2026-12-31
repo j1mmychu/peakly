@@ -19,6 +19,7 @@ const IATA_RE = /^[A-Z]{3}$/;
 // the fare is gone and the card says Check flights.
 const CACHE_TTL_MS = 6 * 60 * 60 * 1000;
 const CACHE_MAX_AGE_MS = 6 * 60 * 60 * 1000;
+const REFRESH_AGE_MS = Math.round(4.5 * 60 * 60 * 1000);
 const CACHE_FILE = process.env.WEEKEND_FARE_CACHE || path.join(__dirname, 'weekend-fare-cache.json');
 const BATCH_SIZE = 8;
 const WARM_ORIGINS = ['LAX', 'SFO', 'JFK', 'BOS'];
@@ -26,6 +27,7 @@ const WARM_ORIGINS = ['LAX', 'SFO', 'JFK', 'BOS'];
 const _cache = new Map(); // key -> { fare, fetchedAt }
 const _miss = new Map(); // key -> fetchedAt. Confirmed empty after a finished lookup.
 const _inflight = new Map();
+const _destInflight = new Map();
 const MISS_TTL_MS = 6 * 60 * 60 * 1000;
 
 function cacheKey(origin, dest, start, end) {
@@ -40,7 +42,7 @@ function cacheGet(key) {
     _cache.delete(key);
     return null;
   }
-  return { fare: publicFare(hit), fetchedAt: hit.fetchedAt, stale: age > CACHE_TTL_MS };
+  return { fare: publicFare(hit), fetchedAt: hit.fetchedAt, stale: age > CACHE_TTL_MS, age };
 }
 
 function publicFare(hit) {
@@ -57,6 +59,14 @@ function cacheSet(key, fare) {
   scheduleSave();
 }
 
+function cacheTouch(key) {
+  const hit = _cache.get(key);
+  if (!hit) return false;
+  hit.fetchedAt = Date.now();
+  scheduleSave();
+  return true;
+}
+
 function missGet(key) {
   const at = _miss.get(key);
   if (!at) return false;
@@ -70,6 +80,7 @@ function missGet(key) {
 function missSet(key) {
   if (_cache.has(key)) return;
   _miss.set(key, Date.now());
+  scheduleSave();
 }
 
 let _saveTimer = null;
@@ -77,22 +88,36 @@ function scheduleSave() {
   if (_saveTimer) return;
   _saveTimer = setTimeout(() => {
     _saveTimer = null;
-    try {
-      const obj = {};
-      for (const [k, v] of _cache) {
-        if (Date.now() - v.fetchedAt <= CACHE_MAX_AGE_MS) obj[k] = v;
-      }
-      fs.writeFileSync(CACHE_FILE, JSON.stringify(obj));
-    } catch { /* cache is an optimization */ }
+    persistNow();
   }, 400);
+}
+
+function persistNow() {
+  try {
+    const fares = {};
+    const misses = {};
+    const now = Date.now();
+    for (const [k, v] of _cache) {
+      if (Date.now() - v.fetchedAt <= CACHE_MAX_AGE_MS) fares[k] = v;
+    }
+    for (const [k, at] of _miss) {
+      if (now - at <= MISS_TTL_MS) misses[k] = at;
+    }
+    fs.writeFileSync(CACHE_FILE, JSON.stringify({ fares, misses }));
+  } catch { /* cache is an optimization */ }
 }
 
 function loadCache() {
   try {
     const obj = JSON.parse(fs.readFileSync(CACHE_FILE, 'utf8'));
     const now = Date.now();
-    for (const [k, v] of Object.entries(obj || {})) {
+    const fareObj = obj && obj.fares && typeof obj.fares === 'object' ? obj.fares : obj;
+    for (const [k, v] of Object.entries(fareObj || {})) {
       if (v && v.fare && v.fetchedAt && now - v.fetchedAt <= CACHE_MAX_AGE_MS) _cache.set(k, v);
+    }
+    const missObj = obj && obj.misses && typeof obj.misses === 'object' ? obj.misses : {};
+    for (const [k, at] of Object.entries(missObj)) {
+      if (Number.isFinite(at) && now - at <= MISS_TTL_MS && !_cache.has(k)) _miss.set(k, at);
     }
   } catch { /* no cache yet */ }
 }
@@ -312,8 +337,19 @@ function rememberFare(origin, dest, start, end, fare) {
   if (prev && prev.fare) {
     const prevExact = prev.fare.depart_date === winS && prev.fare.return_date === winE;
     const nextExact = next.depart_date === winS && next.return_date === winE;
+    const sameTrip = prev.fare.depart_date === next.depart_date && prev.fare.return_date === next.return_date;
     if (prevExact !== nextExact) {
-      if (prevExact) return false;
+      if (prevExact) {
+        // A re-fetch that still sees the stored exact trip refreshes its age
+        // even when this candidate is a different in-window pair.
+        if (sameTrip) cacheTouch(key);
+        return false;
+      }
+    } else if (sameTrip) {
+      // Confirmed fare: keep the live price (including a rise) and refresh
+      // the timestamp so a 4.5h re-check does not expire at 6h.
+      cacheSet(key, next.book_url || !prev.fare.book_url ? next : { ...next, book_url: prev.fare.book_url });
+      return true;
     } else if (prev.fare.price <= next.price) {
       return false;
     }
@@ -334,7 +370,15 @@ function markMisses(origin, destinations, start, end) {
   }
 }
 
-async function lookupWindowFares({ origin, destinations, start, end, concurrency, deadlineMs, timeoutMs, sellers, refreshStale, waitFull, ignoreMisses, fetchJson }) {
+function budgetMeta(opts, origin) {
+  return {
+    category: (opts && opts.budgetCategory) || 'phone',
+    endpoint: (opts && opts.endpoint) || 'weekend-fares',
+    origin: origin,
+  };
+}
+
+async function lookupWindowFares({ origin, destinations, start, end, concurrency, deadlineMs, timeoutMs, sellers, refreshStale, waitFull, ignoreMisses, fetchJson, budgetCategory, endpoint }) {
   const from = String(origin || '').toUpperCase();
   const winS = String(start || '').slice(0, 10);
   const winE = String(end || '').slice(0, 10);
@@ -353,6 +397,7 @@ async function lookupWindowFares({ origin, destinations, start, end, concurrency
   }
   const missing = [];
   const stale = [];
+  const meta = budgetMeta({ budgetCategory, endpoint }, from);
   for (const dest of dests) {
     const key = cacheKey(from, dest, winS, winE);
     const hit = cacheGet(key);
@@ -360,20 +405,20 @@ async function lookupWindowFares({ origin, destinations, start, end, concurrency
       results[dest] = hit.fare;
       if (hit.stale) stale.push(dest);
     } else if (!refreshStale && !ignoreMisses && missGet(key)) {
-      // A finished warm already checked this route. Don't make the phone wait
+      // A finished lookup already checked this route. Don't make the phone wait
       // on the same empty seller search. The warm pass sets ignoreMisses so
-      // empty routes are retried on the next 6-hour fill.
+      // empty routes are retried when they near expiry.
       continue;
     } else missing.push(dest);
   }
   // Stale prices are this response. Refresh them after the phone already has
-  // a number, and only when the 6-hour window has passed and budget remains.
-  if (stale.length && budget.remaining() > 0) {
+  // a number, and only when budget remains for this category.
+  if (stale.length && budget.remainingFor(meta.category) > 0) {
     setImmediate(() => {
       lookupWindowFares({
         origin: from, destinations: stale, start: winS, end: winE,
         concurrency, deadlineMs: Math.max(deadlineMs || 3400, 8000), timeoutMs, sellers,
-        refreshStale: true,
+        refreshStale: true, budgetCategory: meta.category, endpoint: meta.endpoint,
       }).catch(() => {});
     });
   }
@@ -393,6 +438,7 @@ async function lookupWindowFares({ origin, destinations, start, end, concurrency
   let cursor = 0;
   let stop = false;
   const timer = setTimeout(() => { stop = true; }, waitMs);
+  const lateJobs = [];
 
   function fetchBatch(batch) {
     const batchKey = from + '|' + batch.join(',') + '|' + winS + '|' + winE + '|' + (sellers ? '1' : '0');
@@ -400,37 +446,62 @@ async function lookupWindowFares({ origin, destinations, start, end, concurrency
     if (pending) return pending;
     const job = (async () => {
       const found = {};
-      if (!budget.tryConsume(1)) return found;
+      const outcome = { found, searched: false, exhausted: false, failed: false };
+      if (!budget.tryConsume(1, meta)) {
+        outcome.exhausted = true;
+        return outcome;
+      }
       let json;
       try {
         json = await fetchJsonFn(searchUrl(from, batch, winS, winE, sellers), perReq);
       } catch {
-        if (!budget.tryConsume(1)) return found;
-        json = await fetchJsonFn(searchUrl(from, batch, winS, winE, sellers), perReq);
+        if (!budget.tryConsume(1, meta)) {
+          outcome.exhausted = true;
+          outcome.failed = true;
+          return outcome;
+        }
+        try {
+          json = await fetchJsonFn(searchUrl(from, batch, winS, winE, sellers), perReq);
+        } catch {
+          outcome.failed = true;
+          return outcome;
+        }
       }
+      outcome.searched = true;
       const rows = json && json.results;
       for (const dest of batch) {
         const fare = pickInWindow(rows, dest, winS, winE);
         // A miss does not erase a fare we already stored. Confirmed empties
-        // are recorded only after the warm pipeline finishes every source.
+        // are recorded only after a finished search, never after budget
+        // exhaustion or a timeout.
         if (fare) {
           const key = cacheKey(from, dest, winS, winE);
-          cacheSet(key, fare);
+          rememberFare(from, dest, winS, winE, fare);
           const stored = cacheGet(key);
           found[dest] = stored ? stored.fare : fare;
+        } else if (!cacheGet(cacheKey(from, dest, winS, winE))) {
+          missSet(cacheKey(from, dest, winS, winE));
         }
       }
-      return found;
-    })().finally(() => { _inflight.delete(batchKey); });
+      return outcome;
+    })().finally(() => {
+      _inflight.delete(batchKey);
+      for (const dest of batch) _destInflight.delete(cacheKey(from, dest, winS, winE));
+    });
     _inflight.set(batchKey, job);
+    for (const dest of batch) _destInflight.set(cacheKey(from, dest, winS, winE), job);
     return job;
   }
 
   async function worker() {
-    while (!stop && cursor < batches.length) {
+    while (cursor < batches.length) {
+      if (stop) break;
       const batch = batches[cursor++];
+      const job = fetchBatch(batch);
+      lateJobs.push(job);
       try {
-        const found = await fetchBatch(batch);
+        const outcome = await job;
+        const found = outcome && outcome.found ? outcome.found : {};
         for (const dest of batch) {
           if (found[dest]) results[dest] = found[dest];
           else {
@@ -452,6 +523,11 @@ async function lookupWindowFares({ origin, destinations, start, end, concurrency
   ]);
   clearTimeout(timer);
   stop = true;
+  // Late batches keep running and write the shared cache even after the
+  // phone deadline. The next snapshot or open reads those stored fares.
+  if (lateJobs.length) {
+    Promise.allSettled(lateJobs).catch(() => {});
+  }
   // Anything the deadline cut off may already be in the cache from an earlier pass.
   for (const dest of missing) {
     if (results[dest]) continue;
@@ -498,11 +574,12 @@ function cacheSnapshot(origin, start, end) {
       refresh.push(dest);
     }
   }
-  if (refresh.length && budget.remaining() > 0) {
+  if (refresh.length && budget.remainingFor('phone') > 0) {
     setImmediate(() => {
       lookupWindowFares({
         origin: from, destinations: refresh, start: winS, end: winE,
         concurrency: 4, deadlineMs: 12000, timeoutMs: 4000, refreshStale: true,
+        budgetCategory: 'phone', endpoint: '/api/weekend-fares/snapshot',
       }).catch(() => {});
     });
   }
@@ -533,10 +610,82 @@ function getCachedExactFare(origin, dest, depart, ret) {
   return best ? publicFare(best) : null;
 }
 
+function getCachedWindowFare(origin, dest, start, end) {
+  const from = String(origin || '').toUpperCase();
+  const ap = String(dest || '').toUpperCase();
+  const winS = String(start || '').slice(0, 10);
+  const winE = String(end || '').slice(0, 10);
+  if (!IATA_RE.test(from) || !IATA_RE.test(ap) || !DATE_RE.test(winS) || !DATE_RE.test(winE)) return null;
+  const hit = cacheGet(cacheKey(from, ap, winS, winE));
+  return hit ? hit.fare : null;
+}
+
+function getCachedWindowMiss(origin, dest, start, end) {
+  const from = String(origin || '').toUpperCase();
+  const ap = String(dest || '').toUpperCase();
+  const winS = String(start || '').slice(0, 10);
+  const winE = String(end || '').slice(0, 10);
+  if (!IATA_RE.test(from) || !IATA_RE.test(ap)) return false;
+  return missGet(cacheKey(from, ap, winS, winE));
+}
+
+function routesNeedingRefresh(origin, destinations, start, end, maxAgeMs) {
+  const from = String(origin || '').toUpperCase();
+  const winS = String(start || '').slice(0, 10);
+  const winE = String(end || '').slice(0, 10);
+  const ageLimit = maxAgeMs == null ? REFRESH_AGE_MS : maxAgeMs;
+  const need = [];
+  for (const raw of destinations || []) {
+    const ap = String(raw || '').toUpperCase();
+    if (!IATA_RE.test(ap) || ap === from) continue;
+    const key = cacheKey(from, ap, winS, winE);
+    const hit = cacheGet(key);
+    if (hit) {
+      if (hit.age >= ageLimit) need.push(ap);
+      continue;
+    }
+    const missAt = _miss.get(key);
+    if (missAt && Date.now() - missAt < ageLimit) continue;
+    need.push(ap);
+  }
+  return need;
+}
+
+function originCacheStats(origin, destinations, start, end) {
+  const from = String(origin || '').toUpperCase();
+  const winS = String(start || '').slice(0, 10);
+  const winE = String(end || '').slice(0, 10);
+  let fresh = 0;
+  let empty = 0;
+  let stale = 0;
+  let missing = 0;
+  for (const raw of destinations || []) {
+    const ap = String(raw || '').toUpperCase();
+    if (!IATA_RE.test(ap) || ap === from) continue;
+    const key = cacheKey(from, ap, winS, winE);
+    const hit = cacheGet(key);
+    if (hit) {
+      if (hit.age >= REFRESH_AGE_MS) stale += 1;
+      else fresh += 1;
+      continue;
+    }
+    if (missGet(key)) empty += 1;
+    else missing += 1;
+  }
+  return { fresh, empty, stale, missing, cached: fresh + stale };
+}
+
 function _setFetchedAtForTest(origin, dest, start, end, ts) {
   const key = cacheKey(String(origin || '').toUpperCase(), String(dest || '').toUpperCase(), start, end);
   const hit = _cache.get(key);
   if (hit) hit.fetchedAt = ts;
+}
+
+function _resetCacheForTests() {
+  _cache.clear();
+  _miss.clear();
+  _inflight.clear();
+  _destInflight.clear();
 }
 
 function prioritizeAirports(skiing, beach, now = new Date()) {
@@ -559,7 +708,9 @@ function prioritizeAirports(skiing, beach, now = new Date()) {
 
 module.exports = {
   pickInWindow, lookupWindowFares, cacheCount, cacheSnapshot, venueAirports,
-  rememberFare, markMisses, windowPairs, getCachedExactFare,
+  rememberFare, markMisses, windowPairs, getCachedExactFare, getCachedWindowFare,
+  getCachedWindowMiss, routesNeedingRefresh, originCacheStats,
   searchUrl, outboundArrivesInTime, prioritizeAirports, BATCH_SIZE,
-  CACHE_TTL_MS, CACHE_MAX_AGE_MS, WARM_ORIGINS, _setFetchedAtForTest,
+  CACHE_TTL_MS, CACHE_MAX_AGE_MS, REFRESH_AGE_MS, WARM_ORIGINS,
+  _setFetchedAtForTest, _resetCacheForTests, persistNow,
 };
