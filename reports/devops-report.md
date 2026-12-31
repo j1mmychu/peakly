@@ -1,3 +1,35 @@
+# Daily DevOps Report — 2026-12-31
+
+**Status: YELLOW** (HEAD `322463b` = origin/main after fetch+pull; 10 commits landed since the 12-30 report: fare budget, fare cache honesty, TP pacing, US weekend windows)
+
+app.jsx 15,191 lines / 804,475 bytes. Cache stamp `20261230b` in app.jsx, sw.js and index.html in lockstep ✅ (current, not stale). Plausible present ✅. Sentry DSN set ✅. No secrets or Travelpayouts token in client files, none in the last 40 app.jsx/server commits ✅. `.gitignore` covers `.env*`, `*.p8`, `*.pem` ✅. Proxy is HTTPS. 0 legacy-IP refs ✅. All `server/*.js` pass `node --check` ✅. Babel 7.24.7 on cdnjs in dev; production strips it via `build-web.mjs`.
+
+**VPS and live site UNVERIFIED.** The sandbox returns 403 `connect_rejected` for peakly-api.duckdns.org. That is an egress block, not an outage. No VPS-down finding is filed.
+
+## P0 — VPS redeploy (carried; scope grew again)
+`/opt/peakly-proxy` is a hand-copied dir. Since the last report the proxy gained `fare-budget.js`, `fare-warm.js`, `travelpayouts.js` and `log.js`, and `proxy.js` now `require`s all of them. **The old scp list from earlier reports will crash the proxy on restart (`Cannot find module './fare-budget'`).** Use this list (about 10 min):
+```bash
+cd ~/peakly/server && scp proxy.js snow.js forecast.js fare-budget.js fare-lookup.js fare-policy.js fare-warm.js log.js seller-fare.js travelpayouts.js upstream-json.js weekend-fares.js ski-venues.json beach-venues.json root@198.199.80.21:/opt/peakly-proxy/
+ssh root@198.199.80.21 'cd /opt/peakly-proxy && for f in *.js; do node --check $f || exit 1; done && pm2 restart peakly-proxy && sleep 2 && curl -s localhost:3001/health'
+```
+Afterwards confirm `/health` shows per-origin fresh/empty fare counts and a last-warm time, and that the pm2 user can write the fare-cache directory. The 12-31 budget fixes (400/day whentofly cap, no unbatched cold-open checks) are inert until this lands. Bundle Open #23 (`_wxCache` disk persistence) in the same session.
+
+## P1 — Pages payload
+`venue-photos/` is 404 JPEGs / 21 MB, cached cache-first by the SW. Check the Pages artifact stays under 1 GB. No action today.
+
+## P2
+- Check the CI-built `dist/app.min.js` size after this week's growth (`ls -l dist/app.min.js` in the deploy log). It was ~439 KB at last record, and the source has since grown.
+
+## Cost
+The $6/mo droplet is fine at 1K MAU. About $12 at 10K (1 GB RAM is tight with the disk caches and the warm). About $24–48 at 100K. Gzip cuts egress ~80%.
+
+## What breaks first
+Fare quota, then Open-Meteo. The whentofly budget is 400 checks/day, and the old cold-open path spent about 500 checks per open. The new batching fixes that, but only after the redeploy. Open-Meteo's free-tier ceiling is next: the shared weather cache is in-memory only, so the `pm2 restart` empties it. Redeploy, add disk persistence for `_wxCache`, then post publicly.
+
+---
+
+# Previous report
+
 # Daily DevOps Report — 2026-12-30
 
 **Status: YELLOW** (HEAD `0e97036` = origin/main after fetch; no app/server commits since the 12-28 report, only daily reports)
