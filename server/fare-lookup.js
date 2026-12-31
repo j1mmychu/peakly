@@ -56,7 +56,7 @@ function fareBody(destination, exact) {
       price: exact.price,
       depart_date: exact.depart_date,
       return_date: exact.return_date,
-      found_at: exact.found_at || exact.fetched_at || null,
+      found_at: exact.found_at || null,
       fetched_at: exact.fetched_at || null,
       exact: true,
       book_url: exact.book_url || null,
@@ -173,6 +173,8 @@ function createFareService(opts) {
 
   async function lookupFare(originRaw, destinationRaw, depart_date, return_date, opts) {
     const skipFallback = !!(opts && opts.skipFallback);
+    const skipShared = !!(opts && (opts.skipShared || opts.waitFresh));
+    const waitFresh = !!(opts && opts.waitFresh);
     const origin = String(originRaw || '').toUpperCase();
     const destination = String(destinationRaw || '').toUpperCase();
     if (!IATA_RE.test(origin) || !IATA_RE.test(destination)) {
@@ -185,21 +187,23 @@ function createFareService(opts) {
       return { status: 400, body: { success: false, error: 'return_date must be YYYY-MM-DD' }, cache: 'error' };
     }
 
-    const shared = sharedHit(origin, destination, depart_date, return_date);
-    if (shared) {
-      const body = fareBody(destination, shared);
-      return { status: 200, body: stampBody(body, Date.parse(shared.fetched_at) || now()), cache: 'hit' };
+    if (!skipShared) {
+      const shared = sharedHit(origin, destination, depart_date, return_date);
+      if (shared) {
+        const body = fareBody(destination, shared);
+        return { status: 200, body: stampBody(body, Date.parse(shared.fetched_at) || now()), cache: 'hit' };
+      }
     }
 
     const fareKey = `${origin}|${destination}|${depart_date || ''}|${return_date || ''}`;
     const cached = cacheGet(fareKey);
-    if (cached && !cached.stale) return { status: 200, body: cached.body, cache: 'hit' };
+    if (cached && !cached.stale && !waitFresh) return { status: 200, body: cached.body, cache: 'hit' };
 
     const pending = inflight.get(fareKey);
     if (pending) {
       // A stale price is already on the phone's next paint. Don't make this
       // caller wait for the refresh that is filling the cache.
-      if (cached && cached.stale && cached.kind !== 'timeout') {
+      if (!waitFresh && cached && cached.stale && cached.kind !== 'timeout') {
         return { status: 200, body: cached.body, cache: 'stale' };
       }
       return pending;
@@ -208,7 +212,7 @@ function createFareService(opts) {
     const job = computeFare(origin, destination, depart_date, return_date, fareKey, skipFallback, opts)
       .finally(() => { inflight.delete(fareKey); });
     inflight.set(fareKey, job);
-    if (cached && cached.stale && cached.kind !== 'timeout') {
+    if (!waitFresh && cached && cached.stale && cached.kind !== 'timeout') {
       return { status: 200, body: cached.body, cache: 'stale' };
     }
     return job;
@@ -255,9 +259,10 @@ function createFareService(opts) {
     }
 
     const month = depart_date.slice(0, 7);
+    const upMs = (callOpts && callOpts.upstreamMs) || upstreamMs;
     const [cal, matrix] = await Promise.all([
-      callWithTimeout(() => fetchCalendar(origin, destination, month), upstreamMs),
-      callWithTimeout(() => fetchMatrix(origin, destination, month), upstreamMs),
+      callWithTimeout(() => fetchCalendar(origin, destination, month), upMs),
+      callWithTimeout(() => fetchMatrix(origin, destination, month), upMs),
     ]);
     let timedOut = !!(cal.timedOut || matrix.timedOut);
     let exact = selectExactFare([...(cal.entries || []), ...(matrix.entries || [])], depart_date, return_date);
@@ -302,7 +307,8 @@ function createFareService(opts) {
         return_date: exact.return_date,
         book_url: exact.book_url || null,
         source: exact.source || 'calendar',
-      });
+        found_at: exact.found_at || null,
+      }, { fresh: true });
     }
     return { status: 200, body: stampBody(body, now()), cache: 'miss' };
   }
@@ -398,7 +404,7 @@ function createFareService(opts) {
         results[destination] = stampBody(body, now());
         cacheSet(`${from}|${destination}|${depart_date || ''}|${return_date || ''}`, body, 'hit');
         if (rememberSharedFare) {
-          rememberSharedFare(from, destination, depart_date, return_date, fare);
+          rememberSharedFare(from, destination, depart_date, return_date, fare, { fresh: true });
         }
       }
     };
@@ -458,7 +464,8 @@ function createFareService(opts) {
           return_date: row.return_date,
           book_url: row.book_url || null,
           source: hit.body.source || 'calendar',
-        });
+          fetched_at: row.fetched_at || hit.body.fetched_at || null,
+        }, { fresh: false });
       }
     }).catch(() => {});
 

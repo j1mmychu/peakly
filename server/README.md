@@ -40,10 +40,13 @@ destination, depart date, return date, 1 adult. Nearest-day, month-cheapest,
 and one-way fares are not returned.
 
 - Fresh cache window and maximum age served: **6 hours**. Older quotes are dropped. The card shows Check flights. The 6-hour max age is unchanged.
-- Every served weekend fare includes `fetched_at` (ISO time this proxy stored it), including DEN and SLC hub rows. A re-fetch that confirms the same trip refreshes `fetched_at`.
+- Every served weekend fare includes `fetched_at` (ISO time this proxy stored it), including DEN and SLC hub rows. `fetched_at` changes only when Travelpayouts or whentofly actually returned that fare. A cache read keeps the original time.
 - Lookup order on every fare route: shared weekend cache, then Travelpayouts, then a batched whentofly search only when both miss.
 - `/api/flights` and `/api/weekend-fares` read the same weekend cache for matching dates.
-- Lookups batch up to 8 destinations, send `outbound_arrive_by=23:00` and `ch=out-peakly`, and stay inside 400 live checks per UTC day. Travelpayouts fill still runs when that budget is gone.
+- Lookups batch up to 8 destinations, send `outbound_arrive_by=23:00` and `ch=out-peakly`, and stay inside 400 live checks per UTC day. Travelpayouts fill still runs when that budget is gone, including next weekend.
+- A route is negative-cached only after every source was queried and returned nothing. A budget skip, 429, or timeout stays retryable.
+- Travelpayouts calendar and month-matrix stay under 180 requests/minute, retry 429s with backoff, and log those 429s.
+- Weekend windows follow US Pacific and Eastern dates, matching `upcomingFridayISO` in the app. After 7 PM ET the UTC date can already be Friday; the warm still prices the Friday the app is showing.
 - A 20-minute scheduler refreshes entries about 4.5 hours old. Startup refreshes only missing or near-expiry routes.
 
 ```
@@ -79,7 +82,7 @@ Copy every runtime file, not only `proxy.js`:
 scp server/proxy.js server/snow.js server/forecast.js \
     server/fare-lookup.js server/fare-policy.js server/weekend-fares.js \
     server/seller-fare.js server/fare-budget.js server/fare-warm.js \
-    server/upstream-json.js server/log.js \
+    server/travelpayouts.js server/upstream-json.js server/log.js \
     server/ski-venues.json server/beach-venues.json \
     server/ecosystem.config.cjs server/package.json \
     root@198.199.80.21:/opt/peakly-proxy/

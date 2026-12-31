@@ -10,19 +10,64 @@ const fareBudget = require('./fare-budget');
 const {
   lookupWindowFares, venueAirports, cacheSnapshot, rememberFare, markMisses,
   windowPairs, prioritizeAirports, routesNeedingRefresh, originCacheStats,
-  WARM_ORIGINS, REFRESH_AGE_MS,
+  getCachedWindowMiss, WARM_ORIGINS, REFRESH_AGE_MS,
 } = require('./weekend-fares');
 
 const SCHEDULER_MS = 20 * 60 * 1000;
 const UTC_WARM_DELAY_MS = 60 * 1000;
+const US_ZONES = ['America/Los_Angeles', 'America/New_York'];
+const WARM_UPSTREAM_MS = 10000;
+
+function zonedWeekday(now, timeZone) {
+  const wd = new Intl.DateTimeFormat('en-US', { timeZone, weekday: 'short' }).format(now);
+  return { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 }[wd];
+}
+
+function zonedISODate(now, timeZone) {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone, year: 'numeric', month: '2-digit', day: '2-digit',
+  }).format(now);
+}
+
+function addDaysISO(iso, days) {
+  const [year, month, day] = String(iso || '').split('-').map(Number);
+  const dt = new Date(Date.UTC(year, month - 1, day + days));
+  return dt.toISOString().slice(0, 10);
+}
+
+// Same rule as app.jsx upcomingFridayISO: Friday is today on Friday; Sat/Sun
+// skip to next Friday because a same-day fare is not a useful price. The
+// calendar day is a US zone, not UTC — after 7 PM ET the UTC date has already
+// rolled, but a Thursday-evening US user is still booking tomorrow's Friday.
+function upcomingFriMonInZone(now, timeZone) {
+  const day = zonedWeekday(now, timeZone);
+  const today = zonedISODate(now, timeZone);
+  const daysToFri = day === 5 ? 0 : (5 - day + 7) % 7;
+  const start = addDaysISO(today, daysToFri);
+  return { start, end: addDaysISO(start, 3) };
+}
 
 function upcomingFriMon(now = new Date()) {
-  const day = now.getUTCDay();
-  const daysToFri = day === 5 ? 0 : (5 - day + 7) % 7;
-  const fri = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + daysToFri));
-  const mon = new Date(fri.getTime() + 3 * 86400000);
-  const iso = dt => dt.toISOString().slice(0, 10);
-  return { start: iso(fri), end: iso(mon) };
+  return fareWindows(now).current;
+}
+
+// Warm the weekend the app is showing first. East and west coast can disagree
+// for a few Friday-night hours; keep the sooner window as current and always
+// include the following weekend.
+function fareWindows(now = new Date()) {
+  const seen = new Set();
+  const found = [];
+  for (const zone of US_ZONES) {
+    const win = upcomingFriMonInZone(now, zone);
+    const key = win.start + '|' + win.end;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    found.push(win);
+  }
+  found.sort((a, b) => (a.start < b.start ? -1 : 1));
+  const current = found[0];
+  const next = found[1] || { start: addDaysISO(current.start, 7), end: addDaysISO(current.end, 7) };
+  return { current, next };
 }
 
 function msUntilNextUtcWarm(now = Date.now()) {
@@ -59,7 +104,14 @@ function createFareWarmer(opts) {
         const dest = missing[cursor++];
         for (const [dep, ret] of pairs) {
           try {
-            const out = await fareService.lookupFare(origin, dest, dep, ret, { skipFallback: true });
+            // Refresh must hit Travelpayouts. Reading the shared cache and
+            // writing it back would reset fetched_at without a new quote.
+            const out = await fareService.lookupFare(origin, dest, dep, ret, {
+              skipFallback: true,
+              skipShared: true,
+              waitFresh: true,
+              upstreamMs: WARM_UPSTREAM_MS,
+            });
             if (!out || out.cache === 'timeout' || (out.body && out.body.settled === false)) {
               unsettled.add(dest);
               continue;
@@ -68,20 +120,22 @@ function createFareWarmer(opts) {
               ? out.body.data[dest][dep.slice(0, 7)]
               : null;
             if (!row || !(row.price > 0) || row.exact !== true) continue;
+            const fetched = out.cache === 'miss';
             if (rememberFare(origin, dest, window.start, window.end, {
               price: row.price,
               depart_date: row.depart_date,
               return_date: row.return_date,
               book_url: row.book_url || null,
               source: out.body.source || 'calendar',
-            })) filled += 1;
+              fetched_at: row.fetched_at || out.body.fetched_at || null,
+            }, { fresh: fetched })) filled += 1;
           } catch {
             unsettled.add(dest);
           }
         }
       }
     };
-    await Promise.all(Array.from({ length: Math.min(6, missing.length || 1) }, worker));
+    await Promise.all(Array.from({ length: Math.min(2, missing.length || 1) }, worker));
     return { filled, unsettled };
   };
 
@@ -102,7 +156,10 @@ function createFareWarmer(opts) {
     const sellerNeed = targets.filter(ap => !afterCal.results[ap]);
 
     let seller = {};
+    let sellerAttempted = false;
+    let sellerExhausted = false;
     if (sellerNeed.length && fareBudget.remainingFor(category) > 0) {
+      sellerAttempted = true;
       seller = await lookupWindowFares({
         origin,
         destinations: sellerNeed,
@@ -119,16 +176,25 @@ function createFareWarmer(opts) {
         fetchJson: warmOpts && warmOpts.fetchJson,
       });
     } else if (sellerNeed.length) {
+      sellerExhausted = true;
       console.log(`[weekend-fares] warm seller skip ${origin} category=${category} budget=${fareBudget.snapshot().used}/${fareBudget.DAILY_LIMIT}`);
     }
 
     const snap = cacheSnapshot(origin, window.start, window.end);
-    markMisses(
-      origin,
-      targets.filter(ap => !snap.results[ap] && !calendar.unsettled.has(ap)),
-      window.start,
-      window.end,
-    );
+    // A route is a confirmed miss only when every source was actually queried
+    // and returned nothing. Budget skip, 429, and timeout stay retryable.
+    if (sellerAttempted && !sellerExhausted) {
+      markMisses(
+        origin,
+        targets.filter(ap => (
+          !snap.results[ap]
+          && !calendar.unsettled.has(ap)
+          && getCachedWindowMiss(origin, ap, window.start, window.end)
+        )),
+        window.start,
+        window.end,
+      );
+    }
     lastWarmAt[origin] = new Date().toISOString();
     lastWarmIso = lastWarmAt[origin];
     console.log(`[weekend-fares] warm ${origin} cal=${calendar.filled} seller=${Object.keys(seller).length} of ${targets.length} cached=${snap.cached} budget=${fareBudget.snapshot().used} ${window.start} ${window.end}`);
@@ -140,16 +206,16 @@ function createFareWarmer(opts) {
     running = true;
     try {
       const now = nowFn();
-      const win = upcomingFriMon(now);
-      const nextWin = upcomingFriMon(new Date(now.getTime() + 7 * 86400000));
+      const { current: win, next: nextWin } = fareWindows(now);
       const ordered = prioritizeAirports(cats.skiing || [], cats.beach || [], now);
       const refreshOnly = true;
-      console.log(`[weekend-fares] scheduler reason=${reason || 'tick'} refreshOnly=${refreshOnly} budget=${fareBudget.snapshot().used}/${fareBudget.DAILY_LIMIT}`);
+      console.log(`[weekend-fares] scheduler reason=${reason || 'tick'} refreshOnly=${refreshOnly} budget=${fareBudget.snapshot().used}/${fareBudget.DAILY_LIMIT} window=${win.start}/${win.end} next=${nextWin.start}/${nextWin.end}`);
       for (const origin of WARM_ORIGINS) {
         await warm(origin, ordered, win, { category: 'current', refreshOnly });
       }
+      // Next weekend still gets a Travelpayouts fill when the seller budget
+      // is gone. Seller checks for that window stay inside the leftover cap.
       for (const origin of WARM_ORIGINS) {
-        if (fareBudget.remainingFor('next') <= 0) break;
         await warm(origin, ordered, nextWin, { category: 'next', refreshOnly });
       }
     } catch (err) {
@@ -180,8 +246,7 @@ function createFareWarmer(opts) {
 
   const health = () => {
     const now = nowFn();
-    const win = upcomingFriMon(now);
-    const nextWin = upcomingFriMon(new Date(now.getTime() + 7 * 86400000));
+    const { current: win, next: nextWin } = fareWindows(now);
     const origins = {};
     for (const origin of WARM_ORIGINS) {
       origins[origin] = {
@@ -207,7 +272,11 @@ function createFareWarmer(opts) {
     health,
     airports,
     upcomingFriMon,
+    fareWindows,
   };
 }
 
-module.exports = { createFareWarmer, upcomingFriMon, msUntilNextUtcWarm, SCHEDULER_MS };
+module.exports = {
+  createFareWarmer, upcomingFriMon, fareWindows, upcomingFriMonInZone,
+  msUntilNextUtcWarm, SCHEDULER_MS,
+};

@@ -53,18 +53,20 @@ function publicFare(hit) {
   };
 }
 
-function cacheSet(key, fare) {
-  _cache.set(key, { fare, fetchedAt: Date.now() });
-  _miss.delete(key);
-  scheduleSave();
+function parseFetchedAt(value) {
+  if (typeof value === 'number' && Number.isFinite(value) && value > 0) return value;
+  if (typeof value === 'string' && value) {
+    const ts = Date.parse(value);
+    return Number.isFinite(ts) ? ts : null;
+  }
+  return null;
 }
 
-function cacheTouch(key) {
-  const hit = _cache.get(key);
-  if (!hit) return false;
-  hit.fetchedAt = Date.now();
+function cacheSet(key, fare, fetchedAt) {
+  const at = parseFetchedAt(fetchedAt) || Date.now();
+  _cache.set(key, { fare, fetchedAt: at });
+  _miss.delete(key);
   scheduleSave();
-  return true;
 }
 
 function missGet(key) {
@@ -319,7 +321,7 @@ function fareFitsWindow(fare, dest, start, end) {
   return n != null && n >= 2 && n <= 4;
 }
 
-function rememberFare(origin, dest, start, end, fare) {
+function rememberFare(origin, dest, start, end, fare, opts) {
   const from = String(origin || '').toUpperCase();
   const ap = String(dest || '').toUpperCase();
   const winS = String(start || '').slice(0, 10);
@@ -327,6 +329,8 @@ function rememberFare(origin, dest, start, end, fare) {
   if (!IATA_RE.test(from) || !IATA_RE.test(ap) || !fareFitsWindow(fare, ap, winS, winE)) return false;
   const key = cacheKey(from, ap, winS, winE);
   const prev = cacheGet(key);
+  const fresh = !!(opts && opts.fresh);
+  const incomingAt = parseFetchedAt(fare && fare.fetched_at) || parseFetchedAt(opts && opts.fetched_at);
   const next = {
     price: Math.round(fare.price),
     depart_date: String(fare.depart_date).slice(0, 10),
@@ -334,27 +338,37 @@ function rememberFare(origin, dest, start, end, fare) {
     book_url: typeof fare.book_url === 'string' && fare.book_url.startsWith('https://') ? fare.book_url : null,
     source: fare.source || 'calendar',
   };
+  // fetched_at moves only when an upstream source actually returned this
+  // fare. A cache read that writes the same quote back keeps the original
+  // observation time so the 6h max age cannot be bait-and-switched.
+  const stamp = () => {
+    if (fresh) return Date.now();
+    if (incomingAt) return incomingAt;
+    if (prev) return prev.fetchedAt;
+    return Date.now();
+  };
   if (prev && prev.fare) {
     const prevExact = prev.fare.depart_date === winS && prev.fare.return_date === winE;
     const nextExact = next.depart_date === winS && next.return_date === winE;
     const sameTrip = prev.fare.depart_date === next.depart_date && prev.fare.return_date === next.return_date;
     if (prevExact !== nextExact) {
-      if (prevExact) {
-        // A re-fetch that still sees the stored exact trip refreshes its age
-        // even when this candidate is a different in-window pair.
-        if (sameTrip) cacheTouch(key);
+      if (prevExact) return false;
+    } else if (sameTrip) {
+      const stored = next.book_url || !prev.fare.book_url ? next : { ...next, book_url: prev.fare.book_url };
+      if (!fresh) {
+        cacheSet(key, {
+          ...prev.fare,
+          book_url: prev.fare.book_url || stored.book_url,
+        }, incomingAt && incomingAt < prev.fetchedAt ? incomingAt : prev.fetchedAt);
         return false;
       }
-    } else if (sameTrip) {
-      // Confirmed fare: keep the live price (including a rise) and refresh
-      // the timestamp so a 4.5h re-check does not expire at 6h.
-      cacheSet(key, next.book_url || !prev.fare.book_url ? next : { ...next, book_url: prev.fare.book_url });
+      cacheSet(key, stored, Date.now());
       return true;
     } else if (prev.fare.price <= next.price) {
       return false;
     }
   }
-  cacheSet(key, next);
+  cacheSet(key, next, stamp());
   return true;
 }
 
@@ -476,7 +490,7 @@ async function lookupWindowFares({ origin, destinations, start, end, concurrency
         // exhaustion or a timeout.
         if (fare) {
           const key = cacheKey(from, dest, winS, winE);
-          rememberFare(from, dest, winS, winE, fare);
+          rememberFare(from, dest, winS, winE, fare, { fresh: true });
           const stored = cacheGet(key);
           found[dest] = stored ? stored.fare : fare;
         } else if (!cacheGet(cacheKey(from, dest, winS, winE))) {
@@ -644,8 +658,9 @@ function routesNeedingRefresh(origin, destinations, start, end, maxAgeMs) {
       if (hit.age >= ageLimit) need.push(ap);
       continue;
     }
-    const missAt = _miss.get(key);
-    if (missAt && Date.now() - missAt < ageLimit) continue;
+    // Missing routes and confirmed misses both stay refreshable. Travelpayouts
+    // fill does not spend the seller budget, and a miss that was recorded
+    // after a budget skip must not sit untouched for 4.5h.
     need.push(ap);
   }
   return need;
