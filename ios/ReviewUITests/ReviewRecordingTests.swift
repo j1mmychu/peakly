@@ -89,12 +89,15 @@ final class ReviewRecordingTests: XCTestCase {
         handleSystemAlerts()
         pause(1.6)
 
-        if element(containing: "Not your airport?").exists {
-            tapContaining("Not your airport?")
-            pause(1.2)
-        } else if element(containing: "Set it manually").exists {
-            tapContaining("Set it manually")
-            pause(1.2)
+        let laxAlready = app.buttons.matching(NSPredicate(format: "label CONTAINS 'LAX'")).firstMatch
+        if !laxAlready.waitForExistence(timeout: 3) {
+            if app.buttons["Not your airport?"].exists || app.staticTexts["Not your airport?"].exists {
+                tapContaining("Not your airport?")
+                pause(1.2)
+            } else if app.buttons["Set it manually"].exists || app.staticTexts["Set it manually"].exists {
+                tapContaining("Set it manually")
+                pause(1.2)
+            }
         }
 
         let lax = firstExisting([
