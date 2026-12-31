@@ -23,8 +23,25 @@ function redact(url) {
   }
 }
 
-async function jsonFetch(url, opts = {}) {
-  const res = await fetch(url, opts);
+function cookieHeader(jar) {
+  return Object.entries(jar || {}).map(([k, v]) => `${k}=${v}`).join("; ");
+}
+
+function absorbCookies(jar, res) {
+  const raw = typeof res.headers.getSetCookie === "function" ? res.headers.getSetCookie() : [];
+  for (const line of raw) {
+    const pair = line.split(";")[0];
+    const eq = pair.indexOf("=");
+    if (eq > 0) jar[pair.slice(0, eq).trim()] = pair.slice(eq + 1).trim();
+  }
+  return jar;
+}
+
+async function jsonFetch(url, opts = {}, jar = null) {
+  const headers = { ...(opts.headers || {}) };
+  if (jar && Object.keys(jar).length) headers.cookie = cookieHeader(jar);
+  const res = await fetch(url, { ...opts, headers });
+  if (jar) absorbCookies(jar, res);
   const text = await res.text();
   let body = null;
   try { body = text ? JSON.parse(text) : null; } catch { body = { raw: text.slice(0, 200) }; }
@@ -79,23 +96,31 @@ async function pollTempMailIo(state) {
 }
 
 async function createGuerrilla() {
-  const created = await jsonFetch("https://api.guerrillamail.com/ajax.php?f=get_email_address&lang=en");
+  const jar = {};
+  const created = await jsonFetch("https://api.guerrillamail.com/ajax.php?f=get_email_address&lang=en", {}, jar);
   if (!created?.email_addr || !created?.sid_token) throw new Error("guerrillamail did not return an inbox");
   return {
     provider: "guerrillamail",
     email: created.email_addr,
     sid: created.sid_token,
+    cookies: jar,
   };
 }
 
 async function pollGuerrilla(state) {
+  const jar = state.cookies || {};
   const data = await jsonFetch(
     `https://api.guerrillamail.com/ajax.php?f=check_email&seq=0&sid_token=${encodeURIComponent(state.sid)}`,
+    {},
+    jar,
   );
+  state.cookies = jar;
   for (const msg of data?.list || []) {
     if (!msg.mail_id || Number(msg.mail_id) < 2) continue;
     const full = await jsonFetch(
       `https://api.guerrillamail.com/ajax.php?f=fetch_email&email_id=${encodeURIComponent(msg.mail_id)}&sid_token=${encodeURIComponent(state.sid)}`,
+      {},
+      jar,
     );
     const blob = `${full.mail_subject || ""}\n${full.mail_body || ""}\n${full.mail_excerpt || ""}`;
     const link = pickVerifyLink(extractLinks(blob));
@@ -157,7 +182,7 @@ async function generateLink(email) {
   return link;
 }
 
-async function waitForLink(state, timeoutMs = 120000) {
+async function waitForLink(state, timeoutMs = 180000) {
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
     try {

@@ -241,9 +241,9 @@ final class ReviewRecordingTests: XCTestCase {
     private func waitForSignedIn(email: String) {
         let deadline = Date().addingTimeInterval(150)
         while Date() < deadline {
-            dismissSafariChrome()
             handleSystemAlerts()
             if safari.state == .runningForeground {
+                dismissSafariChrome()
                 if safari.buttons["Open Peakly"].exists || safari.links["Open Peakly"].exists || safari.staticTexts["Open Peakly"].exists {
                     pause(1.6)
                     if safari.buttons["Open Peakly"].exists { safari.buttons["Open Peakly"].tap() }
