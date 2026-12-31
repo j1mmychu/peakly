@@ -1,0 +1,84 @@
+# Record an honest App Review walkthrough of the real Peakly iOS app on a
+# GitHub-hosted Mac simulator. Manual only. Does not upload to TestFlight
+# or change the App Store listing. Re-run after a cancelled queue (3).
+#
+# Sign-in: if SUPABASE_SERVICE_ROLE_KEY is set, a timed-out inbox can fall
+# back to Auth Admin generate_link. Otherwise the workflow reads a
+# disposable inbox for the real magic-link email. Keys are never logged.
+name: App Review recording
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - cursor/app-review-recording-bed1
+    paths:
+      - ".github/workflows/review-recording.yml"
+      - "ios/ReviewUITests/**"
+      - "scripts/review-recording.sh"
+      - "scripts/review-mail.mjs"
+
+concurrency:
+  group: review-recording
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  record:
+    runs-on: macos-latest
+    timeout-minutes: 90
+    env:
+      LANG: en_US.UTF-8
+      LC_ALL: en_US.UTF-8
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Show Xcode and simulator runtimes
+        run: |
+          xcodebuild -version
+          xcrun simctl list devices available | sed -n '1,80p'
+
+      - name: Install npm dependencies
+        env:
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1"
+        run: npm ci --no-audit --no-fund
+
+      - name: Install ffmpeg
+        run: brew install ffmpeg
+
+      - name: Record the App Review walkthrough
+        run: bash scripts/review-recording.sh
+
+      - name: Extract verification frames
+        if: always()
+        run: |
+          set -euo pipefail
+          MP4=build/review-recording/peakly-review-recording.mp4
+          mkdir -p build/review-recording/frames
+          if [[ -f "$MP4" ]]; then
+            ffmpeg -y -i "$MP4" -vf "fps=1/8,scale=430:-1" build/review-recording/frames/frame-%02d.png
+            ls -la build/review-recording build/review-recording/frames
+            cat build/review-recording/recording-meta.txt || true
+          fi
+
+      - name: Upload the MP4
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: peakly-review-recording
+          path: |
+            build/review-recording/peakly-review-recording.mp4
+            build/review-recording/recording-meta.txt
+            build/review-recording/frames/
+            build/review-recording/xcodebuild-test.log
+          retention-days: 14
+          if-no-files-found: warn
