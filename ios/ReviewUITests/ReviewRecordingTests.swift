@@ -241,15 +241,21 @@ final class ReviewRecordingTests: XCTestCase {
     private func waitForSignedIn(email: String) {
         let deadline = Date().addingTimeInterval(150)
         while Date() < deadline {
+            dismissSafariChrome()
             handleSystemAlerts()
             if safari.state == .runningForeground {
-                if element(in: safari, containing: "Open Peakly").exists {
+                if safari.buttons["Open Peakly"].exists || safari.links["Open Peakly"].exists || safari.staticTexts["Open Peakly"].exists {
                     pause(1.6)
-                    tapContaining("Open Peakly", app: safari)
+                    if safari.buttons["Open Peakly"].exists { safari.buttons["Open Peakly"].tap() }
+                    else if safari.links["Open Peakly"].exists { safari.links["Open Peakly"].tap() }
+                    else { safari.staticTexts["Open Peakly"].tap() }
                     pause(2.0)
-                } else if element(in: safari, containing: "You're confirmed").exists
-                            || element(in: safari, containing: "Continue in the browser").exists {
+                } else if safari.staticTexts["You're confirmed"].exists
+                            || safari.buttons["Continue in the browser"].exists {
                     pause(1.6)
+                    // The Open Peakly control can sit under Safari's first-run tips.
+                    safari.coordinate(withNormalizedOffset: CGVector(dx: 0.50, dy: 0.78)).tap()
+                    pause(1.2)
                 }
             }
             app.activate()
@@ -306,6 +312,19 @@ final class ReviewRecordingTests: XCTestCase {
         RunLoop.current.run(until: Date().addingTimeInterval(seconds))
     }
 
+    private func dismissSafariChrome() {
+        for host in [safari, springboard] {
+            for title in ["Don't Allow", "Don’t Allow"] where host.buttons[title].exists {
+                host.buttons[title].tap()
+                pause(0.5)
+            }
+            if host.buttons["Close"].exists {
+                host.buttons["Close"].tap()
+                pause(0.4)
+            }
+        }
+    }
+
     private func handleSystemAlerts() {
         let spring = springboard
         for title in ["Don't Allow", "Don’t Allow", "Allow While Using App", "Allow Once", "Allow"] {
@@ -340,6 +359,9 @@ final class ReviewRecordingTests: XCTestCase {
             if priced.exists { return }
             pause(1.0)
         }
+        // One pull-to-refresh if fares are still blank.
+        app.swipeDown()
+        pause(4.0)
     }
 
     private func emailField() -> XCUIElement? {
