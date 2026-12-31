@@ -334,6 +334,10 @@ final class ReviewRecordingTests: XCTestCase {
                 host.buttons[title].tap()
                 pause(0.5)
             }
+            if host.buttons["Open"].exists {
+                host.buttons["Open"].tap()
+                pause(1.2)
+            }
             if host.buttons["Close"].exists {
                 host.buttons["Close"].tap()
                 pause(0.4)
@@ -343,6 +347,10 @@ final class ReviewRecordingTests: XCTestCase {
 
     private func handleSystemAlerts() {
         let spring = springboard
+        if spring.buttons["Open"].exists {
+            spring.buttons["Open"].tap()
+            pause(0.8)
+        }
         for title in ["Don't Allow", "Don’t Allow", "Allow While Using App", "Allow Once", "Allow"] {
             if spring.buttons[title].exists {
                 // Prefer Don't Allow for location/notifications so the rest of
