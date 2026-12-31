@@ -18,6 +18,7 @@ const { fetchExactSellerFare, fetchExactSellerBatch } = require('./seller-fare')
 const { createFareWarmer } = require('./fare-warm');
 const fareBudget = require('./fare-budget');
 const { parseJsonBuffer } = require('./upstream-json');
+const { createTravelpayoutsClient } = require('./travelpayouts');
 
 const app = express();
 app.use(express.json({ limit: '16kb' }));
@@ -139,7 +140,7 @@ function fetchJson(url, timeoutMs) {
           reject(new Error(`HTTP ${res.statusCode}: non-JSON body`));
           return;
         }
-        resolve({ status: res.statusCode, json: parsed.json });
+        resolve({ status: res.statusCode, json: parsed.json, headers: res.headers });
       });
     });
     req.setTimeout(ms, () => { req.destroy(); reject(new Error('Request timeout')); });
@@ -153,6 +154,7 @@ const IATA_RE = /^[A-Z]{3}$/;
 // One Travelpayouts call is usually <1s. 1.6s is the hard cap per source so
 // a batch of 12 at concurrency 6 (two waves) answers in about 3.5s, not 16s.
 const FARE_UPSTREAM_MS = 1600;
+const travelpayouts = createTravelpayoutsClient({ fetchJson });
 
 // ─── GET /api/flights ─────────────────────────────────────────────────────────
 // Query params: origin (IATA), destination (IATA),
@@ -184,7 +186,7 @@ async function _fetchCalendarEntries(origin, destination, month) {
     + `&calendar_type=departure_date`
     + `&currency=usd`
     + `&token=${TOKEN}`;
-  const { status, json } = await fetchJson(url, FARE_UPSTREAM_MS);
+  const { status, json } = await travelpayouts.request(url, 8000);
   if (status === 429 || status >= 500) throw new Error('upstream ' + status);
   if (status >= 400 || !json || !json.success || !json.data) return [];
   return Object.entries(json.data)
@@ -208,7 +210,7 @@ async function _fetchMonthMatrixEntries(origin, destination, month) {
     + `&show_to_affiliates=true`
     + `&currency=usd`
     + `&token=${TOKEN}`;
-  const { status, json } = await fetchJson(url, FARE_UPSTREAM_MS);
+  const { status, json } = await travelpayouts.request(url, 8000);
   if (status === 429 || status >= 500) throw new Error('upstream ' + status);
   if (status >= 400 || !json || !json.success) return [];
   // Upstream returns fare as `value`; normalize to `price`.
@@ -244,7 +246,7 @@ const fareService = createFareService({
   readSharedFare: (origin, destination, depart, ret) => getCachedExactFare(origin, destination, depart, ret),
   readSharedWindowFare: (origin, destination, depart, ret) => require('./weekend-fares').getCachedWindowFare(origin, destination, depart, ret),
   readSharedMiss: (origin, destination, depart, ret) => getCachedWindowMiss(origin, destination, depart, ret),
-  rememberSharedFare: (origin, destination, depart, ret, fare) => rememberFare(origin, destination, depart, ret, fare),
+  rememberSharedFare: (origin, destination, depart, ret, fare, opts) => rememberFare(origin, destination, depart, ret, fare, opts),
   fetchFallbackBatch: ({ origin, destinations, depart_date, return_date, budgetCategory, endpoint }) =>
     fetchExactSellerBatch(origin, destinations, depart_date, return_date, {
       timeoutMs: 2800,
@@ -294,13 +296,16 @@ function unifyDatedFare(origin, destination, depart_date, return_date, out) {
   const row = rowFromFareBody(out.body, dest, depart_date);
   const lookupPrice = row && row.price > 0 && row.exact === true ? row : null;
   if (lookupPrice) {
+    // A cache read must not refresh fetched_at. Only a lookup that actually
+    // fetched this fare (cache === 'miss') is a new observation.
     rememberFare(from, dest, depart_date, return_date, {
       price: lookupPrice.price,
       depart_date: lookupPrice.depart_date,
       return_date: lookupPrice.return_date,
       book_url: lookupPrice.book_url || (weekend && weekend.book_url) || null,
       source: out.body.source || 'calendar',
-    });
+      fetched_at: lookupPrice.fetched_at || out.body.fetched_at || (weekend && weekend.fetched_at) || null,
+    }, { fresh: out.cache === 'miss' });
   }
   const pick = (() => {
     if (weekend && lookupPrice) {
@@ -432,10 +437,11 @@ app.post('/api/flights/batch', async (req, res) => {
     });
     if (out.body && out.body.results && depart_date && return_date) {
       for (const dest of Object.keys(out.body.results)) {
+        const body = out.body.results[dest];
         const unified = unifyDatedFare(origin, dest, depart_date, return_date, {
           status: 200,
-          body: out.body.results[dest],
-          cache: 'miss',
+          body,
+          cache: body && body.fetched_at ? 'hit' : 'miss',
         });
         out.body.results[dest] = unified.body;
       }
