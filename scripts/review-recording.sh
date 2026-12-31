@@ -145,7 +145,19 @@ watch_for_email_and_open_link() {
         return 1
       fi
       log "Opening the real magic link on the simulator"
-      xcrun simctl openurl "$udid" "$link"
+      # Consume the verify URL once and keep the redirect fragment so the
+      # native app can finish sign-in even if Safari's Open Peakly tap
+      # returns without the session.
+      local location
+      location="$(curl -sS -D - -o /dev/null "$link" | awk 'tolower($1)=="location:"{print $2}' | tr -d '\r')"
+      if [[ "$location" == *"access_token="* || "$location" == *"code="* ]]; then
+        local frag="${location#*#}"
+        xcrun simctl openurl "$udid" "$location"
+        sleep 6
+        xcrun simctl openurl "$udid" "peakly://auth#${frag}"
+      else
+        xcrun simctl openurl "$udid" "$link"
+      fi
       return 0
     fi
     if ! kill -0 "$TEST_PID" 2>/dev/null; then
