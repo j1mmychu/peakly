@@ -13,8 +13,9 @@ const snow = require('./snow');
 const forecast = require('./forecast');
 const { selectExactFare } = require('./fare-policy');
 const { createFareService } = require('./fare-lookup');
-const { lookupWindowFares, venueAirports, cacheSnapshot, rememberFare, markMisses, windowPairs, getCachedExactFare, prioritizeAirports, WARM_ORIGINS } = require('./weekend-fares');
-const { fetchExactSellerFare } = require('./seller-fare');
+const { lookupWindowFares, cacheSnapshot, rememberFare, getCachedExactFare, getCachedWindowMiss } = require('./weekend-fares');
+const { fetchExactSellerFare, fetchExactSellerBatch } = require('./seller-fare');
+const { createFareWarmer } = require('./fare-warm');
 const fareBudget = require('./fare-budget');
 const { parseJsonBuffer } = require('./upstream-json');
 
@@ -238,12 +239,24 @@ const fareService = createFareService({
   batchDeadlineMs: 4500,
   fetchCalendar: (origin, destination, month) => _fetchCalendarEntries(origin, destination, month),
   fetchMatrix: (origin, destination, month) => _fetchMonthMatrixEntries(origin, destination, `${month}-01`),
-  // Calendar and month-matrix miss real exact-date trips. This asks the
-  // no-key seller cache for that same depart and return, and only that pair.
+  // Shared weekend cache is checked before Travelpayouts. Seller search is
+  // last, batched, and only after both of those miss.
+  readSharedFare: (origin, destination, depart, ret) => getCachedExactFare(origin, destination, depart, ret),
+  readSharedWindowFare: (origin, destination, depart, ret) => require('./weekend-fares').getCachedWindowFare(origin, destination, depart, ret),
+  readSharedMiss: (origin, destination, depart, ret) => getCachedWindowMiss(origin, destination, depart, ret),
+  rememberSharedFare: (origin, destination, depart, ret, fare) => rememberFare(origin, destination, depart, ret, fare),
+  fetchFallbackBatch: ({ origin, destinations, depart_date, return_date, budgetCategory, endpoint }) =>
+    fetchExactSellerBatch(origin, destinations, depart_date, return_date, {
+      timeoutMs: 2800,
+      budgetCategory: budgetCategory || 'phone',
+      endpoint: endpoint || '/api/flights',
+    }),
   fetchFallback: (origin, destination, depart, ret) => fetchExactSellerFare(origin, destination, depart, ret, 2800),
   fallbackMs: 3000,
   cacheFile: process.env.FARE_CACHE_PATH || path.join(__dirname, 'fare-cache.json'),
 });
+
+const fareWarmer = createFareWarmer({ fareService });
 
 function weekendFareBody(destination, fare) {
   const dateKey = String(fare.depart_date || '').slice(0, 7);
@@ -312,7 +325,10 @@ function unifyDatedFare(origin, destination, depart_date, return_date, out) {
 app.get('/api/flights', async (req, res) => {
   const { origin, destination, depart_date, return_date } = req.query;
   try {
-    const out = await fareService.lookupFare(origin, destination, depart_date, return_date);
+    const out = await fareService.lookupFare(origin, destination, depart_date, return_date, {
+      budgetCategory: 'phone',
+      endpoint: '/api/flights',
+    });
     const unified = unifyDatedFare(origin, destination, depart_date, return_date, out);
     res.setHeader('x-peakly-cache', unified.cache || 'miss');
     return res.status(unified.status || 200).json(unified.body);
@@ -331,16 +347,69 @@ app.get('/api/flights', async (req, res) => {
 // inside the deadline so the grid can still settle within 5 seconds.
 app.post('/api/weekend-fares', async (req, res) => {
   try {
-    const results = await lookupWindowFares({
-      origin: req.body?.origin,
-      destinations: req.body?.destinations,
-      start: req.body?.depart_date,
-      end: req.body?.return_date,
-      concurrency: 16,
-      deadlineMs: 4200,
-      timeoutMs: 4000,
-      waitFull: false,
-    });
+    const origin = String(req.body?.origin || '').toUpperCase();
+    const start = req.body?.depart_date;
+    const end = req.body?.return_date;
+    const destinations = Array.isArray(req.body?.destinations) ? req.body.destinations : [];
+    const snap = cacheSnapshot(origin, start, end);
+    const results = {};
+    const missing = [];
+    for (const raw of destinations) {
+      const dest = String(raw || '').toUpperCase();
+      if (snap.results[dest]) results[dest] = snap.results[dest];
+      else missing.push(dest);
+    }
+    // Travelpayouts fill does not spend the whentofly budget. Cached rows
+    // return immediately; missing routes fill in this request and continue
+    // in the background so a later snapshot can paint them.
+    const fillMissing = async (aps, waitMs) => {
+      if (!aps.length) return;
+      const calendarJob = fareWarmer.fillCalendarFares(origin, aps, { start, end });
+      if (waitMs > 0) {
+        await Promise.race([
+          calendarJob,
+          new Promise(resolve => setTimeout(resolve, waitMs)),
+        ]);
+      } else {
+        calendarJob.catch(() => {});
+      }
+      const afterCal = cacheSnapshot(origin, start, end);
+      for (const dest of aps) {
+        if (afterCal.results[dest]) results[dest] = afterCal.results[dest];
+      }
+      const sellerNeed = aps.filter(dest => !results[dest]);
+      if (!sellerNeed.length) return;
+      const sellerJob = lookupWindowFares({
+        origin,
+        destinations: sellerNeed,
+        start,
+        end,
+        concurrency: 16,
+        deadlineMs: Math.max(800, waitMs || 4200),
+        timeoutMs: 4000,
+        waitFull: false,
+        budgetCategory: 'phone',
+        endpoint: '/api/weekend-fares',
+      });
+      const seller = waitMs > 0
+        ? await Promise.race([
+          sellerJob,
+          new Promise(resolve => setTimeout(() => resolve({}), waitMs)),
+        ])
+        : await sellerJob;
+      for (const dest of Object.keys(seller || {})) results[dest] = seller[dest];
+      const late = cacheSnapshot(origin, start, end);
+      for (const dest of aps) {
+        if (!results[dest] && late.results[dest]) results[dest] = late.results[dest];
+      }
+    };
+    if (missing.length) {
+      await fillMissing(missing, 1800);
+      const still = missing.filter(dest => !results[dest]);
+      if (still.length) {
+        setImmediate(() => { fillMissing(still, 0).catch(() => {}); });
+      }
+    }
     return res.json({ success: true, results });
   } catch (err) {
     console.error('[/api/weekend-fares] error:', err.message);
@@ -358,6 +427,8 @@ app.post('/api/flights/batch', async (req, res) => {
       destinations: req.body?.destinations,
       depart_date,
       return_date,
+      budgetCategory: 'phone',
+      endpoint: '/api/flights/batch',
     });
     if (out.body && out.body.results && depart_date && return_date) {
       for (const dest of Object.keys(out.body.results)) {
@@ -1029,6 +1100,7 @@ app.get('/health', (req, res) => {
     sha: deployedSha(),
     started_at: new Date(Date.now() - process.uptime() * 1000).toISOString(),
     fare_max_age_ms: require('./weekend-fares').CACHE_MAX_AGE_MS,
+    weekend_fares: fareWarmer.health(),
     uptime: process.uptime(),
     alerts: _alerts.size,
     wx_cache_size: _wxCache.size,
@@ -1173,15 +1245,6 @@ async function pollAlertsOnce() {
 console.log('[poll] secondary lat-based poller is disabled');
 
 // ─── Start ────────────────────────────────────────────────────────────────────
-function upcomingFriMon(now = new Date()) {
-  const day = now.getUTCDay();
-  const daysToFri = day === 5 ? 0 : (5 - day + 7) % 7;
-  const fri = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + daysToFri));
-  const mon = new Date(fri.getTime() + 3 * 86400000);
-  const iso = dt => dt.toISOString().slice(0, 10);
-  return { start: iso(fri), end: iso(mon) };
-}
-
 app.get('/api/weekend-fares/status', (req, res) => {
   const { cacheCount } = require('./weekend-fares');
   res.json({
@@ -1200,99 +1263,7 @@ app.listen(PORT, '127.0.0.1', () => {
   console.log(`[proxy] Peakly proxy listening on 127.0.0.1:${PORT}`);
   forecast.start();
   snow.start();
-  // Fill the fare cache before the first phone asks, for the two origins
-  // the verification uses. A later request returns these instead of waiting
-  // on a slow pass, and a miss never deletes them inside the 30-minute TTL.
-  let cats = { skiing: [], beach: [] };
-  try {
-    cats = venueAirports(fs.readFileSync(path.join(__dirname, '..', 'app.jsx'), 'utf8'));
-  } catch (err) {
-    console.error('[weekend-fares] catalog', err.message);
-  }
-  const fillCalendarFares = async (origin, aps, window) => {
-    const pairs = windowPairs(window.start, window.end);
-    let filled = 0;
-    const unsettled = new Set();
-    const missing = aps.filter(ap => ap !== origin);
-    let cursor = 0;
-    const worker = async () => {
-      while (cursor < missing.length) {
-        const dest = missing[cursor++];
-        for (const [dep, ret] of pairs) {
-          try {
-            const out = await fareService.lookupFare(origin, dest, dep, ret, { skipFallback: true });
-            if (!out || out.cache === 'timeout' || (out.body && out.body.settled === false)) {
-              unsettled.add(dest);
-              continue;
-            }
-            const row = out.body && out.body.data && out.body.data[dest]
-              ? out.body.data[dest][dep.slice(0, 7)]
-              : null;
-            if (!row || !(row.price > 0) || row.exact !== true) continue;
-            if (rememberFare(origin, dest, window.start, window.end, {
-              price: row.price,
-              depart_date: row.depart_date,
-              return_date: row.return_date,
-              book_url: row.book_url || null,
-              source: out.body.source || 'calendar',
-            })) filled += 1;
-          } catch {
-            unsettled.add(dest);
-          }
-        }
-      }
-    };
-    await Promise.all(Array.from({ length: Math.min(6, missing.length || 1) }, worker));
-    return { filled, unsettled };
-  };
-  const PHONE_RESERVE = 40;
-  const warm = async (origin, aps, window) => {
-    if (fareBudget.remaining() <= PHONE_RESERVE) {
-      console.log(`[weekend-fares] warm skip ${origin} budget=${fareBudget.snapshot().used}/${fareBudget.DAILY_LIMIT}`);
-      return;
-    }
-    const base = {
-      origin, start: window.start, end: window.end,
-      concurrency: 4, deadlineMs: 180000, timeoutMs: 8000, waitFull: true,
-      ignoreMisses: true,
-    };
-    const first = await lookupWindowFares({ ...base, destinations: aps, sellers: false });
-    const missing = aps.filter(ap => !first[ap]);
-    // sellers=false already live-checks pairs the stored cache missed.
-    // A second sellers=true pass would spend the daily budget on the same
-    // empty routes. Calendar fill stays on Travelpayouts and does not count.
-    // ignoreMisses retries routes the previous 6-hour warm marked empty.
-    const calendar = missing.length
-      ? await fillCalendarFares(origin, missing, window)
-      : { filled: 0, unsettled: new Set() };
-    const snap = cacheSnapshot(origin, window.start, window.end);
-    markMisses(
-      origin,
-      aps.filter(ap => !snap.results[ap] && !calendar.unsettled.has(ap)),
-      window.start,
-      window.end,
-    );
-    console.log(`[weekend-fares] warm ${origin} ${Object.keys(first).length}+${calendar.filled} of ${aps.length} cached=${snap.cached} budget=${fareBudget.snapshot().used} ${window.start} ${window.end}`);
-  };
-  // Jack 2026-12-28: only LAX, SFO, NYC/JFK, and Boston until more origins return.
-  const warmOrigins = WARM_ORIGINS;
-  const runWarm = () => {
-    const win = upcomingFriMon();
-    const nextWin = upcomingFriMon(new Date(Date.now() + 7 * 86400000));
-    const ordered = prioritizeAirports(cats.skiing || [], cats.beach || []);
-    (async () => {
-      for (const origin of warmOrigins) {
-        await warm(origin, ordered, win);
-      }
-      for (const origin of warmOrigins) {
-        await warm(origin, ordered, nextWin);
-      }
-    })().catch(err => console.error('[weekend-fares] warm', err.message));
-  };
-  setTimeout(runWarm, 800);
-  // whentofly caches answers for 6 hours. A 25-minute loop spent live checks
-  // on replies that had not changed.
-  setInterval(runWarm, 6 * 60 * 60 * 1000);
+  fareWarmer.start();
 });
 
 // Persist wx cache every 5 minutes — survives pm2 restart (Open #23)
