@@ -255,21 +255,26 @@ final class ReviewRecordingTests: XCTestCase {
             handleSystemAlerts()
             if safari.state == .runningForeground {
                 dismissSafariChrome()
-                if safari.buttons["Open Peakly"].exists || safari.links["Open Peakly"].exists || safari.staticTexts["Open Peakly"].exists {
-                    pause(1.6)
-                    if safari.buttons["Open Peakly"].exists { safari.buttons["Open Peakly"].tap() }
-                    else if safari.links["Open Peakly"].exists { safari.links["Open Peakly"].tap() }
-                    else { safari.staticTexts["Open Peakly"].tap() }
-                    pause(2.0)
-                } else if safari.staticTexts["You're confirmed"].exists
-                            || safari.buttons["Continue in the browser"].exists {
-                    pause(1.6)
-                    // The Open Peakly control can sit under Safari's first-run tips.
-                    safari.coordinate(withNormalizedOffset: CGVector(dx: 0.50, dy: 0.78)).tap()
-                    pause(1.2)
+                // Stay in Safari until the confirmation sheet finishes. Activating
+                // Peakly immediately was interrupting the magic-link handoff.
+                let open = safari.buttons["Open Peakly"].exists
+                    || safari.links["Open Peakly"].exists
+                    || safari.staticTexts["Open Peakly"].exists
+                    || safari.staticTexts["You're confirmed"].exists
+                if !open {
+                    pause(1.5)
+                    continue
                 }
+                pause(1.6)
+                if safari.buttons["Open Peakly"].exists { safari.buttons["Open Peakly"].tap() }
+                else if safari.links["Open Peakly"].exists { safari.links["Open Peakly"].tap() }
+                else if safari.staticTexts["Open Peakly"].exists { safari.staticTexts["Open Peakly"].tap() }
+                else { safari.coordinate(withNormalizedOffset: CGVector(dx: 0.50, dy: 0.78)).tap() }
+                pause(2.0)
             }
-            app.activate()
+            if app.state != .runningForeground {
+                app.activate()
+            }
             if element(containing: "Signed in as").exists
                 || element(containing: "Delete account").exists
                 || element(containing: "Your account is signed in").exists {
