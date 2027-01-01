@@ -1,48 +1,47 @@
-# Peakly PM Report v257 — 2026-12-31 (LAUNCH DAY +74, App Review T+18, VPS Day 142)
+# Peakly PM Report v258 — 2027-01-01 (LAUNCH DAY +75, App Review T+19, VPS Day 143)
 
-> **Status: 🟡 AMBER, improving on engineering, unchanged on distribution.** origin/main `74396ba` (fresh fetch). Live site and VPS unverified: this sandbox gets 403 from j1mmychu.github.io and peakly-api.duckdns.org (egress block, not an outage; no VPS P0 filed).
+> **Status: 🟡 AMBER, unchanged.** origin/main `0711c33` (fresh fetch, ff-pulled). Live site and VPS unverified: this sandbox gets 403 from j1mmychu.github.io and peakly-api.duckdns.org (egress block, not an outage; no VPS-down finding filed).
 
 ## Overnight activity
-- #43 (whentofly arrival limits, hub fares, 400/day budget), #44 (stale-fare disagreement, weather backoff), #46 (cold open was spending ~500 whentofly checks and emptying the budget), #47 (honest `fetched_at`, next weekend filled at 0 seller budget, US weekend windows), #48 (Ignav prefetch fallback, capped 30/day, 920 lifetime).
-- Verdict: #46 and #47 were the right builds. They fix budget burn and fare honesty, the trust core of the product. #48 is defensible but is a fifth fare-source layer: more server surface, still undeployed, and it spends a paid lifetime cap. Opportunity cost: no commit moved distribution (App Review reply, TestFlight, Reddit).
-- Pattern to name: since 12-17 almost every commit is fare plumbing, and every one of them is VPS-only and inert until Jack deploys. Merged-but-undeployed server work is now roughly 15 files across 8+ PRs.
+- `bb329bd` (#49): warmer fare budgets paced across four 6h UTC windows, split evenly over LAX/SFO/JFK/BOS. Right call: it protects the 400/day budget so one reset can't empty the day. Cost: a fifth straight server-only change while the server is stale. The app (`app.jsx`) is untouched since 12-31, so no client regression risk.
+- `0f9a6e0` (#48, 12-31): Ignav prefetch fallback, capped at 30/day and 920 lifetime. Reasonable fill lever, but the lifetime cap ends in about 31 days.
+- Remaining commits: DevOps, Content and PM reports.
 
 ## Shipped since last report
-- Merged to main, **not live**: #43, #44, #46, #47, #48 (VPS files: `proxy.js`, `fare-lookup.js`, `fare-budget.js`, `fare-warm.js`, `weekend-fares.js`, `seller-fare.js`, `ignav-fare.js`, `ignav-budget.js`, `log.js`). `app.jsx` unchanged except the 24h client max-age for Ignav quotes.
+- Warmer pacing (#49), in the repo only. Not live until the VPS is redeployed.
 
 ## Blocked (all Jack-only)
-1. VPS deploy: copy files to `/opt/peakly-proxy`, set `IGNAV_API_KEY` plus the two cap env vars, `pm2 restart peakly-proxy`, watch memory on the 1GB droplet through the first warm.
-2. App Review reply, submission `468d466e` (Guideline 2.1), 18 days. Use `docs/APP_REVIEW_NOTES_SHORT.txt`.
-3. New TestFlight build off current main (workflow `TestFlight`).
-4. Reddit/HN: gated on 1 and a fill-rate number (60%+ of ski cards with a real fare).
+1. VPS deploy. The file list grew again (`fare-pace.js`, `ignav-budget.js`, `ignav-fare.js`). Use the scp list in today's DevOps report, and set `IGNAV_API_KEY` first. An old list crashes on restart with `Cannot find module`. Bundle the `_wxCache` disk persistence (Open #23).
+2. App Review reply on submission `468d466e` (Guideline 2.1), now 19 days old. Paste `docs/APP_REVIEW_NOTES_SHORT.txt`.
+3. New TestFlight build from current main.
+4. Reddit/HN, gated on 1 and a measured fill rate (60%+ of ski cards with a real fare).
 
 ## Bug triage
-- P0: App Review reply outstanding (blocks the iOS download path entirely).
-- P0: VPS behind main (shipped builds can still show wrong-date fares until deploy).
-- P1: most of 143 destination airports have no real Fri–Mon fare, so cards say "Check flights."
-- P1 (new): Ignav is capped at 30/day, so it fills a few routes a day at best. It will not move fill rate to 60% alone. Do not count on it for the launch gate.
-- P2: out-of-set origins silently fall back to LAX; needs a visible label.
-- P3: stored cron prompt is stale (182 venues, Pro $9/mo, Sentry empty). Reality: 404 venues, Pro cut, Sentry live.
+- P0: VPS is about a dozen commits behind main. Shipped builds can show a wrong-date fare and none of the budget protections are active.
+- P0: App Review reply outstanding. Each day is a day of launch lost.
+- P1: Ignav lifetime cap is a hard cliff around 2027-02-01. Add a `/health` warning or a calendar reminder.
+- P1: most destination airports still show "Check flights."
+- P2: out-of-set origins silently fall back to LAX (needs a visible label).
+- P3: the stored cron prompt is stale (182 venues, Pro $9/mo, Sentry empty). Reality: 404 venues, Pro cut, Sentry live. Jack should update the routine.
 
 ## Decisions
-1. SHIP: App Review reply today. It costs 10 minutes and is the only thing between us and any iOS download.
-2. SHIP: one combined VPS deploy including Ignav env vars, then `/health` per-origin fresh/empty counts as the fill-rate measurement.
+1. SHIP: VPS deploy today, then watch `pm2 monit` for an hour.
+2. SHIP: App Review reply today.
 3. SHIP: "fares from LAX" label for out-of-set origins.
-4. DEFER: Reddit/HN, JSON-LD, static h1 until the fill-rate number exists.
-5. CUT: any further fare source or fallback layer (a sixth is not coming), more origins, Wishlists/Trips un-hide, estimate fallback.
-6. CUT: new PRs touching `server/` until the current set is live. Merging faster than deploying is just inventory.
+4. DEFER: Reddit/HN, JSON-LD and static h1 until the deploy and a fill-rate number exist.
+5. CUT: further server-side fare layers, more origins, and Wishlists/Trips un-hide. Server work is frozen until the current stack is live.
 
 ## This week's top 3
-1. App Review reply and TestFlight build.
-2. VPS deploy and verify (`/health.ignav`, per-origin fresh/empty, memory).
-3. Read the fill rate; decide the Reddit date from the number, not the calendar.
+1. VPS deploy and verify (`/health` shows `.ignav` and per-window spend; `/api/weekend-fares/snapshot`).
+2. App Review reply plus TestFlight build.
+3. Measure fill rate per origin, then decide on Reddit.
 
 ## Rejected this week
-- Another fare provider: five sources already, and the bottleneck is deploy, not coverage.
-- Pushing Reddit before real prices show on first paint: a launch spike on "Check flights" burns the one shot.
-
-## Success criteria
-App approved; fill rate 60%+ of ski cards with a real fare; no OOM after warm; Day-7 return visits. For 8K rather than 5K in 90 days: Reddit lands with real prices on first paint and the Friday-evening return loop (alerts or widget) is live, so day-one users come back the next weekend.
+- More fare sources or origins: the stack is already ahead of what is deployed.
+- Un-hiding Wishlists/Trips: the 1K-user rule holds.
 
 ## Product risk nobody is talking about
-The Ignav lifetime cap (920) is a hard ceiling on a paid source that burns about 30/day, so it is gone in about a month, silently. After that fill rate quietly drops back with no alert. Add a `/health` warning at 80% of lifetime cap, or accept it as a launch-week boost only.
+Five budget and pacing layers are tuned for a quota that has never run in production. The paid fare budgets (whentofly 400/day, Ignav 920 lifetime) are small enough that a single Reddit spike could drain them in one day, and the fallback then is "Check flights" on most cards. The launch needs a fill-rate measurement, not more tuning.
+
+## Success criteria
+Fill rate of 60%+ on ski cards, no OOM on the 1GB droplet after the warm job, App approved. For 8K rather than 5K users in 90 days, the Reddit launch must land with real prices on first paint.
