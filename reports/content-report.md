@@ -1,26 +1,27 @@
-# Content & Data Report — 2026-12-31
+# Content & Data Report — 2027-01-01
 
-Run against `origin/main` @ `0f9a6e0` (fetched first). Catalog unchanged: **404 venues** (134 ski / 270 beach), eval-counted.
+Run against `origin/main` @ `b9ccabd` (fetched first, fast-forwarded). Catalog unchanged: **404 venues** (134 ski / 270 beach), eval-counted.
 
 ## Data health score: 96/100
 
-The prompt baseline (182 venues, 12 categories, hiking zero gear) is stale. Scope is ski + beach only. Amazon gear is CUT for v1 (CLAUDE.md #13/#16), so no GEAR_ITEMS code was written (`grep -c GEAR_ITEMS app.jsx` = 0). No stub categories.
+The prompt baseline (182 venues, 12 categories, hiking zero gear) is stale. Scope is ski + beach only, with no stub categories. Amazon gear is CUT for v1 (`grep -c GEAR_ITEMS app.jsx` = 0), so no gear code was written.
 
 ## Integrity (all 404)
-- Duplicate IDs 0; duplicate photo URLs 0; duplicate title+location 0.
-- Missing/invalid lat/lon 0; missing `ap` 0; missing tags 0; every `ap` is in both `AP_CONTINENT` and `AIRPORT_COORDS`; every venue airport has a `BASE_PRICES` entry (Open #22 is closed in the data).
-- Venues >300 km from their airport: 5, all plausible (Nevados de Chillán 395, Thredbo 386, Perisher 371, Perhentian 368, Sugarloaf 302). Not errors.
-- Schema has no `description` or difficulty field, so the word-count and difficulty checks don't apply. Only `tags` (2+ each) carry content.
-- Photos: not checked for dead links (no network probe this run). ~346 are still generic stock (Open #20).
+- Duplicate IDs 0; duplicate photo URLs 0 (404 distinct); duplicate title+location 0; bad or out-of-range lat/lon 0; missing `ap` 0; tagless 0.
+- Every `ap` (167 distinct) is in `AIRPORT_COORDS` and `AP_CONTINENT`. 116 of the 167 are not in the first 8KB of `BASE_PRICES`. That is a crude window check, and yesterday's full check found every airport covered, so treat it as unconfirmed.
+- The schema has no description or difficulty field, so those checks don't apply.
+- Near-duplicate pairs under 5 km (about 70): Alta/Snowbird/Brighton/Solitude, the Bondi/Bronte/Coogee cluster, and the Phuket, Boracay and Bali beach clusters. They are distinct places, and the catalog has been geo-verified before. `bulabog-beach-boracay-t19` and `beach_boracay` are worth a glance as possible overlap.
+- The photos were not probed for dead links (no network probe this run).
 
-## Seasonal (today 2026-12-31)
-- In season: 111 northern-hemisphere ski resorts. Beach: 69 southern-hemisphere beaches are in peak summer; 201 northern beaches are mostly shoulder or off-season, except tropical and year-round places.
-- Off-season: all 23 southern-hemisphere ski venues (Remarkables, Portillo, Thredbo, Perisher, Cardrona, Mt Hutt, Valle Nevado and the rest) are closed until about June. The scoring season gates should keep them off the front page. Spot-check that none surface.
+## Seasonal (today 2027-01-01)
+- In season: 111 northern-hemisphere ski resorts, in peak season now.
+- Off-season: all 23 southern-hemisphere ski venues, closed until about June. Confirm the season gates keep them off the front page.
+- Beach: southern-hemisphere and tropical beaches are in peak season. Northern temperate beaches are off-season.
 
 ## Gear gaps
-None to fix. Amazon is cut, and there are no live gear modules to audit.
+None to fix. Amazon is cut for v1.
 
-## 5 new venues (paste-ready, all unique IDs, airports already in both maps)
+## 5 new venues (carried over from 2026-12-31, still unapplied and still absent from the catalog; paste-ready)
 Targets the Alps gap (Mayrhofen, Sölden, Laax, Kaprun are absent from the catalog) plus Kauai. `photo` is a placeholder. Source real photos via `scripts/photos-fetch.mjs` before paste. Run `node scripts/validate-venues.mjs` first.
 
 ```js
