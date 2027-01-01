@@ -278,17 +278,41 @@ test('daily and lifetime caps stop further Ignav requests', async () => {
   assert.equal(calls, 0);
 });
 
-test('LAX is reserved about half the daily Ignav budget', () => {
+test('Ignav daily budget is split evenly across LAX, SFO, JFK, and BOS', () => {
   process.env.IGNAV_API_KEY = 'test-ignav-key';
-  budget.resetForTests({ usedToday: 0, lifetimeUsed: 0 });
-  assert.equal(budget.remainingForOrigin('LAX'), 15);
+  const now = Date.parse('2099-04-01T23:00:00Z');
+  budget.resetForTests({ day: '2099-04-01', usedToday: 0, lifetimeUsed: 0 });
+  assert.equal(budget.remainingForOrigin('LAX', now), 8);
+  assert.equal(budget.remainingForOrigin('SFO', now), 8);
+  assert.equal(budget.remainingForOrigin('JFK', now), 7);
+  assert.equal(budget.remainingForOrigin('BOS', now), 7);
   budget.resetForTests({
-    usedToday: 15,
-    lifetimeUsed: 15,
-    usedByOrigin: { LAX: 15, SFO: 0, JFK: 0, BOS: 0 },
+    day: '2099-04-01',
+    usedToday: 8,
+    lifetimeUsed: 8,
+    usedByOrigin: { LAX: 8, SFO: 0, JFK: 0, BOS: 0 },
   });
-  assert.equal(budget.remainingForOrigin('LAX'), 0);
-  assert.equal(budget.remainingForOrigin('SFO'), 15);
+  assert.equal(budget.remainingForOrigin('LAX', now), 0);
+  assert.equal(budget.remainingForOrigin('SFO', now), 8);
+  assert.equal(budget.remainingAfterShares(now), 22);
+});
+
+test('Ignav warmer spend cannot empty the daily cap in the first UTC window', () => {
+  process.env.IGNAV_API_KEY = 'test-ignav-key';
+  const first = Date.parse('2099-04-01T01:00:00Z');
+  budget.resetForTests({ day: '2099-04-01', usedToday: 0, lifetimeUsed: 0 });
+  const windowShare = Math.ceil(budget.dailyCap() / 4);
+  for (let i = 0; i < windowShare; i++) {
+    assert.equal(budget.tryConsume('LAX', first), true);
+  }
+  assert.equal(budget.tryConsume('SFO', first), false);
+  assert.equal(budget.remainingThisWindow(first), 0);
+  const later = Date.parse('2099-04-01T07:00:00Z');
+  assert.equal(budget.remainingThisWindow(later), 15 - windowShare);
+  const snap = budget.snapshot(later);
+  assert.equal(snap.used_by_window[0], windowShare);
+  assert.equal(snap.origin_share.LAX, 8);
+  assert.equal(snap.window.index, 1);
 });
 
 test('the warmer queries Ignav only for routes still missing, hubs first, and never from a phone lookup', async () => {
@@ -338,9 +362,10 @@ test('the warmer queries Ignav only for routes still missing, hubs first, and ne
     },
   });
   assert.equal(asked[0], 'LAX>DEN');
-  assert.equal(asked[1], 'LAX>SLC');
+  assert.ok(asked.includes('SFO>DEN') || asked.includes('JFK>DEN') || asked.includes('BOS>DEN'));
   assert.ok(!asked.includes('LAX>SEA'));
-  assert.ok(asked.filter(row => row.startsWith('LAX>')).length <= 15);
+  assert.ok(asked.filter(row => row.startsWith('LAX>')).length <= 8);
+  assert.ok(asked.length <= budget.snapshot().window.allowance);
   const snap = cacheSnapshot('LAX', START, END);
   assert.equal(snap.results.DEN.price, 305);
   assert.equal(snap.results.DEN.source, 'ignav');

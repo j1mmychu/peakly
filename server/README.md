@@ -48,6 +48,8 @@ and one-way fares are not returned.
 - Travelpayouts calendar and month-matrix stay under 180 requests/minute, retry 429s with backoff, and log those 429s.
 - Weekend windows follow US Pacific and Eastern dates, matching `upcomingFridayISO` in the app. After 7 PM ET the UTC date can already be Friday; the warm still prices the Friday the app is showing.
 - A 20-minute scheduler refreshes entries about 4.5 hours old. Startup refreshes only missing or near-expiry routes.
+- The warmer splits each weekend's whentofly and Ignav allocation evenly across LAX, SFO, JFK, and BOS, round-robin. Unused share from an origin with nothing left to fill rolls to the others. Missing routes are filled before existing fares are refreshed; within an origin, DEN/SLC hubs and the usual popular destinations stay first, then soonest-to-expire fares.
+- Warmer spend is paced across four 6-hour UTC windows. A window may spend its share plus unused carryover, and cannot empty the daily cap at reset. The 80-check phone reserve and the 400 / 30 / 920 caps stay in place. `/health` reports per-origin and per-window spend.
 - After Travelpayouts and whentofly, the background warmer may fill still-missing **current-weekend** routes from Ignav (`POST /api/fares/round-trip`). Only `price.status=verified` itineraries that arrive Friday by 23:00 local and return by Monday are kept. Booking links stay on the existing date-exact deep links. Daily cap `IGNAV_DAILY_CAP` (default 30), lifetime cap `IGNAV_LIFETIME_CAP` (default 920). HTTP 402 disables Ignav for 24 hours.
 
 ```
@@ -82,7 +84,7 @@ Copy every runtime file, not only `proxy.js`:
 ```bash
 scp server/proxy.js server/snow.js server/forecast.js \
     server/fare-lookup.js server/fare-policy.js server/weekend-fares.js \
-    server/seller-fare.js server/fare-budget.js server/fare-warm.js \
+    server/seller-fare.js server/fare-budget.js server/fare-pace.js server/fare-warm.js \
     server/ignav-fare.js server/ignav-budget.js \
     server/travelpayouts.js server/upstream-json.js server/log.js \
     server/ski-venues.json server/beach-venues.json \

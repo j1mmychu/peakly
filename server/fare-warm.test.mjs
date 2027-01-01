@@ -294,6 +294,45 @@ test('next weekend is filled by Travelpayouts when the seller budget is 0', asyn
   assert.equal(budget.snapshot().used, 400);
 });
 
+test('a warm pass gives BOS next-weekend seller checks instead of spending the cap on earlier origins', async () => {
+  budget.resetForTests({ used: 0 });
+  _resetCacheForTests();
+  const asked = [];
+  const fareService = createFareService({
+    selectExactFare,
+    fetchCalendar: async () => [],
+    fetchMatrix: async () => [],
+    upstreamMs: 40,
+    batchDeadlineMs: 200,
+  });
+  const warmer = createFareWarmer({
+    fareService,
+    catalogPath: new URL('../app.jsx', import.meta.url).pathname,
+    now: () => new Date('2099-11-05T18:00:00Z'),
+    fetchJson: async (url) => {
+      const q = new URL(url).searchParams;
+      asked.push({
+        origin: q.get('from'),
+        start: q.get('earliest'),
+        dests: String(q.get('to') || ''),
+      });
+      return sellerPayload(url, q.get('earliest'), q.get('latest'));
+    },
+  });
+  await warmer.runWarm('test');
+  const health = warmer.health();
+  const nextAsked = asked.filter(row => row.start === health.next_window.start);
+  const nextOrigins = new Set(nextAsked.map(row => row.origin));
+  assert.ok(nextOrigins.has('BOS'), `BOS missing from next-weekend warm: ${[...nextOrigins]}`);
+  assert.ok(nextOrigins.has('LAX'));
+  assert.ok(nextOrigins.has('SFO'));
+  assert.ok(nextOrigins.has('JFK'));
+  const snap = budget.snapshot();
+  assert.ok((snap.used_by_origin.next.BOS || 0) > 0);
+  assert.ok(snap.used_by.current <= snap.window.current.allowance);
+  assert.ok(snap.used_by.next <= snap.window.next.allowance);
+});
+
 test('after 7 PM ET on New Year Eve the priced weekend is still Jan 1-4', () => {
   const windows = fareWindows(new Date('2027-01-01T00:30:00Z'));
   assert.equal(windows.current.start, '2027-01-01');

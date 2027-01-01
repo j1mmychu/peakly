@@ -22,7 +22,7 @@ test('the daily budget stops at 400 live checks and resets on the next UTC day',
 
 test('warm checks cannot spend the phone reserve, and next weekend uses leftovers', () => {
   budget.resetForTests({ day: '2026-12-30', used: 0 });
-  const now = Date.parse('2026-12-30T12:00:00Z');
+  const now = Date.parse('2026-12-30T23:00:00Z');
   for (let i = 0; i < budget.CURRENT_CAP; i++) {
     assert.equal(budget.tryConsume(1, now, { category: 'current', endpoint: 'warm', origin: 'LAX' }), true);
   }
@@ -43,4 +43,37 @@ test('warm checks cannot spend the phone reserve, and next weekend uses leftover
   assert.equal(budget.tryConsume(1, now, { category: 'current', endpoint: 'warm', origin: 'BOS' }), false);
   assert.equal(budget.tryConsume(1, now, { category: 'next', endpoint: 'warm', origin: 'BOS' }), false);
   assert.equal(budget.tryConsume(1, now, { category: 'phone', endpoint: '/api/weekend-fares', origin: 'BOS' }), true);
+});
+
+test('warmer spend is paced across four UTC windows and unused share carries over', () => {
+  budget.resetForTests({ day: '2026-12-30', used: 0 });
+  const first = Date.parse('2026-12-30T01:00:00Z');
+  const second = Date.parse('2026-12-30T07:00:00Z');
+  const windowShare = Math.ceil(budget.CURRENT_CAP / 4);
+  for (let i = 0; i < windowShare; i++) {
+    assert.equal(budget.tryConsume(1, first, { category: 'current', endpoint: 'warm', origin: 'LAX' }), true);
+  }
+  assert.equal(budget.tryConsume(1, first, { category: 'current', endpoint: 'warm', origin: 'SFO' }), false);
+  assert.equal(budget.remainingFor('current', first), 0);
+  assert.equal(budget.tryConsume(1, first, { category: 'phone', endpoint: '/api/weekend-fares', origin: 'BOS' }), true);
+
+  const carried = budget.remainingFor('current', second);
+  assert.equal(carried, windowShare);
+  for (let i = 0; i < windowShare; i++) {
+    assert.equal(budget.tryConsume(1, second, { category: 'current', endpoint: 'warm', origin: 'BOS' }), true);
+  }
+  const snap = budget.snapshot(second);
+  assert.equal(snap.window.index, 1);
+  assert.equal(snap.used_by_window.current[0], windowShare);
+  assert.equal(snap.used_by_window.current[1], windowShare);
+  assert.equal(snap.used_by_origin.current.LAX, windowShare);
+  assert.equal(snap.used_by_origin.current.BOS, windowShare);
+  assert.equal(snap.origin_share.current.LAX, windowShare);
+  assert.equal(snap.origin_share.next.BOS, Math.ceil(budget.NEXT_CAP / 4));
+
+  budget.resetForTests({ day: '2026-12-30', used: 0 });
+  for (let i = 0; i < 40; i++) {
+    assert.equal(budget.tryConsume(1, first, { category: 'current', endpoint: 'warm', origin: 'JFK' }), true);
+  }
+  assert.equal(budget.remainingFor('current', second), 80);
 });

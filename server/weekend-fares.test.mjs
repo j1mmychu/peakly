@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import {
   pickInWindow, venueAirports, cacheSnapshot, lookupWindowFares, rememberFare, markMisses, windowPairs,
-  searchUrl, prioritizeAirports, BATCH_SIZE, getCachedExactFare, CACHE_MAX_AGE_MS, _setFetchedAtForTest,
+  searchUrl, prioritizeAirports, orderedWarmRoutes, BATCH_SIZE, getCachedExactFare, CACHE_MAX_AGE_MS, _setFetchedAtForTest, _resetCacheForTests,
 } from './weekend-fares.js';
 
 const require = createRequire(import.meta.url);
@@ -98,6 +98,30 @@ test('December warm order prices ski hubs before beach airports', () => {
   const ordered = prioritizeAirports(['JAC', 'ASE', 'DEN', 'SLC'], ['CUN', 'HNL'], new Date('2026-12-30T00:00:00Z'));
   assert.deepEqual(ordered.slice(0, 2), ['DEN', 'SLC']);
   assert.ok(ordered.indexOf('JAC') < ordered.indexOf('CUN'));
+});
+
+test('warm routes fill missing airports before soonest-to-expire fares', () => {
+  _resetCacheForTests();
+  rememberFare('LAX', 'SEA', start, end, {
+    price: 188,
+    depart_date: start,
+    return_date: end,
+    book_url: 'https://whentofly.io/book/sea',
+    source: 'seller',
+  });
+  rememberFare('LAX', 'CUN', start, end, {
+    price: 240,
+    depart_date: start,
+    return_date: end,
+    book_url: 'https://whentofly.io/book/cun',
+    source: 'seller',
+  });
+  _setFetchedAtForTest('LAX', 'SEA', start, end, Date.now() - 5 * 60 * 60 * 1000);
+  _setFetchedAtForTest('LAX', 'CUN', start, end, Date.now() - 4.6 * 60 * 60 * 1000);
+  const ordered = orderedWarmRoutes('LAX', ['DEN', 'SLC', 'SEA', 'CUN'], start, end);
+  assert.deepEqual(ordered.slice(0, 2), ['DEN', 'SLC']);
+  assert.deepEqual(ordered.slice(2), ['SEA', 'CUN']);
+  _resetCacheForTests();
 });
 
 test('snapshot of an empty cache is instant and empty', () => {

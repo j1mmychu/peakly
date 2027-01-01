@@ -8,9 +8,13 @@
 //   current  — this weekend's warm/refresh, first claim on the day
 //   phone    — live app requests, protected by PHONE_RESERVE
 //   next     — next weekend, only from leftover after current + reserve
+//
+// Warmer categories are also paced: each UTC day is four 6-hour windows, and
+// spend cannot exceed the cumulative window allowance (share + carryover).
 
 const fs = require('fs');
 const path = require('path');
+const pace = require('./fare-pace');
 
 const DAILY_LIMIT = 400;
 const PHONE_RESERVE = 80;
@@ -19,7 +23,9 @@ const NEXT_CAP = 80;
 
 let day = utcDay();
 let used = 0;
-let usedBy = { current: 0, phone: 0, next: 0 };
+let usedBy = emptyUsedBy();
+let usedByOrigin = emptyUsedByOrigin();
+let usedByWindow = emptyUsedByWindow();
 load();
 
 function budgetFile() {
@@ -34,6 +40,40 @@ function emptyUsedBy() {
   return { current: 0, phone: 0, next: 0 };
 }
 
+function emptyUsedByOrigin() {
+  return {
+    current: pace.emptyOriginCounts(),
+    phone: pace.emptyOriginCounts(),
+    next: pace.emptyOriginCounts(),
+  };
+}
+
+function emptyUsedByWindow() {
+  return {
+    current: pace.emptyWindowCounts(),
+    phone: pace.emptyWindowCounts(),
+    next: pace.emptyWindowCounts(),
+  };
+}
+
+function copyOriginCounts(src) {
+  const out = pace.emptyOriginCounts();
+  if (!src || typeof src !== 'object') return out;
+  for (const key of Object.keys(out)) {
+    if (Number.isFinite(src[key])) out[key] = Math.max(0, Math.floor(src[key]));
+  }
+  return out;
+}
+
+function copyWindowCounts(src) {
+  const out = pace.emptyWindowCounts();
+  if (!Array.isArray(src)) return out;
+  for (let i = 0; i < out.length; i++) {
+    if (Number.isFinite(src[i])) out[i] = Math.max(0, Math.floor(src[i]));
+  }
+  return out;
+}
+
 function load() {
   try {
     const obj = JSON.parse(fs.readFileSync(budgetFile(), 'utf8'));
@@ -46,6 +86,18 @@ function load() {
           if (Number.isFinite(obj.usedBy[key])) usedBy[key] = Math.max(0, Math.floor(obj.usedBy[key]));
         }
       }
+      usedByOrigin = emptyUsedByOrigin();
+      if (obj.usedByOrigin && typeof obj.usedByOrigin === 'object') {
+        for (const key of Object.keys(usedByOrigin)) {
+          usedByOrigin[key] = copyOriginCounts(obj.usedByOrigin[key]);
+        }
+      }
+      usedByWindow = emptyUsedByWindow();
+      if (obj.usedByWindow && typeof obj.usedByWindow === 'object') {
+        for (const key of Object.keys(usedByWindow)) {
+          usedByWindow[key] = copyWindowCounts(obj.usedByWindow[key]);
+        }
+      }
     }
   } catch { /* first run */ }
 }
@@ -54,6 +106,7 @@ function persist() {
   try {
     fs.writeFileSync(budgetFile(), JSON.stringify({
       day, used, limit: DAILY_LIMIT, usedBy,
+      usedByOrigin, usedByWindow,
       phone_reserve: PHONE_RESERVE, current_cap: CURRENT_CAP, next_cap: NEXT_CAP,
     }));
   } catch { /* budget still enforced in memory */ }
@@ -65,6 +118,8 @@ function rollover(now = Date.now()) {
     day = today;
     used = 0;
     usedBy = emptyUsedBy();
+    usedByOrigin = emptyUsedByOrigin();
+    usedByWindow = emptyUsedByWindow();
     persist();
   }
 }
@@ -97,12 +152,22 @@ function capFor(category) {
   return DAILY_LIMIT;
 }
 
+function windowRemaining(category, now) {
+  if (category !== 'current' && category !== 'next') return DAILY_LIMIT;
+  const allowance = pace.cumulativeAllowance(capFor(category), pace.utcWindowIndex(now));
+  return Math.max(0, allowance - usedBy[category]);
+}
+
 function allowed(need, category, now) {
   rollover(now);
   if (used + need > DAILY_LIMIT) return false;
   if (usedBy[category] + need > capFor(category)) return false;
   // Warm and next-weekend fills must leave the phone reserve intact.
   if (category !== 'phone' && (DAILY_LIMIT - used - need) < PHONE_RESERVE) return false;
+  // Warmer spend is paced across the UTC day. Phone checks stay unpaced.
+  if (category !== 'phone' && usedBy[category] + need > pace.cumulativeAllowance(capFor(category), pace.utcWindowIndex(now))) {
+    return false;
+  }
   return true;
 }
 
@@ -113,7 +178,7 @@ function remainingFor(category, now = Date.now()) {
   const byDay = remaining(now);
   if (cat === 'phone') return Math.min(byCap, byDay);
   const afterReserve = Math.max(0, byDay - PHONE_RESERVE);
-  return Math.min(byCap, afterReserve);
+  return Math.min(byCap, afterReserve, windowRemaining(cat, now));
 }
 
 function tryConsume(n = 1, a, b) {
@@ -124,21 +189,29 @@ function tryConsume(n = 1, a, b) {
       `[budget] exhausted category=${category} endpoint=${endpoint} origin=${origin}`
       + ` used=${used}/${DAILY_LIMIT} remaining=${Math.max(0, DAILY_LIMIT - used)}`
       + ` current=${usedBy.current}/${CURRENT_CAP} phone=${usedBy.phone} next=${usedBy.next}/${NEXT_CAP}`
+      + ` window=${pace.utcWindowIndex(now)}`
     );
     return false;
   }
   used += need;
   usedBy[category] += need;
+  if (usedByOrigin[category] && usedByOrigin[category][origin] != null) {
+    usedByOrigin[category][origin] += need;
+  }
+  const win = pace.utcWindowIndex(now);
+  if (usedByWindow[category]) usedByWindow[category][win] += need;
   persist();
   console.log(
     `[budget] consume n=${need} category=${category} endpoint=${endpoint} origin=${origin}`
     + ` used=${used}/${DAILY_LIMIT} remaining=${DAILY_LIMIT - used}`
+    + ` window=${win}`
   );
   return true;
 }
 
 function snapshot(now = Date.now()) {
   rollover(now);
+  const win = pace.utcWindowIndex(now);
   return {
     day,
     used,
@@ -153,6 +226,26 @@ function snapshot(now = Date.now()) {
       phone: remainingFor('phone', now),
       next: remainingFor('next', now),
     },
+    window: {
+      index: win,
+      ...pace.windowBounds(win),
+      current: pace.windowSnapshot(now, CURRENT_CAP, usedBy.current),
+      next: pace.windowSnapshot(now, NEXT_CAP, usedBy.next),
+    },
+    used_by_origin: {
+      current: { ...usedByOrigin.current },
+      phone: { ...usedByOrigin.phone },
+      next: { ...usedByOrigin.next },
+    },
+    used_by_window: {
+      current: [...usedByWindow.current],
+      phone: [...usedByWindow.phone],
+      next: [...usedByWindow.next],
+    },
+    origin_share: {
+      current: pace.originShares(CURRENT_CAP),
+      next: pace.originShares(NEXT_CAP),
+    },
   };
 }
 
@@ -160,12 +253,24 @@ function resetForTests(state) {
   day = (state && state.day) || utcDay();
   used = state && Number.isFinite(state.used) ? state.used : 0;
   usedBy = emptyUsedBy();
+  usedByOrigin = emptyUsedByOrigin();
+  usedByWindow = emptyUsedByWindow();
   if (state && state.usedBy && typeof state.usedBy === 'object') {
     for (const key of Object.keys(usedBy)) {
       if (Number.isFinite(state.usedBy[key])) usedBy[key] = Math.max(0, Math.floor(state.usedBy[key]));
     }
   } else if (used > 0) {
     usedBy.phone = used;
+  }
+  if (state && state.usedByOrigin && typeof state.usedByOrigin === 'object') {
+    for (const key of Object.keys(usedByOrigin)) {
+      usedByOrigin[key] = copyOriginCounts(state.usedByOrigin[key]);
+    }
+  }
+  if (state && state.usedByWindow && typeof state.usedByWindow === 'object') {
+    for (const key of Object.keys(usedByWindow)) {
+      usedByWindow[key] = copyWindowCounts(state.usedByWindow[key]);
+    }
   }
 }
 

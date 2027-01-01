@@ -157,6 +157,10 @@ This is not hypothetical. On **2026-07-24** a session ran against a clone frozen
 
 **Corollary:** the Cowork sandbox has **no network egress for git**. If `git fetch` fails there, say so out loud and treat all repo state as unverified — do not fall back to the stale ref and call it current.
 
+## Current State (2027-01-01 — warmer origin and window pacing)
+
+The background fare warmer splits each weekend's whentofly and Ignav allocation evenly across LAX, SFO, JFK, and BOS, round-robin, and rolls unused share from an origin with nothing left to fill. Daily warmer spend is paced across four 6-hour UTC windows (share + carryover) so a reset cannot empty the day. Missing routes fill before existing fares refresh; DEN/SLC hubs stay first within an origin. Phone reserve 80, caps 400 / 30 / 920, and HTTP 402 disable are unchanged. `/health` reports per-origin and per-window spend. Deploy: VPS (`fare-pace.js`, `fare-budget.js`, `ignav-budget.js`, `fare-warm.js`, `weekend-fares.js`).
+
 ## Current State (2026-12-31 — Ignav prefetch fallback)
 
 Ignav (`POST /api/fares/round-trip`, `X-Api-Key` from `IGNAV_API_KEY`) fills current-weekend routes still empty after Travelpayouts and whentofly. It runs only in the background warmer — never on an app request. Caps: `IGNAV_DAILY_CAP` 30 (LAX ~half), `IGNAV_LIFETIME_CAP` 920 on disk. HTTP 402 disables it 24h. Verified fares only; Friday arrival by 23:00; return by Monday. Empty Ignav results cache 24h. Ignav quotes stay visible 24h with true `fetched_at`. `/health.ignav` reports today/lifetime/disabled-until. Deploy: VPS (`ignav-fare.js`, `ignav-budget.js`, `fare-warm.js`, `weekend-fares.js`, `proxy.js`, `fare-lookup.js`) + Pages/TestFlight for the 24h client max-age. Set the three env vars, `pm2 restart peakly-proxy`.

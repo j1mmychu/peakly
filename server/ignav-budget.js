@@ -4,9 +4,13 @@
 // round-trip search counts against a daily cap and a lifetime cap that
 // survives pm2 restarts. HTTP 402 disables the client for 24 hours so
 // Peakly never crosses into billed usage.
+//
+// The daily cap is split evenly across LAX, SFO, JFK, and BOS, and paced
+// across four 6-hour UTC windows so a reset cannot burn the whole day.
 
 const fs = require('fs');
 const path = require('path');
+const pace = require('./fare-pace');
 
 const DEFAULT_DAILY_CAP = 30;
 const DEFAULT_LIFETIME_CAP = 920;
@@ -16,7 +20,8 @@ let day = utcDay();
 let usedToday = 0;
 let lifetimeUsed = 0;
 let disabledUntil = 0;
-let usedByOrigin = emptyUsedByOrigin();
+let usedByOrigin = pace.emptyOriginCounts();
+let usedByWindow = pace.emptyWindowCounts();
 load();
 
 function budgetFile() {
@@ -25,10 +30,6 @@ function budgetFile() {
 
 function utcDay(now = Date.now()) {
   return new Date(now).toISOString().slice(0, 10);
-}
-
-function emptyUsedByOrigin() {
-  return { LAX: 0, SFO: 0, JFK: 0, BOS: 0 };
 }
 
 function envInt(name, fallback) {
@@ -55,6 +56,15 @@ function enabled() {
   return !!apiKey();
 }
 
+function copyWindowCounts(src) {
+  const out = pace.emptyWindowCounts();
+  if (!Array.isArray(src)) return out;
+  for (let i = 0; i < out.length; i++) {
+    if (Number.isFinite(src[i])) out[i] = Math.max(0, Math.floor(src[i]));
+  }
+  return out;
+}
+
 function load() {
   try {
     const obj = JSON.parse(fs.readFileSync(budgetFile(), 'utf8'));
@@ -64,7 +74,7 @@ function load() {
     if (obj.day === utcDay() && Number.isFinite(obj.usedToday)) {
       day = obj.day;
       usedToday = Math.max(0, Math.floor(obj.usedToday));
-      usedByOrigin = emptyUsedByOrigin();
+      usedByOrigin = pace.emptyOriginCounts();
       if (obj.usedByOrigin && typeof obj.usedByOrigin === 'object') {
         for (const key of Object.keys(usedByOrigin)) {
           if (Number.isFinite(obj.usedByOrigin[key])) {
@@ -72,6 +82,7 @@ function load() {
           }
         }
       }
+      usedByWindow = copyWindowCounts(obj.usedByWindow);
     }
   } catch { /* first run */ }
 }
@@ -84,6 +95,7 @@ function persist() {
       lifetimeUsed,
       disabledUntil,
       usedByOrigin,
+      usedByWindow,
       daily_cap: dailyCap(),
       lifetime_cap: lifetimeCap(),
     }));
@@ -95,7 +107,8 @@ function rollover(now = Date.now()) {
   if (today !== day) {
     day = today;
     usedToday = 0;
-    usedByOrigin = emptyUsedByOrigin();
+    usedByOrigin = pace.emptyOriginCounts();
+    usedByWindow = pace.emptyWindowCounts();
     persist();
   }
   if (disabledUntil && now >= disabledUntil) {
@@ -116,27 +129,28 @@ function remainingLifetime(now = Date.now()) {
   return Math.max(0, lifetimeCap() - lifetimeUsed);
 }
 
-function laxShare() {
-  return Math.ceil(dailyCap() / 2);
+function remainingThisWindow(now = Date.now()) {
+  const left = remainingToday(now);
+  if (left <= 0) return 0;
+  const allowance = pace.cumulativeAllowance(dailyCap(), pace.utcWindowIndex(now));
+  return Math.max(0, Math.min(left, allowance - usedToday));
+}
+
+function originDailyShare(origin) {
+  return pace.originShare(dailyCap(), origin);
 }
 
 function remainingForOrigin(origin, now = Date.now()) {
-  rollover(now);
-  const left = remainingToday(now);
+  const left = remainingThisWindow(now);
   if (left <= 0) return 0;
   const from = String(origin || '').toUpperCase();
-  const laxCap = laxShare();
-  const laxUsed = usedByOrigin.LAX || 0;
-  if (from === 'LAX') {
-    return Math.min(left, Math.max(0, laxCap - laxUsed));
-  }
-  const otherCap = Math.max(0, dailyCap() - laxCap);
-  const otherUsed = (usedByOrigin.SFO || 0) + (usedByOrigin.JFK || 0) + (usedByOrigin.BOS || 0);
-  return Math.min(left, Math.max(0, otherCap - otherUsed));
+  const share = originDailyShare(from);
+  const used = usedByOrigin[from] || 0;
+  return Math.min(left, Math.max(0, share - used));
 }
 
-function remainingAfterLax(now = Date.now()) {
-  return remainingToday(now);
+function remainingAfterShares(now = Date.now()) {
+  return remainingThisWindow(now);
 }
 
 function tryConsume(origin, now = Date.now()) {
@@ -145,14 +159,18 @@ function tryConsume(origin, now = Date.now()) {
   if (disabledUntil && now < disabledUntil) return false;
   if (usedToday >= dailyCap()) return false;
   if (lifetimeUsed >= lifetimeCap()) return false;
+  const allowance = pace.cumulativeAllowance(dailyCap(), pace.utcWindowIndex(now));
+  if (usedToday >= allowance) return false;
   const from = String(origin || '').toUpperCase();
   usedToday += 1;
   lifetimeUsed += 1;
   if (usedByOrigin[from] != null) usedByOrigin[from] += 1;
+  usedByWindow[pace.utcWindowIndex(now)] += 1;
   persist();
   console.log(
     `[ignav] consume origin=${from || '-'} today=${usedToday}/${dailyCap()}`
     + ` lifetime=${lifetimeUsed}/${lifetimeCap()}`
+    + ` window=${pace.utcWindowIndex(now)}`
   );
   return true;
 }
@@ -167,17 +185,22 @@ function snapshot(now = Date.now()) {
   rollover(now);
   const on = enabled();
   const blocked = !!(disabledUntil && now < disabledUntil);
+  const win = pace.utcWindowIndex(now);
   return {
     enabled: on,
     requests_today: usedToday,
     daily_cap: dailyCap(),
     remaining_today: on && !blocked ? remainingToday(now) : 0,
+    remaining_window: on && !blocked ? remainingThisWindow(now) : 0,
     lifetime_used: lifetimeUsed,
     lifetime_cap: lifetimeCap(),
     remaining_lifetime: remainingLifetime(now),
     disabled_until: blocked ? new Date(disabledUntil).toISOString() : null,
     used_by_origin: { ...usedByOrigin },
-    lax_share: laxShare(),
+    used_by_window: [...usedByWindow],
+    origin_share: pace.originShares(dailyCap()),
+    window: pace.windowSnapshot(now, dailyCap(), usedToday),
+    window_index: win,
   };
 }
 
@@ -186,13 +209,17 @@ function resetForTests(state) {
   usedToday = state && Number.isFinite(state.usedToday) ? state.usedToday : 0;
   lifetimeUsed = state && Number.isFinite(state.lifetimeUsed) ? state.lifetimeUsed : 0;
   disabledUntil = state && Number.isFinite(state.disabledUntil) ? state.disabledUntil : 0;
-  usedByOrigin = emptyUsedByOrigin();
+  usedByOrigin = pace.emptyOriginCounts();
+  usedByWindow = pace.emptyWindowCounts();
   if (state && state.usedByOrigin && typeof state.usedByOrigin === 'object') {
     for (const key of Object.keys(usedByOrigin)) {
       if (Number.isFinite(state.usedByOrigin[key])) {
         usedByOrigin[key] = Math.max(0, Math.floor(state.usedByOrigin[key]));
       }
     }
+  }
+  if (state && Array.isArray(state.usedByWindow)) {
+    usedByWindow = copyWindowCounts(state.usedByWindow);
   }
 }
 
@@ -207,11 +234,12 @@ module.exports = {
   enabled,
   remainingToday,
   remainingLifetime,
+  remainingThisWindow,
   remainingForOrigin,
-  remainingAfterLax,
+  remainingAfterShares,
   tryConsume,
   disableForBilling,
   snapshot,
   resetForTests,
-  laxShare,
+  originDailyShare,
 };
