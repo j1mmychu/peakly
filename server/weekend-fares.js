@@ -400,7 +400,7 @@ function budgetMeta(opts, origin) {
   };
 }
 
-async function lookupWindowFares({ origin, destinations, start, end, concurrency, deadlineMs, timeoutMs, sellers, refreshStale, waitFull, ignoreMisses, fetchJson, budgetCategory, endpoint }) {
+async function lookupWindowFares({ origin, destinations, start, end, concurrency, deadlineMs, timeoutMs, sellers, refreshStale, refreshMinAgeMs, waitFull, ignoreMisses, fetchJson, budgetCategory, endpoint }) {
   const from = String(origin || '').toUpperCase();
   const winS = String(start || '').slice(0, 10);
   const winE = String(end || '').slice(0, 10);
@@ -423,10 +423,14 @@ async function lookupWindowFares({ origin, destinations, start, end, concurrency
   for (const dest of dests) {
     const key = cacheKey(from, dest, winS, winE);
     const hit = cacheGet(key);
-    if (hit && !(refreshStale && hit.stale)) {
+    const due = !!(hit && (
+      (refreshStale && hit.stale)
+      || (Number.isFinite(refreshMinAgeMs) && hit.age >= refreshMinAgeMs)
+    ));
+    if (hit && !due) {
       results[dest] = hit.fare;
       if (hit.stale) stale.push(dest);
-    } else if (!refreshStale && !ignoreMisses && missGet(key)) {
+    } else if (!due && !refreshStale && !ignoreMisses && missGet(key)) {
       // A finished lookup already checked this route. Don't make the phone wait
       // on the same empty seller search. The warm pass sets ignoreMisses so
       // empty routes are retried when they near expiry.
@@ -652,26 +656,38 @@ function getCachedWindowMiss(origin, dest, start, end) {
 }
 
 function routesNeedingRefresh(origin, destinations, start, end, maxAgeMs) {
+  return orderedWarmRoutes(origin, destinations, start, end, maxAgeMs);
+}
+
+// Missing routes first, then existing fares closest to expiry. Destination
+// order from prioritizeAirports is preserved inside the missing group so
+// DEN/SLC hubs and popular airports stay ahead of the rest.
+function orderedWarmRoutes(origin, destinations, start, end, maxAgeMs) {
   const from = String(origin || '').toUpperCase();
   const winS = String(start || '').slice(0, 10);
   const winE = String(end || '').slice(0, 10);
   const ageLimit = maxAgeMs == null ? REFRESH_AGE_MS : maxAgeMs;
-  const need = [];
+  const missing = [];
+  const refresh = [];
+  let order = 0;
   for (const raw of destinations || []) {
     const ap = String(raw || '').toUpperCase();
     if (!IATA_RE.test(ap) || ap === from) continue;
     const key = cacheKey(from, ap, winS, winE);
     const hit = cacheGet(key);
     if (hit) {
-      if (hit.age >= ageLimit) need.push(ap);
+      if (hit.age >= ageLimit) refresh.push({ ap, age: hit.age, order });
+      order += 1;
       continue;
     }
     // Missing routes and confirmed misses both stay refreshable. Travelpayouts
     // fill does not spend the seller budget, and a miss that was recorded
     // after a budget skip must not sit untouched for 4.5h.
-    need.push(ap);
+    missing.push(ap);
+    order += 1;
   }
-  return need;
+  refresh.sort((a, b) => (b.age - a.age) || (a.order - b.order));
+  return [...missing, ...refresh.map(row => row.ap)];
 }
 
 function originCacheStats(origin, destinations, start, end) {
@@ -732,7 +748,7 @@ function prioritizeAirports(skiing, beach, now = new Date()) {
 module.exports = {
   pickInWindow, lookupWindowFares, cacheCount, cacheSnapshot, venueAirports,
   rememberFare, markMisses, windowPairs, getCachedExactFare, getCachedWindowFare,
-  getCachedWindowMiss, routesNeedingRefresh, originCacheStats,
+  getCachedWindowMiss, routesNeedingRefresh, orderedWarmRoutes, originCacheStats,
   searchUrl, outboundArrivesInTime, prioritizeAirports, BATCH_SIZE,
   CACHE_TTL_MS, CACHE_MAX_AGE_MS, IGNAV_MAX_AGE_MS, REFRESH_AGE_MS, WARM_ORIGINS,
   _setFetchedAtForTest, _resetCacheForTests, persistNow,
