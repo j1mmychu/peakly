@@ -1,6 +1,9 @@
-# Peakly PM Report v258 — 2027-01-01 (LAUNCH DAY +75, App Review T+19, VPS Day 143)
+# Peakly PM Report v259 — 2027-01-02 (LAUNCH DAY +76, App Review T+20, VPS Day 144)
 
-> **Status: 🟡 AMBER, unchanged.** origin/main `0711c33` (fresh fetch, ff-pulled). Live site and VPS unverified: this sandbox gets 403 from j1mmychu.github.io and peakly-api.duckdns.org (egress block, not an outage; no VPS-down finding filed).
+> **Status: 🟡 AMBER, unchanged.** origin/main `2a2652b` (fresh fetch). Live site and VPS unverified: this sandbox gets 403 from j1mmychu.github.io and peakly-api.duckdns.org (egress block, not an outage; no VPS-down finding filed).
+
+**v259 delta (2027-01-02):** no product commits since v258. Only the DevOps, Content and PM reports landed (`268f4ae`, `2a2652b`). `app.jsx` and `server/` are unchanged, so the decisions below carry over. Good: the server freeze held. The cost is another day with the VPS deploy, the App Review reply and the TestFlight build all still waiting on Jack.
+
 
 ## Overnight activity
 - `bb329bd` (#49): warmer fare budgets paced across four 6h UTC windows, split evenly over LAX/SFO/JFK/BOS. Right call: it protects the 400/day budget so one reset can't empty the day. Cost: a fifth straight server-only change while the server is stale. The app (`app.jsx`) is untouched since 12-31, so no client regression risk.
