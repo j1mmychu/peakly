@@ -1,6 +1,6 @@
-# Content & Data Report — 2027-01-01
+# Content & Data Report — 2027-01-02
 
-Run against `origin/main` @ `b9ccabd` (fetched first, fast-forwarded). Catalog unchanged: **404 venues** (134 ski / 270 beach), eval-counted.
+Run against `origin/main` @ `268f4ae` (fetched first, fast-forwarded). Catalog unchanged: **404 venues** (134 ski / 270 beach), eval-counted.
 
 ## Data health score: 96/100
 
@@ -8,7 +8,7 @@ The prompt baseline (182 venues, 12 categories, hiking zero gear) is stale. Scop
 
 ## Integrity (all 404)
 - Duplicate IDs 0; duplicate photo URLs 0 (404 distinct); duplicate title+location 0; bad or out-of-range lat/lon 0; missing `ap` 0; tagless 0.
-- Every `ap` (167 distinct) is in `AIRPORT_COORDS` and `AP_CONTINENT`. 116 of the 167 are not in the first 8KB of `BASE_PRICES`. That is a crude window check, and yesterday's full check found every airport covered, so treat it as unconfirmed.
+- Every `ap` (167 distinct) is in `AIRPORT_COORDS` and `AP_CONTINENT`, and all 167 are in `BASE_PRICES` (full eval check this run, confirmed).
 - The schema has no description or difficulty field, so those checks don't apply.
 - Near-duplicate pairs under 5 km (about 70): Alta/Snowbird/Brighton/Solitude, the Bondi/Bronte/Coogee cluster, and the Phuket, Boracay and Bali beach clusters. They are distinct places, and the catalog has been geo-verified before. `bulabog-beach-boracay-t19` and `beach_boracay` are worth a glance as possible overlap.
 - The photos were not probed for dead links (no network probe this run).
@@ -21,7 +21,7 @@ The prompt baseline (182 venues, 12 categories, hiking zero gear) is stale. Scop
 ## Gear gaps
 None to fix. Amazon is cut for v1.
 
-## 5 new venues (carried over from 2026-12-31, still unapplied and still absent from the catalog; paste-ready)
+## 5 new venues (carried over from 2026-12-31; re-checked 2027-01-02 — Mayrhofen, Sölden, Laax, Kaprun still absent; paste-ready)
 Targets the Alps gap (Mayrhofen, Sölden, Laax, Kaprun are absent from the catalog) plus Kauai. `photo` is a placeholder. Source real photos via `scripts/photos-fetch.mjs` before paste. Run `node scripts/validate-venues.mjs` first.
 
 ```js
