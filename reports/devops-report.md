@@ -1,6 +1,6 @@
-# Daily DevOps Report — 2027-01-01
+# Daily DevOps Report — 2027-01-02
 
-**Status: YELLOW** (HEAD `bb329bd` = origin/main after fetch + ff-pull; 4 commits since the 12-31 report: Ignav prefetch (#48), warmer pacing (#49), PM/Content reports)
+**Status: YELLOW** (HEAD `8f5cfdf` = origin/main after fetch + ff-pull). 2027-01-02 delta: 3 commits since the last report, all reports only. `app.jsx`, `sw.js`, `index.html` and `server/` are unchanged, and all `server/*.js` still pass `node --check`. Sandbox still gets 403 on peakly-api.duckdns.org (egress block, not an outage). The findings below are carried unchanged, and the VPS redeploy is still the P0.
 
 app.jsx 15,213 lines / 805,629 bytes. Cache stamp `20261231a` in app.jsx, sw.js and index.html in lockstep ✅ (app.jsx untouched since, so not stale). Plausible present ✅. Sentry loader present ✅. No secrets or Travelpayouts token in client files ✅. `.gitignore` covers `.env*`, `*.p8`, `*.pem`, `*.key` ✅. No legacy `104.131.82.242` or `http://` proxy refs ✅. All 15 `server/*.js` pass `node --check` ✅. `loading="lazy"` count in app.jsx: 3.
 
